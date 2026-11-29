@@ -3,10 +3,10 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 版本：`6.0.6-eric.1`（macOS 专用）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简移植至 `v6.0.6` / `b318277`，不是完整合并。
+- 版本：`6.1.2-eric.1`（macOS 专用）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简融合至 `v6.1.2` / `0156832`（跳过 `v6.1.0` 莫兰迪皮肤与全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
-- 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 路径与 `com.antigravity.theme` 服务兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
+- 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
 ## 融合内容
 
@@ -17,6 +17,29 @@
    - **UI 色彩、表面层级与扁平同心几何**：白天模式全面对齐官方暖羊皮纸色阶（`#F0EEE6` Ivory Medium 侧栏与托盘、`#FAF9F5` Ivory Light 主阅读区与卡片、`#E3DACC` Oat Warm 选中态、`#141413` Slate Dark 主文字、`1px solid #CCCBC8` Stone 细线分割，严守零 `#FFFFFF` 纯冷白）；移除输入框 `1.5px` 暗红蜡封外框与全部悬浮 `box-shadow` 投影，改用扁平纸张层叠与 `1px` 石色/暖墨细边三态过渡；收敛 `#D97757`（悬停 `#C6613F`）陶土色仅作用于发送主按钮，移除工具栏悬停与搜索框聚焦的陶土色装饰；Markdown 正文链接补齐常驻 `1px` 细下划线；圆角体系对齐 macOS HIG 同心梯度与超椭圆连续曲率（`corner-shape: superellipse(1.5)`：主画布/弹窗 `12px`、输入框外框 `12px` → 内卡片 `11px`、气泡/代码块/菜单外框 `10px` → 菜单高亮项 `6px`、侧栏行与搜索框 `6px`、行内代码 `4px`，同时保留底栏 `rounded-full` 胶囊与圆形主按钮纯正弧度）；黑夜模式由冷调碳黑+谷歌蓝重构为 Anthropic/Claude 暖墨黑反色体系（`#141413` Slate Dark 背景、`#191917` 侧栏、`#1F1E1C` 卡片、`1px solid #3D3D3A` 暖墨细边、`#FAF9F5` 暖象牙文字与 `#D97757` 陶土主按钮）。
 4. 保留上游全部 1740 个词条，词典扩至 1756 条（忽略大小写及弯直单引号也无重复）。选择性合入 PR 的自然文案与常用操作，保留 `Thinking → 正在思考`、更自然的反馈按钮以及新版本“取消生成”标签。`Turbo` / `Turbo mode` 统一为“完全模式（Turbo）”，避免被理解为单纯加速；工作区外访问警告明确保留凭证、密钥与提示注入风险。 `New` 使用上游新增的上下文规则：操作按钮为“新建”，模型徽标为“新”；不再用静态词条抢先覆盖。
 5. 不移植 `--sync-user`。保留已有 `user/` 文件；没有显式配置变更时，`config.json` 的内容与格式均不重写。不再因默认 `inputBoxId` 而删除整组自定义 selectors；上游运行时兼容处理仍在内存中进行。
+
+## 6.1.2-eric.1 AGY 原生 Sidecar 托管、应用内双源热更新、冷启动自动接力与 `v6.0.7..v6.1.2` 选择性融合（2026-11-29）
+
+- **自研架构升级（超越上游 LaunchAgent 常驻模型，macOS 专属）**：
+  1. **AGY 原生 Plugin Sidecar 托管（免常驻 `LaunchAgent`、零外部 Node 依赖，`install.mjs` / `core/daemon.mjs`）**：
+     - 默认 `node install.mjs install` 将守护进程注册为 Antigravity 原生插件 Sidecar（`~/.gemini/config/plugins/antigravity-parchment-theme/sidecars/theme-bridge/{bridge.mjs,sidecar.json}`），无需编辑 `~/.gemini/config/config.json`，按「先落盘 `plugin.json` / `bridge.mjs` → 再原子重命名 `sidecar.json`」消除毫秒级热发现竞态，并自动退场旧版 `com.antigravity.theme` / `com.antigravity.customfont` LaunchAgent；
+     - 由 Antigravity 内置 `Antigravity Helper`（`ELECTRON_RUN_AS_NODE=1`，Node `24.x` + 原生 `node:sqlite`）随宿主自动拉起与退出，不再常驻独立系统后台进程；保留 `--legacy-launchd` 回退开关，`doctor` 新增 `hosting` 字段展示托管模式与日志路径。
+  2. **冷启动 / 客户端升级重启无 CDP 安全自动接力（`modules.cdpAutoRelaunch`，`core/daemon.mjs` / `install.mjs`）**：
+     - 客户端通过 Dock、聚焦搜索或自动更新（`--updated`）在无 `--remote-debugging-port` 下启动时，Sidecar 立即启动并启用 4 重安全守卫（无 CDP 标志、常规冷启动 `≤30s` / 升级重启 `≤45s` 窗口、忽略 0 字节且经 `1.5s` 双采样确认会话目录无持续 `-wal` 增长、`.cache/cdp-relaunch-guard.json` `60s` 冷却防循环），通过 detached `install.mjs relaunch-handoff` 校验主进程 PID、温和 `SIGTERM`（最长等 `12s` 覆盖宿主内置 `5s` LS 关闭超时、不强杀）、清洗 `ELECTRON_RUN_AS_NODE` 后以 `/usr/bin/open -a` 补齐 `--remote-debugging-port=0` 接力重启，省去双应用图标，且升级 AGY 后自动续接换肤；另提供手动 `node install.mjs relaunch` 子命令，支持 `modules.cdpAutoRelaunch: false` 关闭。
+  3. **应用内双源一键热更新（GitHub Releases + 本地源码仓热同步，`install.mjs` / `core/daemon.mjs` / `core/runtime.js` / `core/theme.css`）**：
+     - 基于上游 `v6.0.7` PR #54 + `v6.1.1` PR #55 适配本分支：支持「设置 → 外观」更新行、更新内容抽屉、导航红点、SemVer 2.0 比较（`alpha < beta < rc < eric < release`）、24 小时低频被动检测、3 阶段事务热升级（`.cache/upgrade.lock` + `core.prev` 备份 + Stage B 实机版本强校验与失败自动回滚 + Sidecar 优雅退出自动重拉）、`coreUpdateBundle` 失败自动回退 `fullBundle` 及 Zip-Slip / 符号链接 / 包名校验；
+     - 新增本分支专属**本地源码仓热同步**：安装时自动记录 `.cache/source-repo.json`（也支持 `user/config.json` `updateSourceDir`），守护进程实时比对源码与已装 `core/` 的 SHA-256，检测到改动即在 AGY 外观卡片亮起「同步本地仓库」一键原地热同步（CLI：`node install.mjs upgrade --from-local <dir>`）；
+     - 升级 `install.mjs pack` 为固定 `2026-01-01T00:00:00Z` mtime 的确定性打包，单次产出完整包 `dist/antigravity-parchment-theme-v*.zip`、精简热更新包 `dist/core-update-v*.zip` 与 `dist/latest.json`；严格对齐 Anthropic 暖纸/暖墨零投影规范（零 `#FFFFFF`、零 `box-shadow`、`#D97757` 仅限主 CTA 按钮）。
+- **选择性融合上游 `v6.0.7`（`59c97a3`）与 `v6.1.2`（`0156832`）macOS 核心优化**：
+  1. **6 表生命周期惰性拆分、Blink 哈希桶优化器与性能护盾（`v6.1.2`，`core/daemon.mjs` / `core/runtime.js` / `core/theme.css`）**：
+     - 前端 `<style>` 由 3 表细分为 6 表：`#ag-font-faces`、`#ag-custom-fonts`、`#ag-custom-fonts-dark`（浅色态 `disabled=true` 零规则开销）、`#ag-ui-widgets`、`#ag-ui-widgets-settings`（仅设置弹窗期激活，关闭 `220ms` 后自动禁用）、`#ag-ui-widgets-ctxmenu`（仅自绘右键打开期激活，关闭 `150ms` 后禁用）；`--cleanup-only` 与 `enabled: false` 完整卸载全部 6 表无残留；
+     - `core/daemon.mjs` 新增纯 macOS `optimizeCssForBlinkBuckets()`，在严格保持 CSS 特异度与 `@layer base` / `@media` 完整的前提下展开末尾 `:is(...)` 进入 Blink ID/Class 快速哈希桶；
+     - 移植 `modules.perfShield`（默认 `true`，隐藏窗口暂停无限动画、`aux-pane-split` `500ms -> 200ms` 并附 `window.__ag_is_pane_animating` 延迟胶囊重排）与 `modules.perfShieldContain`（默认 `false` 可选实验 containment）、零回流指标胶囊宽度缓存（`borderBoxSize` WeakMap）及 `WeakRef` + 复合键 `focusin` 短路。
+  2. **`2.36.0` UI 细节修复、社区插件隔离盾与 `2,397` 条词典（`v6.0.7`，`core/i18n.json` / `core/runtime.js` / `core/theme.css`）**：
+     - 合并 `139` 条 `2.36.0` 增量词条至 `2,397` 条（零重复、零大小写与弯直引号碰撞），新增 `MENU_SCOPED_SHORT_WORDS`（`File` / `Zoom` 仅在按钮/菜单/导航内翻译，不误伤正文）、`No settings match "..."`、`Hide non-admin (N)`、浮动输入框评论/附件量词前缀（` 条评论` / ` 个附件`）及 `— restore split view` 属性翻译；
+     - 新增 `@layer base` 气泡内联代码与 `.md-code-surface` 暖纸底色覆写（在 CSS Cascade L5 中稳压 Tailwind v4 `@layer utilities` 的 `!bg-background/70`）、浮动输入框同心圆角（`22px`/`18px`）、设置顶部搜索框跳出 Token 统计死锁修复（点选项/`Enter` 退出，点 `Clear search` 保持）及 `[data-ag-plugin-ui]` / `[data-ag-no-i18n]` / `[data-ag-sb-ui]` / `[data-ag-quota-ui]` 社区插件汉化隔离盾。
+- 未带入上游 `v6.1.0` 的 `meadow`/`forest-night` 莫兰迪新肤、7 槽配色切换器、Google Sans Flex 及全部 Windows/WSL/Linux 代码。
+- 验证状态：已完成 `npm run check`、全量 `214` 项自动化测试（含 `tests/v612.test.mjs` 新增 8 项单测与真 Chrome DOM 测试，0 失败 / 0 跳过）、`node install.mjs pack` 确定性打包实测，以及 macOS Antigravity `2.36.0` 实机验证（成功由旧 LaunchAgent 平滑迁移至 AGY 原生 Sidecar `host=sidecar`、`dictCount: 2397`、`coreIntegrity.clean: true`，并实测 `Cmd+Q` 退出后正常点击官方图标冷启动自动接力重启并挂上暖纸皮肤）。
 
 ## 6.0.6-eric.1 选择性融合上游 `v6.0.5` + `v6.0.6`（2026-11-28）
 

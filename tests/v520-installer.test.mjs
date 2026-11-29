@@ -114,11 +114,15 @@ test('v520 rollback copy failure retains installed core', async t => {
   assert.equal(fs.readFileSync(path.join(h.target, 'core/daemon.mjs'), 'utf8'), 'current:daemon.mjs\n');
 });
 
-test('v520 default global install still registers and injects using stubs only', async t => {
-  const h = harness(t); vm.runInContext("registerSystemService = () => { hostCalls.push('register'); return {}; }; spawnSync = () => { hostCalls.push('inject'); return {status:0}; };", h.ctx);
+test('v520 default global install registers AGY Sidecar by default and supports --legacy-launchd using stubs only', async t => {
+  const h = harness(t);
+  vm.runInContext("registerSidecarPlugin = () => { hostCalls.push('register-sidecar'); return { mode: 'sidecar-plugin' }; }; registerSystemService = () => { hostCalls.push('register-launchd'); return {}; }; unregisterSidecarPlugin = () => { hostCalls.push('unregister-sidecar'); return {}; }; spawnSync = () => { hostCalls.push('inject'); return {status:0}; };", h.ctx);
   await h.run('install', []);
-  assert.deepEqual(h.calls, ['detect', 'register', 'inject', 'inspect']);
+  assert.deepEqual(h.calls, ['detect', 'register-sidecar', 'inject', 'inspect']);
   assert.equal(fs.existsSync(path.join(h.home, '.gemini/antigravity/scripts/antigravity-font-daemon.mjs')), true);
+  h.calls.length = 0;
+  await h.run('install', ['--legacy-launchd']);
+  assert.deepEqual(h.calls, ['detect', 'unregister-sidecar', 'register-launchd', 'inject', 'inspect']);
 });
 
 test('v520 LaunchAgent runningNow requires PID, not loaded state', t => {
@@ -131,7 +135,7 @@ test('v520 LaunchAgent runningNow requires PID, not loaded state', t => {
 test('v520 keeps macOS-only fork packaging and version', () => {
   assert.doesNotMatch(source, /win32|powershell|schtasks|WScript\.Shell|systemd|fc-cache/i);
   assert.doesNotMatch(source, /hasFlag\(['"]--sync-user/);
-  assert.match(source, /version: '6\.0\.6-eric\.1'/);
+  assert.match(source, /const PATCH_VERSION = '6\.1\.2-eric\.1';/);
   assert.match(source, /https:\/\/github.com\/pumblus\/antigravity-parchment-theme/);
   assert.match(source, /https:\/\/github\.com\/Anarcadia\/chuanban-antigravity-theme-patch/);
   const pack = source.slice(source.indexOf('function buildDistZip'), source.indexOf('function verifyCoreIntegrity'));
@@ -156,7 +160,7 @@ test('v520 global rollback/uninstall use only simulated service calls and preser
   vm.runInContext("execSync = () => { hostCalls.push('exec'); return ''; }; spawnSync = () => { hostCalls.push('spawn'); return {status:1}; };", h.ctx);
   await h.run('rollback', []); assert.equal(fs.readFileSync(path.join(global, 'core/daemon.mjs'), 'utf8'), 'old:daemon.mjs\n');
   await h.run('uninstall', []); assert.equal(fs.readFileSync(path.join(global, 'user/config.json'), 'utf8'), original);
-  assert.ok(h.calls.includes('stop')); assert.ok(h.calls.includes('exec')); assert.ok(h.calls.includes('spawn'));
+  assert.ok(h.calls.includes('stop')); assert.ok(h.calls.includes('spawn'));
 });
 
 test('v520 uninstall restores exact config bytes when simulated injection throws', async t => {

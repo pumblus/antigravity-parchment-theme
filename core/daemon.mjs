@@ -2,7 +2,7 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（融合版 v6.0.6-eric.1 · macOS 专用）：
+ * 架构特性（融合版 v6.1.2-eric.1 · macOS 专用 · AGY Plugin Sidecar 托管）：
  * 1. 动态 Node 分级：
  *    - Node >= 22.0：完整启用昼夜双模式独立主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、仿 Claude 右键浮窗卡片与 macOS 外部 IDE / 本地浏览器白名单安全桥接、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与实验性冷启动普通重载（默认关闭）及 curtainView/Swarm 适配。
  *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁底部实时会话指标胶囊（O(1) 增量尾行解析）与设置弹窗「Token 统计」增量归因分析；低版本优雅降级绝不崩溃。
@@ -20,7 +20,7 @@ import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -57,8 +57,10 @@ function getArg(flag, fallback = null) {
 }
 
 const SAFE_MODE = hasFlag('--safe-mode');
-const RUN_ONCE = hasFlag('--once');
+const FORCE_CLEANUP = hasFlag('--cleanup-only');
+const RUN_ONCE = hasFlag('--once') || FORCE_CLEANUP;
 const CLI_CHANNEL = getArg('--channel', null);
+const IS_SIDECAR_HOSTED = Boolean(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT || process.env.ANTIGRAVITY_SOURCE_METADATA);
 
 function readJsonSafe(filePath, fallback = {}) {
   try {
@@ -157,7 +159,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261128-v6.0.6-eric.1';
+const BASE_VERSION = '20261129-v6.1.2-eric.1';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -360,6 +362,807 @@ function persistUiLangToUserConfig(rawUiLang, skipNewDocSync = false) {
       if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
     } catch {}
     return false;
+  }
+}
+
+// ============================================================================
+// 2.2 双源更新检测与 AGY 内一键热更新（GitHub Releases + 本地源码仓库同步）
+// ============================================================================
+const UPDATE_MANIFEST_NAME = 'antigravity-parchment-theme';
+const UPDATE_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
+const UPDATE_OFFICIAL_GH_URL = `${UPDATE_REPO_URL}/releases/latest/download/latest.json`;
+const UPDATE_OFFICIAL_GH_LATEST_URL = `${UPDATE_REPO_URL}/releases/latest`;
+const UPDATE_CACHE_FILE = path.join(CACHE_DIR, 'update-check.json');
+const UPDATE_LAST_RESULT_FILE = path.join(CACHE_DIR, 'last-upgrade-result.json');
+const UPDATE_UPGRADE_LOCK_FILE = path.join(CACHE_DIR, 'upgrade.lock');
+const UPDATE_UPGRADE_LOG_FILE = path.join(CACHE_DIR, 'last-upgrade.log');
+const UPDATE_SOURCE_REPO_FILE = path.join(CACHE_DIR, 'source-repo.json');
+const UPDATE_LOOPBACK_TEST_FILE = path.join(CACHE_DIR, 'update-loopback-test.json');
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const UPDATE_CHECK_ERROR_BACKOFF_MS = 60 * 60 * 1000;
+const UPDATE_MANUAL_COOLDOWN_MS = 2000;
+const UPDATE_UPGRADE_COOLDOWN_MS = 10000;
+const UPDATE_UPGRADE_TIMEOUT_MS = 180000;
+const UPDATE_HOST_VERSION_TTL_MS = 10 * 60 * 1000;
+const UPDATE_LOCAL_REPO_TTL_MS = 4000;
+const UPDATE_INITIAL_DELAY_MS = 30 * 1000;
+
+let updateCheckInFlight = false;
+let updateUpgradeInFlight = false;
+let updateUpgradingSource = '';
+let lastManualUpdateCheckAt = 0;
+let lastUpgradeTriggerAt = 0;
+let lastUpdateErrorAt = 0;
+let lastUpgradeError = '';
+let updateUpgradeWatchdog = null;
+let cachedHostAppVersion = { version: null, probedAt: 0, promise: null };
+let cachedLocalRepoState = { checkedAt: 0, state: { available: false, changedFiles: [], repoVersion: null, sourceDir: null, sig: 'none' } };
+let lastKnownUpdateDiskSig = '';
+let updateCheckState = {
+  loaded: false,
+  checkedAt: null,
+  source: null,
+  latestVersion: null,
+  minAntigravityVersion: null,
+  minNodeVersion: null,
+  hostAppVersion: null,
+  dismissedVersion: null,
+  changelog: [],
+  bundleBytes: null,
+  releaseUrl: UPDATE_OFFICIAL_GH_LATEST_URL
+};
+
+function getInstalledCurrentVersion() {
+  try {
+    const manifest = readJsonSafe(path.join(CORE_DIR, 'manifest.json'), null);
+    if (manifest && typeof manifest.version === 'string' && manifest.version.trim()) {
+      return manifest.version.trim().replace(/^v/i, '');
+    }
+  } catch {}
+  const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
+  const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
+  return m ? m[1] : '6.1.2-eric.1';
+}
+
+function parseUpdateFullSemver(verStr) {
+  const s = String(verStr || '').trim().replace(/^v/i, '');
+  const m = s.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
+  if (!m) return null;
+  const prerelease = m[4]
+    ? m[4]
+        .split('.')
+        .filter(Boolean)
+        .map((id) => (/^\d+$/.test(id) ? { num: true, v: Number(id) } : { num: false, v: id.toLowerCase() }))
+    : [];
+  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), prerelease };
+}
+
+function prereleaseLabelRank(str) {
+  if (str === 'alpha') return 1;
+  if (str === 'beta') return 2;
+  if (str === 'rc') return 3;
+  if (str === 'eric') return 10;
+  return 20;
+}
+
+function compareUpdateFullSemver(aStr, bStr) {
+  const a = parseUpdateFullSemver(aStr);
+  const b = parseUpdateFullSemver(bStr);
+  if (!a || !b) return 0;
+  if (a.major !== b.major) return a.major - b.major;
+  if (a.minor !== b.minor) return a.minor - b.minor;
+  if (a.patch !== b.patch) return a.patch - b.patch;
+  const ap = a.prerelease;
+  const bp = b.prerelease;
+  if (ap.length === 0 && bp.length === 0) return 0;
+  if (ap.length === 0) return 1;
+  if (bp.length === 0) return -1;
+  const len = Math.max(ap.length, bp.length);
+  for (let i = 0; i < len; i++) {
+    if (i >= ap.length) return -1;
+    if (i >= bp.length) return 1;
+    const x = ap[i];
+    const y = bp[i];
+    if (x.num && y.num) {
+      if (x.v !== y.v) return x.v - y.v;
+    } else if (x.num !== y.num) {
+      return x.num ? -1 : 1;
+    } else if (x.v !== y.v) {
+      const rx = prereleaseLabelRank(x.v);
+      const ry = prereleaseLabelRank(y.v);
+      if (rx !== ry) return rx - ry;
+      return x.v < y.v ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+function isPatchUpdateNewer(currentVer, candidateVer) {
+  return compareUpdateFullSemver(candidateVer, currentVer) > 0;
+}
+
+function semverSatisfiesMin(actualVer, minVer) {
+  if (!minVer) return true;
+  if (!actualVer) return true;
+  const a = parseUpdateFullSemver(actualVer);
+  const b = parseUpdateFullSemver(minVer);
+  if (!a || !b) return true;
+  if (a.major !== b.major) return a.major > b.major;
+  if (a.minor !== b.minor) return a.minor > b.minor;
+  return a.patch >= b.patch;
+}
+
+function readActiveUpgradeLock() {
+  try {
+    if (!fs.existsSync(UPDATE_UPGRADE_LOCK_FILE)) return { active: false, pid: 0, phase: '' };
+    const parsed = JSON.parse(fs.readFileSync(UPDATE_UPGRADE_LOCK_FILE, 'utf8'));
+    const pid = Number(parsed?.pid || 0);
+    const startedAt = Number(parsed?.startedAtMs || 0);
+    if (!pid || pid <= 0 || (startedAt > 0 && Date.now() - startedAt > 10 * 60 * 1000)) {
+      return { active: false, pid: 0, phase: '' };
+    }
+    try {
+      process.kill(pid, 0);
+    } catch (err) {
+      if (!err || err.code !== 'EPERM') return { active: false, pid: 0, phase: '' };
+    }
+    return { active: true, pid, phase: typeof parsed?.phase === 'string' ? parsed.phase : 'upgrade' };
+  } catch {
+    return { active: false, pid: 0, phase: '' };
+  }
+}
+
+function readActiveDaemonLoopbackUpdateConfig() {
+  const validateOrigin = (raw) => {
+    const s = String(raw || '').trim().replace(/\/+$/, '');
+    const m = s.match(/^http:\/\/127\.0\.0\.1:(\d{4,5})$/);
+    if (!m) return null;
+    const port = Number(m[1]);
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
+    return `http://127.0.0.1:${port}`;
+  };
+  const envOrigin = validateOrigin(process.env.AG_LOOPBACK_UPDATE_ORIGIN);
+  if (envOrigin) {
+    return {
+      origin: envOrigin,
+      ghUrl: `${envOrigin}/gh/latest.json`,
+      ghLatestUrl: `${envOrigin}/gh/releases/latest`
+    };
+  }
+  try {
+    if (!fs.existsSync(UPDATE_LOOPBACK_TEST_FILE)) return null;
+    const parsed = JSON.parse(fs.readFileSync(UPDATE_LOOPBACK_TEST_FILE, 'utf8'));
+    const fileOrigin = validateOrigin(parsed?.origin);
+    if (!fileOrigin) return null;
+    const now = Date.now();
+    const exp = Number(parsed?.expiresAt || 0);
+    if (!Number.isFinite(exp) || exp <= now || exp - now > 3600 * 1000) return null;
+    const srvPid = Number(parsed?.serverPid || 0);
+    if (srvPid > 0) {
+      try {
+        process.kill(srvPid, 0);
+      } catch (e) {
+        if (!e || e.code !== 'EPERM') return null;
+      }
+    }
+    return {
+      origin: fileOrigin,
+      ghUrl: `${fileOrigin}/gh/latest.json`,
+      ghLatestUrl: `${fileOrigin}/gh/releases/latest`
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedOfficialReleasePageUrl(urlStr, allowLoopbackOrigin = null) {
+  try {
+    const u = new URL(String(urlStr || '').trim());
+    if (allowLoopbackOrigin && u.origin === allowLoopbackOrigin) return true;
+    return (
+      u.protocol === 'https:' &&
+      u.hostname === 'github.com' &&
+      u.pathname.startsWith('/pumblus/antigravity-parchment-theme/releases')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedOfficialManifestUrl(urlStr, allowLoopbackOrigin = null) {
+  try {
+    const u = new URL(String(urlStr || '').trim());
+    if (allowLoopbackOrigin && u.origin === allowLoopbackOrigin) return true;
+    return (
+      u.protocol === 'https:' &&
+      (u.hostname === 'github.com' ||
+        u.hostname === 'objects.githubusercontent.com' ||
+        u.hostname === 'release-assets.githubusercontent.com') &&
+      (u.hostname !== 'github.com' || u.pathname.startsWith('/pumblus/antigravity-parchment-theme/'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function withDaemonManifestCacheBust(urlStr) {
+  try {
+    const u = new URL(String(urlStr || '').trim());
+    if (u.protocol !== 'https:') return urlStr;
+    u.searchParams.set('_cb', String(Math.floor(Date.now() / 60000)));
+    return u.toString();
+  } catch {
+    return urlStr;
+  }
+}
+
+function sha256FileSafe(filePath) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+  } catch {
+    return '';
+  }
+}
+
+function resolveConfiguredLocalSourceDir() {
+  const userCfg = SAFE_MODE ? {} : readJsonSafe(path.join(USER_DIR, 'config.json'), {});
+  const fromCfg = typeof userCfg.updateSourceDir === 'string' && userCfg.updateSourceDir.trim() ? userCfg.updateSourceDir.trim() : '';
+  const recorded = readJsonSafe(UPDATE_SOURCE_REPO_FILE, null);
+  const fromCache = typeof recorded?.sourceDir === 'string' && recorded.sourceDir.trim() ? recorded.sourceDir.trim() : '';
+  const raw = fromCfg || fromCache;
+  if (!raw) return null;
+  const resolved = raw.startsWith('~/') ? path.join(os.homedir(), raw.slice(2)) : path.resolve(raw);
+  try {
+    const realSrc = fs.realpathSync(resolved);
+    const realRoot = fs.realpathSync(ROOT_DIR);
+    if (realSrc.toLowerCase() === realRoot.toLowerCase()) return null;
+    return realSrc;
+  } catch {
+    return null;
+  }
+}
+
+function inspectLocalSourceRepoState({ force = false } = {}) {
+  if (SAFE_MODE || RUN_ONCE) {
+    return { available: false, changedFiles: [], repoVersion: null, sourceDir: null, sig: 'disabled' };
+  }
+  const now = Date.now();
+  if (!force && now - cachedLocalRepoState.checkedAt < UPDATE_LOCAL_REPO_TTL_MS) {
+    return cachedLocalRepoState.state;
+  }
+  const empty = { available: false, changedFiles: [], repoVersion: null, sourceDir: null, sig: 'none' };
+  const sourceDir = resolveConfiguredLocalSourceDir();
+  if (!sourceDir) {
+    cachedLocalRepoState = { checkedAt: now, state: empty };
+    return empty;
+  }
+  const requiredFiles = [
+    'core/daemon.mjs',
+    'core/runtime.js',
+    'core/theme.css',
+    'core/i18n.json',
+    'install.mjs'
+  ];
+  for (const rel of requiredFiles) {
+    const p = path.join(sourceDir, rel);
+    if (!fs.existsSync(p)) {
+      cachedLocalRepoState = { checkedAt: now, state: empty };
+      return empty;
+    }
+  }
+  const changedFiles = [];
+  for (const rel of requiredFiles) {
+    const srcSha = sha256FileSafe(path.join(sourceDir, rel));
+    const dstSha = sha256FileSafe(path.join(ROOT_DIR, rel));
+    if (srcSha && srcSha !== dstSha) {
+      changedFiles.push(rel);
+    }
+  }
+  const srcManifest = readJsonSafe(path.join(sourceDir, 'core', 'manifest.json'), null);
+  const repoVersion =
+    typeof srcManifest?.version === 'string' && srcManifest.version.trim()
+      ? srcManifest.version.trim().replace(/^v/i, '')
+      : null;
+  const currentVer = getInstalledCurrentVersion();
+  const verNewer = Boolean(repoVersion && isPatchUpdateNewer(currentVer, repoVersion));
+  const available = changedFiles.length > 0 || verNewer;
+  const sig = available ? `${sourceDir}|${repoVersion || ''}|${changedFiles.join(',')}` : `${sourceDir}|clean`;
+  const state = { available, changedFiles, repoVersion, sourceDir, sig };
+  cachedLocalRepoState = { checkedAt: now, state };
+  return state;
+}
+
+function readUpdateCacheFromDisk() {
+  updateCheckState.loaded = true;
+  const cached = readJsonSafe(UPDATE_CACHE_FILE, null);
+  if (cached && typeof cached === 'object') {
+    if (typeof cached.checkedAt === 'string') updateCheckState.checkedAt = cached.checkedAt;
+    if (typeof cached.source === 'string') updateCheckState.source = cached.source;
+    if (typeof cached.latestVersion === 'string') updateCheckState.latestVersion = cached.latestVersion.replace(/^v/i, '');
+    if (typeof cached.minAntigravityVersion === 'string') updateCheckState.minAntigravityVersion = cached.minAntigravityVersion;
+    if (typeof cached.minNodeVersion === 'string') updateCheckState.minNodeVersion = cached.minNodeVersion;
+    if (typeof cached.hostAppVersion === 'string') updateCheckState.hostAppVersion = cached.hostAppVersion;
+    if (typeof cached.dismissedVersion === 'string') updateCheckState.dismissedVersion = cached.dismissedVersion.replace(/^v/i, '');
+    if (Array.isArray(cached.changelog)) updateCheckState.changelog = cached.changelog.filter((s) => typeof s === 'string').slice(0, 6);
+    if (Number.isFinite(Number(cached.bundleBytes))) updateCheckState.bundleBytes = Number(cached.bundleBytes);
+    if (typeof cached.releaseUrl === 'string' && cached.releaseUrl) updateCheckState.releaseUrl = cached.releaseUrl;
+  }
+  const lastRes = readJsonSafe(UPDATE_LAST_RESULT_FILE, null);
+  if (lastRes && lastRes.ok === false && typeof lastRes.error === 'string' && lastRes.error.trim()) {
+    lastUpgradeError = lastRes.error.trim().slice(0, 180);
+  } else if (lastRes && lastRes.ok === true) {
+    lastUpgradeError = '';
+  }
+}
+
+function writeUpdateCacheAtomic(nextObj) {
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    const tmpPath = `${UPDATE_CACHE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(nextObj, null, 2) + '\n', 'utf8');
+    fs.renameSync(tmpPath, UPDATE_CACHE_FILE);
+  } catch {}
+}
+
+function computeUpdateDiskSig() {
+  return [UPDATE_CACHE_FILE, UPDATE_LAST_RESULT_FILE, UPDATE_UPGRADE_LOCK_FILE, UPDATE_SOURCE_REPO_FILE]
+    .map(getFileMtimeSig)
+    .join('|');
+}
+
+function syncUpdateDiskStateIfChanged() {
+  const sig = computeUpdateDiskSig();
+  if (sig !== lastKnownUpdateDiskSig) {
+    lastKnownUpdateDiskSig = sig;
+    readUpdateCacheFromDisk();
+    return true;
+  }
+  return false;
+}
+
+function resolveHostAppVersionSyncFast() {
+  const lsVer = String(process.env.ANTIGRAVITY_LS_VERSION || '').trim();
+  const m = lsVer.match(/(\d+\.\d+\.\d+)/);
+  if (m) return m[1];
+  return cachedHostAppVersion.version || updateCheckState.hostAppVersion || null;
+}
+
+function resolveHostAppVersionAsync() {
+  const fast = resolveHostAppVersionSyncFast();
+  if (fast) {
+    cachedHostAppVersion = { version: fast, probedAt: Date.now(), promise: null };
+    return Promise.resolve(fast);
+  }
+  const now = Date.now();
+  if (cachedHostAppVersion.version && now - cachedHostAppVersion.probedAt < UPDATE_HOST_VERSION_TTL_MS) {
+    return Promise.resolve(cachedHostAppVersion.version);
+  }
+  if (cachedHostAppVersion.promise) return cachedHostAppVersion.promise;
+  if (typeof execFile !== 'function') return Promise.resolve(null);
+  cachedHostAppVersion.promise = new Promise((resolve) => {
+    const plistPath = '/Applications/Antigravity.app/Contents/Info.plist';
+    execFile('/usr/bin/defaults', ['read', plistPath, 'CFBundleShortVersionString'], { encoding: 'utf8', timeout: 2000 }, (err, stdout) => {
+      const ver = !err ? String(stdout || '').trim().match(/(\d+\.\d+\.\d+)/)?.[1] || null : null;
+      cachedHostAppVersion = { version: ver, probedAt: Date.now(), promise: null };
+      resolve(ver);
+    });
+  });
+  return cachedHostAppVersion.promise;
+}
+
+function getPublicUpdateStatus() {
+  if (!updateCheckState.loaded && !SAFE_MODE) {
+    readUpdateCacheFromDisk();
+  }
+  const enabled = !SAFE_MODE && activeConfig?.modules?.updateCheck !== false;
+  const currentVersion = getInstalledCurrentVersion();
+  const latestVersion = updateCheckState.latestVersion || null;
+  const hostAppVersion = resolveHostAppVersionSyncFast();
+  const minAntigravityVersion = updateCheckState.minAntigravityVersion || null;
+  const minNodeVersion = updateCheckState.minNodeVersion || null;
+  const semverNewer = Boolean(latestVersion && isPatchUpdateNewer(currentVersion, latestVersion));
+  const incompatibleHost = Boolean(semverNewer && minAntigravityVersion && hostAppVersion && !semverSatisfiesMin(hostAppVersion, minAntigravityVersion));
+  const incompatibleNode = Boolean(semverNewer && minNodeVersion && !semverSatisfiesMin(process.versions?.node || '22.0.0', minNodeVersion));
+  const updateAvailable = Boolean(semverNewer && !incompatibleHost && !incompatibleNode);
+  const dismissed = Boolean(
+    updateAvailable && latestVersion && updateCheckState.dismissedVersion && updateCheckState.dismissedVersion === latestVersion
+  );
+  const lockInfo = readActiveUpgradeLock();
+  const localState = inspectLocalSourceRepoState();
+  return {
+    enabled,
+    currentVersion,
+    latestVersion,
+    updateAvailable,
+    incompatibleHost,
+    incompatibleNode,
+    minAntigravityVersion,
+    minNodeVersion,
+    hostAppVersion,
+    dismissed,
+    checking: updateCheckInFlight,
+    upgrading: Boolean(updateUpgradeInFlight || lockInfo.active),
+    upgradingSource: updateUpgradingSource || '',
+    upgradeError: lastUpgradeError || '',
+    checkedAt: updateCheckState.checkedAt,
+    source: updateCheckState.source,
+    changelog: Array.isArray(updateCheckState.changelog) ? updateCheckState.changelog : [],
+    bundleBytes: updateCheckState.bundleBytes,
+    releaseUrl: updateCheckState.releaseUrl || UPDATE_OFFICIAL_GH_LATEST_URL,
+    upgradeCommand: `node ${JSON.stringify(path.join(ROOT_DIR, 'install.mjs'))} upgrade`,
+    hostingMode: IS_SIDECAR_HOSTED ? 'sidecar-plugin' : 'launchd-legacy',
+    localSyncAvailable: Boolean(localState.available),
+    localChangedFiles: localState.changedFiles || [],
+    localRepoVersion: localState.repoVersion || null,
+    localRepoDir: localState.sourceDir || null
+  };
+}
+
+function getUpdateStatusPreloadSig() {
+  const st = getPublicUpdateStatus();
+  return JSON.stringify([
+    st.enabled,
+    st.currentVersion,
+    st.latestVersion,
+    st.updateAvailable,
+    st.dismissed,
+    st.upgrading,
+    st.upgradeError,
+    st.checkedAt,
+    st.localSyncAvailable,
+    st.localChangedFiles,
+    st.hostingMode
+  ]);
+}
+
+function broadcastUpdateStatusToTargets(statusPayload) {
+  if (!statusPayload || typeof attachedTargets === 'undefined') return;
+  const expr = `if (typeof window.__ag_on_update_status === 'function') { window.__ag_on_update_status(${JSON.stringify(statusPayload)}); }`;
+  for (const [, entry] of attachedTargets.entries()) {
+    if (entry?.hostConfirmed && entry.type !== 'iframe' && entry.ws?.readyState === WebSocket.OPEN && entry.send) {
+      entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {});
+    }
+  }
+}
+
+async function fetchUpdateTextAsync(urlStr, timeoutMs = 6000, signal = null, allowLoopbackOrigin = null) {
+  if (!isAllowedOfficialManifestUrl(urlStr, allowLoopbackOrigin)) return null;
+  if (typeof fetch === 'function') {
+    const ac = new AbortController();
+    const timer = typeof setTimeout === 'function' ? setTimeout(() => ac.abort(), timeoutMs) : null;
+    const onExtAbort = () => ac.abort();
+    if (signal) {
+      if (signal.aborted) ac.abort();
+      else signal.addEventListener('abort', onExtAbort, { once: true });
+    }
+    try {
+      const res = await fetch(urlStr, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: ac.signal,
+        headers: { 'User-Agent': `antigravity-parchment-theme/${getInstalledCurrentVersion()}` }
+      });
+      if (res.ok && isAllowedOfficialManifestUrl(res.url || urlStr, allowLoopbackOrigin)) {
+        const txt = await res.text();
+        if (txt && txt.length <= 256 * 1024) return txt;
+      }
+    } catch {} finally {
+      if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onExtAbort);
+    }
+  }
+  if (typeof execFile === 'function') {
+    return await new Promise((resolve) => {
+      execFile(
+        '/usr/bin/curl',
+        ['-fsSL', '--max-time', String(Math.max(2, Math.ceil(timeoutMs / 1000))), '--max-filesize', '262144', urlStr],
+        { encoding: 'utf8', timeout: timeoutMs + 1500, maxBuffer: 512 * 1024 },
+        (err, stdout) => {
+          resolve(!err && stdout ? stdout : null);
+        }
+      );
+    });
+  }
+  return null;
+}
+
+async function checkForPatchUpdateAsync({ force = false } = {}) {
+  if (SAFE_MODE || RUN_ONCE || daemonExiting) return false;
+  if (activeConfig?.modules?.updateCheck === false) return false;
+  if (updateCheckInFlight || updateUpgradeInFlight || readActiveUpgradeLock().active) return false;
+
+  const now = Date.now();
+  if (force) {
+    if (now - lastManualUpdateCheckAt < UPDATE_MANUAL_COOLDOWN_MS) return false;
+    lastManualUpdateCheckAt = now;
+    updateCheckState.dismissedVersion = null;
+  } else {
+    if (!updateCheckState.loaded) readUpdateCacheFromDisk();
+    if (lastUpdateErrorAt && now - lastUpdateErrorAt < UPDATE_CHECK_ERROR_BACKOFF_MS) return false;
+    const lastCheckedMs = updateCheckState.checkedAt ? Date.parse(updateCheckState.checkedAt) : 0;
+    if (Number.isFinite(lastCheckedMs) && lastCheckedMs > 0 && now - lastCheckedMs < UPDATE_CHECK_INTERVAL_MS) {
+      return false;
+    }
+  }
+
+  inspectLocalSourceRepoState({ force: true });
+  updateCheckInFlight = true;
+  if (force) {
+    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+  }
+  try {
+    const loopbackCfg = readActiveDaemonLoopbackUpdateConfig();
+    const allowLoopbackOrigin = loopbackCfg?.origin || null;
+    const ghUrl = loopbackCfg ? loopbackCfg.ghUrl : UPDATE_OFFICIAL_GH_URL;
+    const hostVersion = await resolveHostAppVersionAsync().catch(() => null);
+    const txt = await fetchUpdateTextAsync(withDaemonManifestCacheBust(ghUrl), 6000, null, allowLoopbackOrigin);
+    let resolved = null;
+    if (txt) {
+      try {
+        const parsed = JSON.parse(txt.replace(/^\uFEFF/, ''));
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          (!parsed.name || String(parsed.name).trim() === UPDATE_MANIFEST_NAME) &&
+          typeof parsed.version === 'string' &&
+          parsed.version.trim()
+        ) {
+          const cleanVer = parsed.version.trim().replace(/^v/i, '');
+          const releaseUrl =
+            typeof parsed.fullReleaseUrl === 'string' && isAllowedOfficialReleasePageUrl(parsed.fullReleaseUrl, allowLoopbackOrigin)
+              ? parsed.fullReleaseUrl
+              : `${UPDATE_REPO_URL}/releases/tag/v${cleanVer}`;
+          resolved = {
+            source: 'github-release',
+            latestVersion: cleanVer,
+            minAntigravityVersion:
+              typeof parsed.minAntigravityVersion === 'string' && parsed.minAntigravityVersion.trim()
+                ? parsed.minAntigravityVersion.trim()
+                : null,
+            minNodeVersion:
+              typeof parsed.minNodeVersion === 'string' && parsed.minNodeVersion.trim()
+                ? parsed.minNodeVersion.trim()
+                : null,
+            changelog: Array.isArray(parsed.changelog) ? parsed.changelog.filter((s) => typeof s === 'string').slice(0, 6) : [],
+            bundleBytes: Number.isFinite(Number(parsed.coreUpdateBundle?.bytes)) ? Number(parsed.coreUpdateBundle.bytes) : null,
+            releaseUrl
+          };
+        }
+      } catch {}
+    }
+
+    const checkedAt = new Date().toISOString();
+    updateCheckState.checkedAt = checkedAt;
+    if (hostVersion) updateCheckState.hostAppVersion = hostVersion;
+    if (resolved) {
+      updateCheckState.source = resolved.source;
+      updateCheckState.latestVersion = resolved.latestVersion;
+      updateCheckState.minAntigravityVersion = resolved.minAntigravityVersion;
+      updateCheckState.minNodeVersion = resolved.minNodeVersion;
+      updateCheckState.changelog = resolved.changelog;
+      updateCheckState.bundleBytes = resolved.bundleBytes;
+      updateCheckState.releaseUrl = resolved.releaseUrl;
+      lastUpdateErrorAt = 0;
+    } else {
+      lastUpdateErrorAt = Date.now();
+    }
+
+    writeUpdateCacheAtomic({
+      checkedAt: updateCheckState.checkedAt,
+      source: updateCheckState.source,
+      latestVersion: updateCheckState.latestVersion,
+      minAntigravityVersion: updateCheckState.minAntigravityVersion,
+      minNodeVersion: updateCheckState.minNodeVersion,
+      hostAppVersion: updateCheckState.hostAppVersion,
+      dismissedVersion: updateCheckState.dismissedVersion,
+      changelog: updateCheckState.changelog,
+      bundleBytes: updateCheckState.bundleBytes,
+      releaseUrl: updateCheckState.releaseUrl
+    });
+    lastKnownUpdateDiskSig = computeUpdateDiskSig();
+    return Boolean(resolved);
+  } finally {
+    updateCheckInFlight = false;
+    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+  }
+}
+
+function readUpgradeLogTailSummary(logPath) {
+  try {
+    if (!fs.existsSync(logPath)) return '';
+    const raw = fs.readFileSync(logPath, 'utf8').trim();
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error.trim().slice(0, 180);
+    } catch {}
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (/error|fail|mismatch|rollback/i.test(lines[i])) return lines[i].slice(0, 180);
+    }
+    return (lines[lines.length - 1] || '').slice(0, 180);
+  } catch {
+    return '';
+  }
+}
+
+function triggerInPlaceHotUpgradeAsync({ mode = 'remote' } = {}) {
+  if (SAFE_MODE || RUN_ONCE || daemonExiting) return false;
+  if (activeConfig?.modules?.updateCheck === false) return false;
+  if (updateUpgradeInFlight || readActiveUpgradeLock().active) return false;
+  if (typeof spawn !== 'function') return false;
+
+  const now = Date.now();
+  if (now - lastUpgradeTriggerAt < UPDATE_UPGRADE_COOLDOWN_MS) return false;
+
+  const statusNow = getPublicUpdateStatus();
+  let localSourceDir = null;
+  if (mode === 'local') {
+    const localState = inspectLocalSourceRepoState({ force: true });
+    if (!localState.available || !localState.sourceDir) {
+      lastUpgradeError = 'Local source repo has no pending changes';
+      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+      return false;
+    }
+    localSourceDir = localState.sourceDir;
+  } else {
+    if (statusNow.incompatibleHost && statusNow.minAntigravityVersion) {
+      lastUpgradeError = `Antigravity >= ${statusNow.minAntigravityVersion} required (current: ${statusNow.hostAppVersion || 'unknown'})`;
+      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+      return false;
+    }
+    if (statusNow.incompatibleNode && statusNow.minNodeVersion) {
+      lastUpgradeError = `Node.js >= ${statusNow.minNodeVersion} required (current: ${process.versions.node})`;
+      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+      return false;
+    }
+  }
+
+  const installScript = path.join(ROOT_DIR, 'install.mjs');
+  if (!fs.existsSync(installScript)) {
+    lastUpgradeError = 'Missing install.mjs';
+    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+    return false;
+  }
+
+  lastUpgradeTriggerAt = now;
+  updateUpgradeInFlight = true;
+  updateUpgradingSource = mode === 'local' ? 'local-repo' : 'github-release';
+  lastUpgradeError = '';
+  broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+
+  let logFd = null;
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    logFd = fs.openSync(UPDATE_UPGRADE_LOG_FILE, 'w');
+  } catch {
+    logFd = null;
+  }
+
+  const nodeBin =
+    process.env.ANTIGRAVITY_NODE_PATH && fs.existsSync(process.env.ANTIGRAVITY_NODE_PATH)
+      ? process.env.ANTIGRAVITY_NODE_PATH
+      : process.execPath;
+  const upgradeArgs = [installScript, 'upgrade', '--target-dir', ROOT_DIR];
+  if (mode === 'local' && localSourceDir) {
+    upgradeArgs.push('--from-local', localSourceDir);
+  }
+
+  let child = null;
+  try {
+    child = spawn(nodeBin, upgradeArgs, {
+      cwd: ROOT_DIR,
+      detached: true,
+      stdio: logFd !== null ? ['ignore', logFd, logFd] : 'ignore'
+    });
+    if (logFd !== null) {
+      try {
+        fs.closeSync(logFd);
+      } catch {}
+      logFd = null;
+    }
+    child.unref();
+  } catch (err) {
+    if (logFd !== null) {
+      try {
+        fs.closeSync(logFd);
+      } catch {}
+    }
+    updateUpgradeInFlight = false;
+    updateUpgradingSource = '';
+    lastUpgradeError = String(err?.message || err || 'Failed to spawn upgrader').slice(0, 140);
+    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+    return false;
+  }
+
+  let settled = false;
+  const finishUpgrade = (code, timedOut = false) => {
+    if (settled) return;
+    settled = true;
+    if (updateUpgradeWatchdog && typeof clearTimeout === 'function') {
+      clearTimeout(updateUpgradeWatchdog);
+      updateUpgradeWatchdog = null;
+    }
+    updateUpgradeInFlight = false;
+    updateUpgradingSource = '';
+    syncUpdateDiskStateIfChanged();
+    inspectLocalSourceRepoState({ force: true });
+    if (timedOut) {
+      lastUpgradeError = 'Hot upgrade timed out after 180s';
+    } else if (code !== 0) {
+      const lastRes = readJsonSafe(UPDATE_LAST_RESULT_FILE, null);
+      lastUpgradeError =
+        (lastRes && lastRes.ok === false && lastRes.error) ||
+        readUpgradeLogTailSummary(UPDATE_UPGRADE_LOG_FILE) ||
+        `Upgrade exited with code ${code}`;
+    } else {
+      lastUpgradeError = '';
+    }
+    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+  };
+
+  child.on('exit', (code) => finishUpgrade(code ?? 1, false));
+  child.on('error', () => finishUpgrade(1, false));
+  if (typeof setTimeout === 'function') {
+    updateUpgradeWatchdog = setTimeout(() => {
+      try {
+        if (child?.pid) process.kill(child.pid, 'SIGTERM');
+      } catch {}
+      finishUpgrade(1, true);
+    }, UPDATE_UPGRADE_TIMEOUT_MS);
+    updateUpgradeWatchdog.unref?.();
+  }
+  return true;
+}
+
+function handleUpdateActionFromUi(rawPayload) {
+  if (SAFE_MODE || RUN_ONCE || activeConfig?.modules?.updateCheck === false) return;
+  let req = {};
+  try {
+    req = JSON.parse(String(rawPayload || '{}'));
+  } catch {
+    return;
+  }
+  const action = String(req?.action || '').trim();
+  if (action === 'check') {
+    void checkForPatchUpdateAsync({ force: true });
+    return;
+  }
+  if (action === 'upgrade') {
+    triggerInPlaceHotUpgradeAsync({ mode: 'remote' });
+    return;
+  }
+  if (action === 'upgradeLocal') {
+    triggerInPlaceHotUpgradeAsync({ mode: 'local' });
+    return;
+  }
+  if (action === 'dismiss') {
+    if (updateCheckInFlight || updateUpgradeInFlight) return;
+    const ver = String(req?.version || updateCheckState.latestVersion || '').trim().replace(/^v/i, '');
+    if (ver) {
+      updateCheckState.dismissedVersion = ver;
+      writeUpdateCacheAtomic(Object.assign({}, readJsonSafe(UPDATE_CACHE_FILE, {}), { dismissedVersion: ver }));
+      lastKnownUpdateDiskSig = computeUpdateDiskSig();
+      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+    }
+    return;
+  }
+  if (action === 'clearDismiss') {
+    updateCheckState.dismissedVersion = null;
+    writeUpdateCacheAtomic(Object.assign({}, readJsonSafe(UPDATE_CACHE_FILE, {}), { dismissedVersion: null }));
+    lastKnownUpdateDiskSig = computeUpdateDiskSig();
+    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+    return;
+  }
+  if (action === 'openRelease') {
+    const loopbackCfg = readActiveDaemonLoopbackUpdateConfig();
+    const targetUrl = String(req?.url || updateCheckState.releaseUrl || UPDATE_OFFICIAL_GH_LATEST_URL).trim();
+    if (!isAllowedOfficialReleasePageUrl(targetUrl, loopbackCfg?.origin || null)) return;
+    if (typeof execFile === 'function') {
+      const cleanEnv = Object.assign({}, process.env);
+      delete cleanEnv.ELECTRON_RUN_AS_NODE;
+      execFile('/usr/bin/open', [targetUrl], { env: cleanEnv, timeout: 4000 }, () => {});
+    }
   }
 }
 
@@ -666,6 +1469,552 @@ function readHostThemeMode() {
   return cachedHostThemeMode;
 }
 
+// ============================================================================
+// 2.5 Blink CSS 选择器分桶编译器（消除右端裸 :is() 退化入 universal_rules_ 全局桶）
+// ============================================================================
+function splitCssTopLevel(str, sepChar) {
+  const out = [];
+  let cur = '';
+  let p = 0;
+  let b = 0;
+  let q = '';
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if (q) {
+      cur += c;
+      if (c === '\\' && i + 1 < str.length) cur += str[++i];
+      else if (c === q) q = '';
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      q = c;
+      cur += c;
+      continue;
+    }
+    if (c === '(') p++;
+    else if (c === ')') p = Math.max(0, p - 1);
+    else if (c === '[') b++;
+    else if (c === ']') b = Math.max(0, b - 1);
+    if (c === sepChar && p === 0 && b === 0) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+function consumeCssEscapedIdent(sel, startIdx, permitSlash = false) {
+  let i = startIdx;
+  const n = sel.length;
+  while (i < n) {
+    const ch = sel[i];
+    if (ch === '\\') {
+      i++;
+      if (i < n && /[0-9a-fA-F]/.test(sel[i])) {
+        let hexCount = 0;
+        while (i < n && hexCount < 6 && /[0-9a-fA-F]/.test(sel[i])) {
+          i++;
+          hexCount++;
+        }
+        if (i < n && /\s/.test(sel[i])) i++;
+      } else if (i < n) {
+        i++;
+      }
+      continue;
+    }
+    const code = sel.charCodeAt(i);
+    if (code >= 128 || /[a-zA-Z0-9_-]/.test(ch) || (permitSlash && ch === '/')) {
+      i++;
+      continue;
+    }
+    break;
+  }
+  return i;
+}
+
+function maxSpecificityOfSelectorList(listText) {
+  const subs = splitCssTopLevel(listText, ',');
+  let maxS = [0, 0, 0];
+  for (const sub of subs) {
+    const sp = calcCssSpecificity(sub);
+    if (
+      sp[0] > maxS[0] ||
+      (sp[0] === maxS[0] && sp[1] > maxS[1]) ||
+      (sp[0] === maxS[0] && sp[1] === maxS[1] && sp[2] > maxS[2])
+    ) {
+      maxS = sp;
+    }
+  }
+  return maxS;
+}
+
+function calcCssSpecificity(sel) {
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  let i = 0;
+  const n = sel.length;
+  while (i < n) {
+    const ch = sel[i];
+    if (/\s|>|\+|~|\*/.test(ch)) {
+      i++;
+      continue;
+    }
+    if (ch === '#') {
+      a++;
+      i = consumeCssEscapedIdent(sel, i + 1, false);
+      continue;
+    }
+    if (ch === '.') {
+      b++;
+      i = consumeCssEscapedIdent(sel, i + 1, true);
+      continue;
+    }
+    if (ch === '[') {
+      b++;
+      i++;
+      let q = '';
+      while (i < n) {
+        if (q) {
+          if (sel[i] === '\\') i += 2;
+          else {
+            if (sel[i] === q) q = '';
+            i++;
+          }
+          continue;
+        }
+        if (sel[i] === '"' || sel[i] === "'") {
+          q = sel[i];
+          i++;
+          continue;
+        }
+        if (sel[i] === ']') {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === ':' && sel[i + 1] === ':') {
+      c++;
+      i += 2;
+      let peName = '';
+      while (i < n && /[a-zA-Z0-9_-]/.test(sel[i])) peName += sel[i++];
+      if (sel[i] === '(') {
+        let depth = 1;
+        i++;
+        let inner = '';
+        let q = '';
+        while (i < n && depth > 0) {
+          const cc = sel[i];
+          if (q) {
+            inner += cc;
+            if (cc === '\\' && i + 1 < n) inner += sel[++i];
+            else if (cc === q) q = '';
+            i++;
+            continue;
+          }
+          if (cc === '"' || cc === "'") {
+            q = cc;
+            inner += cc;
+            i++;
+            continue;
+          }
+          if (cc === '(') depth++;
+          else if (cc === ')') {
+            depth--;
+            if (depth === 0) {
+              i++;
+              break;
+            }
+          }
+          inner += cc;
+          i++;
+        }
+        if (peName.toLowerCase() === 'slotted') {
+          const sp = calcCssSpecificity(inner);
+          a += sp[0];
+          b += sp[1];
+          c += sp[2];
+        }
+      }
+      continue;
+    }
+    if (ch === ':') {
+      i++;
+      let name = '';
+      while (i < n && /[a-zA-Z0-9_-]/.test(sel[i])) name += sel[i++];
+      const lname = name.toLowerCase();
+      if (sel[i] === '(') {
+        let depth = 1;
+        i++;
+        let inner = '';
+        let q = '';
+        while (i < n && depth > 0) {
+          const cc = sel[i];
+          if (q) {
+            inner += cc;
+            if (cc === '\\' && i + 1 < n) inner += sel[++i];
+            else if (cc === q) q = '';
+            i++;
+            continue;
+          }
+          if (cc === '"' || cc === "'") {
+            q = cc;
+            inner += cc;
+            i++;
+            continue;
+          }
+          if (cc === '(') depth++;
+          else if (cc === ')') {
+            depth--;
+            if (depth === 0) {
+              i++;
+              break;
+            }
+          }
+          inner += cc;
+          i++;
+        }
+        if (lname === 'where') {
+          // 0 specificity
+        } else if (lname === 'is' || lname === 'not' || lname === 'has') {
+          const maxS = maxSpecificityOfSelectorList(inner);
+          a += maxS[0];
+          b += maxS[1];
+          c += maxS[2];
+        } else if (lname === 'nth-child' || lname === 'nth-last-child') {
+          b++;
+          const ofMatch = inner.match(/^[\s\S]*?\bof\s+([\s\S]+)$/i);
+          if (ofMatch && ofMatch[1]) {
+            const maxS = maxSpecificityOfSelectorList(ofMatch[1]);
+            a += maxS[0];
+            b += maxS[1];
+            c += maxS[2];
+          }
+        } else {
+          b++;
+        }
+      } else if (lname === 'before' || lname === 'after' || lname === 'first-line' || lname === 'first-letter') {
+        c++;
+      } else {
+        b++;
+      }
+      continue;
+    }
+    if (/[a-zA-Z]/.test(ch) || sel.charCodeAt(i) >= 128 || ch === '\\') {
+      c++;
+      i = consumeCssEscapedIdent(sel, i, false);
+      continue;
+    }
+    i++;
+  }
+  return [a, b, c];
+}
+
+function cmpCssSpecificity(s1, s2) {
+  return s1[0] - s2[0] || s1[1] - s2[1] || s1[2] - s2[2];
+}
+
+function splitRightmostCompound(sel) {
+  let lastBreak = -1;
+  let p = 0;
+  let b = 0;
+  let q = '';
+  for (let i = 0; i < sel.length; i++) {
+    const c = sel[i];
+    if (q) {
+      if (c === '\\') i++;
+      else if (c === q) q = '';
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      q = c;
+      continue;
+    }
+    if (c === '(') p++;
+    else if (c === ')') p = Math.max(0, p - 1);
+    else if (c === '[') b++;
+    else if (c === ']') b = Math.max(0, b - 1);
+    else if (p === 0 && b === 0 && (/\s/.test(c) || c === '>' || c === '+' || c === '~')) lastBreak = i;
+  }
+  if (lastBreak < 0) return { prefix: '', rightmost: sel.trim() };
+  return { prefix: sel.slice(0, lastBreak + 1), rightmost: sel.slice(lastBreak + 1).trim() };
+}
+
+function hasOuterBlinkBucketAnchor(rm) {
+  let stripped = '';
+  let p = 0;
+  let q = '';
+  for (let i = 0; i < rm.length; i++) {
+    const c = rm[i];
+    if (q) {
+      if (p === 0) stripped += c;
+      if (c === '\\' && i + 1 < rm.length) {
+        const nx = rm[++i];
+        if (p === 0) stripped += nx;
+      } else if (c === q) q = '';
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      q = c;
+      if (p === 0) stripped += c;
+      continue;
+    }
+    if (c === '(') {
+      p++;
+      continue;
+    }
+    if (c === ')') {
+      p = Math.max(0, p - 1);
+      continue;
+    }
+    if (p === 0) stripped += c;
+  }
+  const base = stripped.replace(/::?[a-zA-Z0-9_-]+/g, '').trim();
+  if (!base || base === '*') return false;
+  if (/#[a-zA-Z0-9_\\-]+/.test(base)) return true;
+  if (/\.[a-zA-Z0-9_\\/-]+/.test(base)) return true;
+  if (/^[a-zA-Z][a-zA-Z0-9-]*/.test(base)) return true;
+  const attrs = base.match(/\[[^\]]+\]/g) || [];
+  if (attrs.some((attr) => !/^\[class\*=/.test(attr))) return true;
+  return false;
+}
+
+function hasTopLevelCssCombinator(sel) {
+  const s = sel.trim();
+  let p = 0;
+  let b = 0;
+  let q = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === '\\') i++;
+      else if (c === q) q = '';
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      q = c;
+      continue;
+    }
+    if (c === '(') p++;
+    else if (c === ')') p = Math.max(0, p - 1);
+    else if (c === '[') b++;
+    else if (c === ']') b = Math.max(0, b - 1);
+    else if (p === 0 && b === 0 && (/\s/.test(c) || c === '>' || c === '+' || c === '~')) return true;
+  }
+  return false;
+}
+
+function makeCssSpecificityPad(da, db, dc) {
+  if (da === 0 && db === 0 && dc === 0) return '';
+  const tagPad = dc > 0 ? Array(dc).fill('ag-s').join(' ') : '';
+  const attrPad = '#__ag_s'.repeat(da) + '.__ag_s'.repeat(db);
+  return `:is(*, ${tagPad + attrPad})`;
+}
+
+function unwrapRightmostIsSelector(sel) {
+  const { prefix, rightmost } = splitRightmostCompound(sel);
+  if (hasOuterBlinkBucketAnchor(rightmost)) return [sel];
+  if (!rightmost.startsWith(':is(')) return [sel];
+  let depth = 0;
+  let q = '';
+  let closeIdx = -1;
+  for (let i = 3; i < rightmost.length; i++) {
+    const c = rightmost[i];
+    if (q) {
+      if (c === '\\') i++;
+      else if (c === q) q = '';
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      q = c;
+      continue;
+    }
+    if (c === '(') depth++;
+    else if (c === ')') {
+      depth--;
+      if (depth === 0) {
+        closeIdx = i;
+        break;
+      }
+    }
+  }
+  if (closeIdx < 0) return [sel];
+  const inner = rightmost.slice(4, closeIdx);
+  const suffix = rightmost.slice(closeIdx + 1);
+  const branches = splitCssTopLevel(inner, ',');
+  const origInnerSpec = calcCssSpecificity(`:is(${inner})`);
+  const fullOrigSpec = calcCssSpecificity(sel);
+  const trimmedPrefix = prefix.trim();
+  const prefixSplitMatch = trimmedPrefix ? prefix.match(/^([\s\S]*?)(\s*[>+~]\s*|\s+)$/) : null;
+
+  const expanded = [];
+  const leftoverMixed = [];
+  for (const br of branches) {
+    if (
+      (trimmedPrefix && hasTopLevelCssCombinator(br)) ||
+      /::|(?:^|:)(?:before|after|first-line|first-letter)\b/i.test(br)
+    ) {
+      leftoverMixed.push(br);
+      continue;
+    }
+    const directBase = `${prefix}${br}${suffix}`;
+    const directSpec = calcCssSpecificity(directBase);
+    const da1 = fullOrigSpec[0] - directSpec[0];
+    const db1 = fullOrigSpec[1] - directSpec[1];
+    const dc1 = fullOrigSpec[2] - directSpec[2];
+    if (da1 >= 0 && db1 >= 0 && dc1 >= 0) {
+      const candidate = `${prefix}${br}${makeCssSpecificityPad(da1, db1, dc1)}${suffix}`;
+      if (cmpCssSpecificity(calcCssSpecificity(candidate), fullOrigSpec) === 0) {
+        for (const sub of unwrapRightmostIsSelector(candidate)) expanded.push(sub);
+        continue;
+      }
+    }
+    if (prefixSplitMatch && prefixSplitMatch[1] && prefixSplitMatch[1].trim()) {
+      const borrowedPrefix = `:where(${prefixSplitMatch[1].trim()})${prefixSplitMatch[2]}`;
+      const borrowedBase = `${borrowedPrefix}${br}${suffix}`;
+      const borrowedSpec = calcCssSpecificity(borrowedBase);
+      const da2 = fullOrigSpec[0] - borrowedSpec[0];
+      const db2 = fullOrigSpec[1] - borrowedSpec[1];
+      const dc2 = fullOrigSpec[2] - borrowedSpec[2];
+      if (da2 >= 0 && db2 >= 0 && dc2 >= 0) {
+        const candidate = `${borrowedPrefix}${br}${makeCssSpecificityPad(da2, db2, dc2)}${suffix}`;
+        if (cmpCssSpecificity(calcCssSpecificity(candidate), fullOrigSpec) === 0) {
+          for (const sub of unwrapRightmostIsSelector(candidate)) expanded.push(sub);
+          continue;
+        }
+      }
+    }
+    leftoverMixed.push(br);
+  }
+  if (leftoverMixed.length > 0) {
+    const tagPad = origInnerSpec[2] > 0 ? Array(origInnerSpec[2]).fill('ag-s').join(' ') : '';
+    const attrPad = '#__ag_s'.repeat(origInnerSpec[0]) + '.__ag_s'.repeat(origInnerSpec[1]);
+    const dummy = tagPad + attrPad;
+    const groupInner = dummy ? [...leftoverMixed, dummy].join(', ') : leftoverMixed.join(', ');
+    expanded.push(`${prefix}:is(${groupInner})${suffix}`);
+  }
+  return expanded;
+}
+
+function optimizeCssForBlinkBuckets(src) {
+  if (!src) return '';
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    if (/\s/.test(src[i])) {
+      out += src[i++];
+      continue;
+    }
+    if (src[i] === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      if (end < 0) {
+        out += src.slice(i);
+        break;
+      }
+      out += src.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+    let p = 0;
+    let b = 0;
+    let q = '';
+    const start = i;
+    while (i < n) {
+      const ch = src[i];
+      if (q) {
+        if (ch === '\\') i += 2;
+        else {
+          if (ch === q) q = '';
+          i++;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        q = ch;
+        i++;
+        continue;
+      }
+      if (ch === '/' && src[i + 1] === '*') {
+        const end = src.indexOf('*/', i + 2);
+        i = end < 0 ? n : end + 2;
+        continue;
+      }
+      if (ch === '(') p++;
+      else if (ch === ')') p = Math.max(0, p - 1);
+      else if (ch === '[') b++;
+      else if (ch === ']') b = Math.max(0, b - 1);
+      else if (p === 0 && b === 0 && (ch === '{' || ch === ';')) break;
+      i++;
+    }
+    const header = src.slice(start, i).trim();
+    if (i >= n) {
+      out += src.slice(start);
+      break;
+    }
+    if (src[i] === ';') {
+      out += src.slice(start, i + 1);
+      i++;
+      continue;
+    }
+    const bodyStart = i;
+    let cDepth = 0;
+    while (i < n) {
+      const ch = src[i];
+      if (q) {
+        if (ch === '\\') i += 2;
+        else {
+          if (ch === q) q = '';
+          i++;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        q = ch;
+        i++;
+        continue;
+      }
+      if (ch === '/' && src[i + 1] === '*') {
+        const end = src.indexOf('*/', i + 2);
+        i = end < 0 ? n : end + 2;
+        continue;
+      }
+      if (ch === '{') cDepth++;
+      else if (ch === '}') {
+        cDepth--;
+        if (cDepth === 0) {
+          i++;
+          break;
+        }
+      }
+      i++;
+    }
+    const body = src.slice(bodyStart, i);
+    if (header.startsWith('@media') || header.startsWith('@supports') || header.startsWith('@layer')) {
+      const innerBody = body.slice(1, -1);
+      out += `${header} {${optimizeCssForBlinkBuckets(innerBody)}}`;
+    } else if (header.startsWith('@') || header === ':root') {
+      out += `${header} ${body}`;
+    } else {
+      const cleanHeader = header.replace(/\/\*[\s\S]*?\*\//g, '');
+      const subs = splitCssTopLevel(cleanHeader, ',');
+      if (subs.length === 0) continue;
+      const nextSubs = [];
+      for (const sub of subs) {
+        for (const u of unwrapRightmostIsSelector(sub)) nextSubs.push(u);
+      }
+      out += `${nextSubs.join(',\n')} ${body}`;
+    }
+  }
+  return out;
+}
+
 function rebuildBundleIfNeeded(opts = {}) {
   const fromUiPersist = !!(opts && opts.fromUiPersist);
   const coreFiles = [
@@ -684,15 +2033,16 @@ function rebuildBundleIfNeeded(opts = {}) {
 
   const hostThemeMode = readHostThemeMode();
   const externalEditorsState = detectInstalledExternalEditors();
+  const updPreloadSig = SAFE_MODE ? '' : getUpdateStatusPreloadSig();
   const sig =
     [...coreFiles, ...userFiles].map(getFileMtimeSig).join('|') +
-    `|hostTheme:${hostThemeMode || ''}|editors:${externalEditorsState.sig}|safe:${SAFE_MODE}|cli:${CLI_CHANNEL || ''}`;
+    `|hostTheme:${hostThemeMode || ''}|editors:${externalEditorsState.sig}|safe:${SAFE_MODE}|cleanup:${FORCE_CLEANUP ? 1 : 0}|cli:${CLI_CHANNEL || ''}|upd:${updPreloadSig}`;
   if (sig === cachedBundleSig && cachedInjectScript) {
     return false;
   }
 
   const userCfg = SAFE_MODE ? {} : readJsonSafe(path.join(USER_DIR, 'config.json'), {});
-  const enabled = SAFE_MODE ? true : userCfg.enabled !== false;
+  const enabled = FORCE_CLEANUP ? false : SAFE_MODE ? true : userCfg.enabled !== false;
   const channel = CLI_CHANNEL || userCfg.channel || 'auto';
   const preset = userCfg.preset || 'high-contrast';
   const rawInstalledLocale = String(userCfg.installedLocale || 'zh-CN').trim() || 'zh-CN';
@@ -729,6 +2079,10 @@ function rebuildBundleIfNeeded(opts = {}) {
       tokenAnalytics: true,
       contextMenu: true,
       composerWaxSeal: true,
+      perfShield: true,
+      perfShieldContain: false,
+      cdpAutoRelaunch: true,
+      updateCheck: true,
       deadlockHealer: true,
       zoomShortcuts: true,
       cdpEventDiscovery: true,
@@ -845,7 +2199,16 @@ function rebuildBundleIfNeeded(opts = {}) {
   const RE_STRIP_TA_JS = /\/\* __AG_TOKEN_ANALYTICS_JS_START__ \*\/[\s\S]*?\/\* __AG_TOKEN_ANALYTICS_JS_END__ \*\//g;
   const RE_STRIP_CM_CSS = /\/\* __AG_CONTEXT_MENU_CSS_START__ \*\/[\s\S]*?\/\* __AG_CONTEXT_MENU_CSS_END__ \*\//g;
   const RE_STRIP_CM_JS = /\/\* __AG_CONTEXT_MENU_JS_START__ \*\/[\s\S]*?\/\* __AG_CONTEXT_MENU_JS_END__ \*\//g;
+  const RE_STRIP_PERF_SHIELD_CSS = /\/\* __AG_PERF_SHIELD_CSS_START__ \*\/[\s\S]*?\/\* __AG_PERF_SHIELD_CSS_END__ \*\//g;
+  const RE_STRIP_PERF_SHIELD_CONTAIN_CSS =
+    /\/\* __AG_PERF_SHIELD_CONTAIN_START__ \*\/[\s\S]*?\/\* __AG_PERF_SHIELD_CONTAIN_END__ \*\//g;
   const WIDGETS_CSS_MARKER = '/* __AG_WIDGETS_CSS_START__ */';
+
+  let cssPrePerf = modules.perfShield === false ? baseCss.replace(RE_STRIP_PERF_SHIELD_CSS, '') : baseCss;
+  if (modules.perfShield === false || modules.perfShieldContain !== true) {
+    cssPrePerf = cssPrePerf.replace(RE_STRIP_PERF_SHIELD_CONTAIN_CSS, '');
+  }
+  const optimizedBaseCss = optimizeCssForBlinkBuckets(cssPrePerf);
 
   const stripThemeCssIfDisabled = (rawCss) => {
     if (modules.theme !== false) return rawCss;
@@ -853,7 +2216,7 @@ function rebuildBundleIfNeeded(opts = {}) {
     return wIdx >= 0 ? rawCss.slice(wIdx) : '';
   };
 
-  let pageCss = stripThemeCssIfDisabled(baseCss);
+  let pageCss = stripThemeCssIfDisabled(optimizedBaseCss);
   if (!modules.tokenAnalytics) pageCss = pageCss.replace(RE_STRIP_TA_CSS, '');
   let pageRuntime = modules.tokenAnalytics
     ? runtimeTemplate
@@ -863,6 +2226,7 @@ function rebuildBundleIfNeeded(opts = {}) {
     pageRuntime = pageRuntime.replace(RE_STRIP_CM_JS, '  cleanupContextMenuDom();');
   }
 
+  const updateStatus = SAFE_MODE || modules.updateCheck === false ? null : getPublicUpdateStatus();
   const bootPayload = {
     version: cachedPatchVersion,
     platform: 'darwin',
@@ -877,6 +2241,7 @@ function rebuildBundleIfNeeded(opts = {}) {
     i18nOverrideKeys,
     modules,
     installedEditors,
+    updateStatus,
     selectors: activeConfig.selectors,
     config: {
       enabled,
@@ -895,11 +2260,12 @@ function rebuildBundleIfNeeded(opts = {}) {
   cachedInjectScript = pageRuntime.replace('})(__AG_BOOT_PAYLOAD__);', () => `})(${JSON.stringify(bootPayload)});`);
 
   // Swarm 子 iframe 不承载设置弹窗与自定义右键浮窗，固定裁剪对应 CSS+JS 且保持同一 version 哈希
-  const iframeModules = Object.assign({}, modules, { tokenAnalytics: false, quota: false, contextMenu: false });
+  const iframeModules = Object.assign({}, modules, { tokenAnalytics: false, quota: false, contextMenu: false, updateCheck: false });
   const iframePayload = Object.assign({}, bootPayload, {
-    cssText: stripThemeCssIfDisabled(baseCss).replace(RE_STRIP_TA_CSS, '').replace(RE_STRIP_CM_CSS, ''),
+    cssText: stripThemeCssIfDisabled(optimizedBaseCss).replace(RE_STRIP_TA_CSS, '').replace(RE_STRIP_CM_CSS, ''),
     modules: iframeModules,
     installedEditors: [],
+    updateStatus: null,
     config: Object.assign({}, bootPayload.config, { modules: iframeModules })
   });
   cachedIframeInjectScript = runtimeTemplate
@@ -5031,6 +6397,7 @@ function attachTarget(target, endpoint) {
             await send('Runtime.addBinding', { name: '__agRequestTokenAnalytics' });
             await send('Runtime.addBinding', { name: '__agOpenInBrowser' });
             await send('Runtime.addBinding', { name: '__agOpenInEditor' });
+            await send('Runtime.addBinding', { name: '__agUpdateAction' });
           }
         }
         if (ws.readyState !== WebSocket.OPEN || nonHostSettled || !hostConfirmed || generation !== navigationGeneration) {
@@ -5227,6 +6594,11 @@ function attachTarget(target, endpoint) {
             } else {
               launchSafeFileInDetectedEditor(msg.params.payload);
             }
+            return;
+          }
+          if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agUpdateAction') {
+            if (!hostConfirmed || nonHostSettled || target.type !== 'page' || !activeConfig.enabled) return;
+            handleUpdateActionFromUi(msg.params.payload);
             return;
           }
           if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agRequestMetrics') {
@@ -5652,13 +7024,274 @@ async function sync() {
       }
     }
     syncThemeToChildIframes();
+    if (!RUN_ONCE && !SAFE_MODE) {
+      if (typeof syncUpdateDiskStateIfChanged === 'function' && syncUpdateDiskStateIfChanged()) {
+        if (typeof broadcastUpdateStatusToTargets === 'function' && typeof getPublicUpdateStatus === 'function') {
+          broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+        }
+      } else if (
+        syncTickCount % 4 === 0 &&
+        activeConfig.modules?.updateCheck !== false &&
+        typeof cachedLocalRepoState !== 'undefined' &&
+        typeof inspectLocalSourceRepoState === 'function'
+      ) {
+        const prevLocalSig = cachedLocalRepoState.state.sig;
+        const nextLocal = inspectLocalSourceRepoState({ force: true });
+        if (
+          nextLocal.sig !== prevLocalSig &&
+          typeof broadcastUpdateStatusToTargets === 'function' &&
+          typeof getPublicUpdateStatus === 'function'
+        ) {
+          broadcastUpdateStatusToTargets(getPublicUpdateStatus());
+        }
+      }
+      if (
+        reachableChannels.size === 0 &&
+        attachedTargets.size === 0 &&
+        attachingTargetIds.size === 0 &&
+        typeof maybeAutoRelaunchColdStartWithoutCdpAsync === 'function'
+      ) {
+        await maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels);
+      }
+    }
   } finally {
     isSyncing = false;
   }
 }
 
+// ============================================================================
+// 5.5 macOS 冷启动/升级重启无 CDP 自动接力（纯异步 + 4 重安全守卫 + Sidecar 脱离交接）
+// ============================================================================
+function getCdpRelaunchGuardFile() {
+  return path.join(CACHE_DIR, 'cdp-relaunch-guard.json');
+}
+const ignoredUnflaggedHostPids = new Set();
+let isCdpRelaunching = false;
+
+function parseMacPsEtimeSec(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return Number.POSITIVE_INFINITY;
+  const m = s.match(/^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/);
+  if (!m) return Number.POSITIVE_INFINITY;
+  const days = Number(m[1] || 0);
+  const hrs = Number(m[2] || 0);
+  const mins = Number(m[3] || 0);
+  const secs = Number(m[4] || 0);
+  return days * 86400 + hrs * 3600 + mins * 60 + secs;
+}
+
+function parseMacUnflaggedHostProcesses(psOutput, channelMode = 'auto') {
+  const hosts = [];
+  for (const line of String(psOutput || '').split('\n')) {
+    const m = line.trim().match(/^(\d+)\s+(\S+)\s+(.+)$/);
+    if (!m) continue;
+    const pid = Number(m[1]);
+    const elapsedSec = parseMacPsEtimeSec(m[2]);
+    const cmd = m[3];
+    const appMatch = cmd.match(/^(.+\/Antigravity( - Insiders)?\.app)\/Contents\/MacOS\/Antigravity(?:\s+(.*))?$/);
+    if (!appMatch || !appMatch[1].startsWith('/')) continue;
+    const argv = appMatch[3] || '';
+    if (/(?:^|\s)--(?:type|import)(?:=|\s)|--ms-enable-electron-run-as-node|sidecar_sdk/.test(argv)) continue;
+    const ch = appMatch[2] ? 'insiders' : 'stable';
+    if (channelMode !== 'auto' && channelMode !== 'both' && channelMode !== ch) continue;
+    hosts.push({
+      pid,
+      elapsedSec,
+      channel: ch,
+      appPath: appMatch[1],
+      cmd,
+      argv,
+      hasCdpFlag: /(?:^|\s)--remote-debugging-port(?:=|\s)\d+(?=\s|$)/.test(argv),
+      hasUpdatedFlag: /(?:^|\s)--updated(?:\s|$)/.test(argv)
+    });
+  }
+  return hosts;
+}
+
+function splitMacArgvPreservingSimpleFlags(argvStr) {
+  const raw = String(argvStr || '').trim();
+  if (!raw) return [];
+  const out = [];
+  const tokens = raw.match(/"[^"]*"|'[^']*'|\S+/g) || [];
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i].replace(/^['"]|['"]$/g, '');
+    if (!tok || tok === '--updated') continue;
+    if (tok === '--remote-debugging-port') {
+      i += 1;
+      continue;
+    }
+    if (tok.startsWith('--remote-debugging-port=')) continue;
+    out.push(tok);
+  }
+  return out;
+}
+
+function listRecentNonEmptyWalFiles(endpoint, windowSec = 15, minMtimeMs = 0) {
+  const convDir = endpoint?.conversationsDir;
+  if (!convDir) return [];
+  const hits = [];
+  try {
+    if (!fs.existsSync(convDir)) return [];
+    const cutoff = Math.max(Date.now() - windowSec * 1000, minMtimeMs || 0);
+    for (const name of fs.readdirSync(convDir)) {
+      if (!name.endsWith('-wal')) continue;
+      const fullPath = path.join(convDir, name);
+      const st = fs.statSync(fullPath, { throwIfNoEntry: false });
+      if (st && st.size > 0 && st.mtimeMs >= cutoff) {
+        hits.push({ name, fullPath, size: st.size, mtimeMs: st.mtimeMs });
+      }
+    }
+  } catch {}
+  return hits;
+}
+
+function hasActiveConversationWalWrite(endpoint, windowSec = 15, minMtimeMs = 0) {
+  return listRecentNonEmptyWalFiles(endpoint, windowSec, minMtimeMs).length > 0;
+}
+
+async function detectGrowingConversationWalAsync(endpoint, windowSec = 15, minMtimeMs = 0, sampleDelayMs = 1500) {
+  const initial = listRecentNonEmptyWalFiles(endpoint, windowSec, minMtimeMs);
+  if (initial.length === 0) return { active: false, reason: 'no-recent-wal' };
+  const initialMap = new Map(initial.map((w) => [w.name, w]));
+  if (sampleDelayMs > 0 && typeof setTimeout === 'function') {
+    await new Promise((resolve) => setTimeout(resolve, sampleDelayMs));
+  }
+  const after = listRecentNonEmptyWalFiles(endpoint, windowSec, minMtimeMs);
+  for (const w of after) {
+    const prev = initialMap.get(w.name);
+    if (!prev || w.size !== prev.size || w.mtimeMs > prev.mtimeMs) {
+      return { active: true, reason: `wal-growing:${w.name}(${prev ? prev.size : 0}->${w.size})` };
+    }
+  }
+  return { active: false, reason: `wal-static-startup:${initial[0].name}(${initial[0].size})` };
+}
+
+let loggedEmptyHostProbeOnce = false;
+async function probeRunningMacHostProcessesAsync(channelMode = 'auto') {
+  if (typeof execFile !== 'function') return [];
+  return await new Promise((resolve) => {
+    execFile('/bin/ps', ['-axo', 'pid=,etime=,command='], { encoding: 'utf8', timeout: 2000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+      if (err) {
+        if (!loggedEmptyHostProbeOnce) {
+          loggedEmptyHostProbeOnce = true;
+          console.warn(`[Antigravity Daemon] Cold-start host ps probe failed: ${err.message || err}`);
+        }
+        return resolve([]);
+      }
+      resolve(parseMacUnflaggedHostProcesses(stdout, channelMode));
+    });
+  });
+}
+
+async function maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels = null, opts = {}) {
+  if (
+    SAFE_MODE ||
+    RUN_ONCE ||
+    (typeof FORCE_CLEANUP !== 'undefined' && FORCE_CLEANUP) ||
+    isCdpRelaunching ||
+    !activeConfig.enabled ||
+    activeConfig.modules?.cdpAutoRelaunch === false ||
+    typeof spawn !== 'function' ||
+    typeof path === 'undefined' ||
+    typeof ROOT_DIR === 'undefined' ||
+    typeof CACHE_DIR === 'undefined'
+  ) {
+    return false;
+  }
+
+  const hostProcs = await probeRunningMacHostProcessesAsync(activeConfig.channel);
+  if (hostProcs.length === 0) return false;
+
+  const installScript = path.join(ROOT_DIR, 'install.mjs');
+  if (!fs.existsSync(installScript)) return false;
+
+  const walSampleDelayMs = Number.isFinite(Number(opts.walSampleDelayMs)) ? Number(opts.walSampleDelayMs) : 1500;
+
+  for (const proc of hostProcs) {
+    if (proc.hasCdpFlag || ignoredUnflaggedHostPids.has(proc.pid)) continue;
+    if (reachableChannels && reachableChannels.has(proc.channel)) continue;
+
+    const maxWindowSec = proc.hasUpdatedFlag ? 45 : 30;
+    if (proc.elapsedSec > maxWindowSec) {
+      ignoredUnflaggedHostPids.add(proc.pid);
+      console.log(
+        `[Antigravity Daemon] Cold-start CDP handoff skipped for ${proc.channel} PID ${proc.pid}: age=${proc.elapsedSec}s > ${maxWindowSec}s`
+      );
+      continue;
+    }
+
+    const ep = activeConfig.endpoints.find((e) => e.channel === proc.channel) || activeConfig.endpoints[0];
+    const procBirthMs = Number.isFinite(proc.elapsedSec) ? Date.now() - proc.elapsedSec * 1000 + 800 : 0;
+    const walCheck = await detectGrowingConversationWalAsync(ep, 15, procBirthMs, walSampleDelayMs);
+    if (walCheck.active) {
+      ignoredUnflaggedHostPids.add(proc.pid);
+      console.log(
+        `[Antigravity Daemon] Cold-start CDP handoff skipped for ${proc.channel} PID ${proc.pid}: ${walCheck.reason}`
+      );
+      continue;
+    }
+
+    const guard = readJsonSafe(getCdpRelaunchGuardFile(), {});
+    const handledPids = Array.isArray(guard.handledPids) ? guard.handledPids.map((n) => Number(n)).filter(Boolean) : [];
+    const lastAt = Number(guard.lastRelaunchAtMs) || 0;
+    if (handledPids.includes(proc.pid) || Date.now() - lastAt < 60000) {
+      ignoredUnflaggedHostPids.add(proc.pid);
+      console.log(
+        `[Antigravity Daemon] Cold-start CDP handoff skipped for ${proc.channel} PID ${proc.pid}: cooldown (${Math.round((Date.now() - lastAt) / 1000)}s)`
+      );
+      continue;
+    }
+
+    isCdpRelaunching = true;
+    try {
+      ignoredUnflaggedHostPids.add(proc.pid);
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+      const nextGuard = {
+        lastRelaunchAtMs: Date.now(),
+        lastChannel: proc.channel,
+        lastOldPid: proc.pid,
+        reason: proc.hasUpdatedFlag ? 'cold-start-post-update' : 'cold-start-unflagged',
+        walNote: walCheck.reason,
+        handledPids: Array.from(new Set([...handledPids.slice(-15), proc.pid]))
+      };
+      try {
+        fs.writeFileSync(getCdpRelaunchGuardFile(), `${JSON.stringify(nextGuard, null, 2)}\n`, 'utf8');
+      } catch {}
+
+      const relaunchArgs = [...splitMacArgvPreservingSimpleFlags(proc.argv), '--remote-debugging-port=0'];
+      const argsB64 = Buffer.from(JSON.stringify(relaunchArgs), 'utf8').toString('base64');
+      const nodeBin =
+        process.env.ANTIGRAVITY_NODE_PATH && fs.existsSync(process.env.ANTIGRAVITY_NODE_PATH)
+          ? process.env.ANTIGRAVITY_NODE_PATH
+          : process.execPath;
+
+      // 通过 detached 子进程执行接力重启，确保 Sidecar 随宿主退出时仍能完成等待与重新拉起
+      const helper = spawn(
+        nodeBin,
+        [installScript, 'relaunch-handoff', '--pid', String(proc.pid), '--app', proc.appPath, '--args-b64', argsB64],
+        {
+          cwd: os.homedir(),
+          detached: true,
+          stdio: 'ignore'
+        }
+      );
+      helper.unref();
+      console.log(
+        `[Antigravity Daemon] Scheduled detached CDP handoff for ${proc.channel} PID ${proc.pid} (age=${proc.elapsedSec}s, updated=${proc.hasUpdatedFlag}, wal=${walCheck.reason})`
+      );
+      return true;
+    } catch (err) {
+      console.warn(`[Antigravity Daemon] Cold-start CDP handoff spawn error for PID ${proc.pid}: ${err?.message || err}`);
+      return false;
+    } finally {
+      isCdpRelaunching = false;
+    }
+  }
+  return false;
+}
+
 console.log(
-  `[Antigravity Daemon] Started (${cachedPatchVersion}) | channel=${activeConfig.channel} | sqlite=${!!DatabaseSync} | safeMode=${SAFE_MODE}`
+  `[Antigravity Daemon] Started (${cachedPatchVersion}) | host=${IS_SIDECAR_HOSTED ? 'sidecar' : 'standalone'} | channel=${activeConfig.channel} | sqlite=${!!DatabaseSync} | safeMode=${SAFE_MODE}`
 );
 
 await sync();
@@ -5673,4 +7306,14 @@ if (RUN_ONCE) {
   process.exit(0);
 } else {
   setInterval(sync, 2500);
+  if (!SAFE_MODE && typeof setTimeout === 'function') {
+    const initUpdTimer = setTimeout(() => {
+      void checkForPatchUpdateAsync({ force: false });
+    }, UPDATE_INITIAL_DELAY_MS);
+    initUpdTimer.unref?.();
+    const periodicUpdTimer = setInterval(() => {
+      void checkForPatchUpdateAsync({ force: false });
+    }, 6 * 60 * 60 * 1000);
+    periodicUpdTimer.unref?.();
+  }
 }

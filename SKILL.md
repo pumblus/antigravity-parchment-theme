@@ -1,18 +1,18 @@
 ---
 name: antigravity-parchment-theme
-description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.0.6-eric.1，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.36.0+，提供类 Anthropic 暖羊皮纸/暖墨黑零投影昼夜主题（支持 modules.theme=false 独立关闭以保留官方原生皮肤）、Anthropic 三族字体 + PingFang SC、2,258 条静态汉化与原生右键菜单 REV=3 跨隔离世界汉化、仿 Claude 扁平右键浮窗与 macOS 外部 IDE 桥接、外观 [EN | 中文] 免刷新切换、底部圆环指标胶囊与实时模型配额（含 2.36.0 浮动展开框）、以及冷热分层双语 Token 统计。采用「core/ 只读核心 + user/ 2.5s 热重载改装层 + install.mjs CLI」。当用户提到安装、升级、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
+description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.1.2-eric.1，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.36.0+，默认采用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖）、冷启动安全 CDP 自动接力与应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）；提供类 Anthropic 暖羊皮纸/暖墨黑零投影昼夜主题（6 表惰性样式拆分、Blink 哈希桶优化器、perfShield 渲染护盾，支持 modules.theme=false 关闭）、Anthropic 三族字体 + PingFang SC、2,397 条静态汉化与社区插件隔离盾、仿 Claude 扁平右键浮窗与 IDE 桥接、底部零回流圆环指标胶囊与实时模型配额及冷热分层双语 Token 统计。当用户提到安装、升级、热更新、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
 ---
 
-> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人融合分支（`6.0.6-eric.1`）**。移除了 Windows/WSL/Linux 代码、上游莫兰迪与 5 槽切换器、自动重启（`relaunch`）、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题 Python 脚本路径；保留上游核心热重载架构、Browser 级 CDP 事件发现、只读 SQLite 遥测/冷热分层双语 Token 统计、Electron 原生右键菜单汉化、macOS 精简版仿 Claude 右键浮窗/IDE 桥接与 `2,258` 条汉化基线，并加入 Anthropic 暖纸/暖墨视觉规范（可独立关闭 `modules.theme: false`）与底部模型配额显示（`modules.quota`）。完整差异与验证边界见 [FORK.md](FORK.md)。
+> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人融合分支（`6.1.2-eric.1`）**。移除了 Windows/WSL/Linux 代码、`v6.1.0` 莫兰迪皮肤与 7 槽切换器、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题脚本；在此基础上升级为 **AGY 原生 Plugin Sidecar 托管**、**应用内双源一键热更新（GitHub Releases + 本地源码仓）**、**4 重安全守卫的冷启动自动 CDP 接力**、**6 表惰性样式拆分 + Blink 优化器 + `perfShield`** 及 `2,397` 条汉化基线，并保留 Anthropic 暖纸/暖墨视觉规范与底部模型配额显示。完整差异与验证边界见 [FORK.md](FORK.md)。
 
-> **2.33.0+ 启动边界**：客户端默认不再暴露本地 CDP。本分支不引入自动退出/重启、`--force` 接力、快捷方式改写或启动器回收。必须先取得本地调试及安装授权，再在已保存工作、退出客户端后由用户显式以 `--remote-debugging-port=0` 启动；端口文件存在不等于端点可用。
+> **2.33.0+ 启动与冷启动接力边界**：本分支绝不改写 `argv.json`、快捷方式或客户端 `.asar`。默认通过 AGY 原生 Sidecar 在安全空闲冷启动窗口（无持续活跃 `-wal` 增长、`≤30s` / 升级重启 `≤45s`、`60s` 冷却锁）自动执行脱离式 `relaunch-handoff`（最长温和等待 `12s` 不强杀）补齐 `--remote-debugging-port=0`；用户可随时通过 `user/config.json` 的 `modules.cdpAutoRelaunch: false` 关闭自动接力并改用手动 `node install.mjs relaunch`。
 
-# Antigravity 暖纸主题与增强补丁（macOS · `6.0.6-eric.1`）
+# Antigravity 暖纸主题与增强补丁（macOS · `6.1.2-eric.1`）
 
 > **致执行端 AI Agent 的核心原则**：
-> 1. **直接部署预封装核心，不要重写**：样式、词典、DOM 引擎与守护进程都在只读的 `core/` 目录，直接运行 `node install.mjs install` 完成部署；
+> 1. **直接部署预封装核心，不要重写**：样式、词典、DOM 引擎与守护进程都在只读的 `core/` 目录，直接运行 `node install.mjs install` 完成部署（或在 AGY 设置 → 外观卡片内一键热更新）；
 > 2. **个性化改动仅限 `user/` 目录**：`user/` 目录在升级时默认原样保留不覆盖，修改保存后守护进程每 `2.5s` 自动热重载；
-> 3. **严守平台与隔离边界**：仅支持 macOS（全局安装会注册 `LaunchAgent`）；任何 `--target-dir` 沙箱演练不得触发宿主服务或客户端操作。
+> 3. **严守平台与隔离边界**：仅支持 macOS（全局安装默认注册 AGY 原生 Plugin Sidecar 并退场旧 LaunchAgent，可传 `--legacy-launchd` 回退）；任何 `--target-dir` 沙箱演练不得触发宿主服务或客户端操作。
 
 ---
 
@@ -42,20 +42,20 @@ description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.0.6-eric.1
 
 ```text
 antigravity-parchment-theme/
-├── install.mjs                 # macOS 生命周期 CLI（install / install-fonts / doctor / verify / rollback / uninstall / build-manifest / pack）
+├── install.mjs                 # macOS 生命周期 CLI（install / upgrade / relaunch / install-fonts / doctor / verify / rollback / uninstall / build-manifest / pack）
 ├── SKILL.md                    # 面向 AI Agent 的部署与二次改装规范（本文件）
 ├── README.md                   # 项目介绍、差异对比与快速上手
 ├── FORK.md                     # 与上游的逐版差异、视觉规范与验证记录
 ├── CHANGELOG.md                # 变更日志（含上游历史记录）
 ├── LICENSE                     # MIT License（保留原作者与本分支版权声明）
 ├── core/                       # 【只读核心】随版本升级整体替换，Agent 不得直接修改
-│   ├── manifest.json           # 版本号（6.0.6-eric.1）、仓库元信息与 core/* SHA-256 清单
-│   ├── daemon.mjs              # Node CDP 守护进程（Browser 级 CDP 事件发现、原生右键菜单 IPC 钩子、macOS 外部 IDE 白名单桥接、只读增量 SQLite 指标与 Token 统计、Swarm 裁剪注入、2.5s 热重载）
-│   ├── runtime.js              # 浏览器注入引擎（三段式样式隔离、modules.theme 开关、昼夜与幕布同步、外观 [EN | 中文] 切换、2,258 条词典 + DICT_CI、仿 Claude 右键浮窗、底部圆环胶囊、React Fiber 配额显示、双语 Token 统计、中文输入法缩放兜底）
-│   ├── theme.css               # 类 Anthropic 暖纸/暖墨无投影扁平样式表（零 #FFFFFF、零 box-shadow、零 :has()，含 2.36.0 浮动输入框适配与控件宿主变量继承）
-│   └── i18n.json               # 2,258 条零大小写/弯直引号冲突基准词典（Object.create(null)）
+│   ├── manifest.json           # 版本号（6.1.2-eric.1）、仓库元信息与 core/* SHA-256 清单
+│   ├── daemon.mjs              # Node CDP 守护进程（Sidecar 托管、双源更新检查与触发、4 重守卫冷启动自动接力、Blink CSS 优化器、Browser 级 CDP 事件发现、原生右键菜单 IPC 钩子、macOS 外部 IDE 白名单桥接、只读增量 SQLite 指标与 Token 统计、2.5s 热重载）
+│   ├── runtime.js              # 浏览器注入引擎（6 表惰性样式拆分、perfShield 护盾、外观更新行与抽屉、modules.theme 开关、外观 [EN | 中文] 切换、2,397 条词典 + 社区插件隔离盾、仿 Claude 右键浮窗、零回流底部圆环胶囊、React Fiber 配额显示、双语 Token 统计）
+│   ├── theme.css               # 类 Anthropic 暖纸/暖墨无投影扁平样式表（零 #FFFFFF、零 box-shadow、零 :has()，含 2.36.0 @layer base 气泡代码覆写、浮动输入框圆角、perfShield 护盾与更新行样式）
+│   └── i18n.json               # 2,397 条零大小写/弯直引号冲突基准词典（Object.create(null)）
 └── user/                       # 【用户改装层】升级时原样保留不覆盖，守护进程每 2.5s 热重载
-    ├── config.json             # 开关配置（enabled / channel / preset / metricsMode / contextLimit / contextLimitOverride / modules / themeVars）
+    ├── config.json             # 开关配置（enabled / channel / preset / metricsMode / contextLimit / contextLimitOverride / updateSourceDir / modules / themeVars）
     ├── custom.css              # 自定义追加 CSS（独立挂载于 #antigravity-user-custom-style）
     ├── i18n.override.json      # 自定义词条覆盖或新增（扁平键值对或 "exact": { ... }）
     └── custom.js               # 前端自定义 JS 钩子（支持 ctx.onCleanup(fn)）
@@ -85,15 +85,15 @@ node install.mjs install --channel stable
 `install.mjs install` 会依次完成：
 1. 校验 `core/manifest.json` 的 4 个核心文件 SHA-256 完整性；
 2. 当 `core/` 有变化时，先校验旧快照（兼容 `antigravity-parchment-theme` 与旧 `chuanban-antigravity-theme-patch` 备份）再更新 `core.prev/`；
-3. 更新 `core/`，**原样保留既有 `user/` 文件字节**（保留自定义 `selectors` 与 `allowedOrigins`）；
-4. 探测 `DevToolsActivePort` 本地端点；未连通时只输出显式启动建议，绝不自动关闭或重启客户端；
-5. 生成 `~/.gemini/antigravity/scripts/antigravity-font-daemon.mjs` 兼容包装脚本，解析稳定的 Homebrew/fnm Node 软链，注册 macOS `LaunchAgent`（`com.antigravity.theme`）。
+3. 更新 `core/`，**原样保留既有 `user/` 文件字节**（保留自定义 `selectors` 与 `allowedOrigins`），并记录 `.cache/source-repo.json` 供应用内一键热同步本地源码仓；
+4. 注册 **AGY 原生 Plugin Sidecar**（`~/.gemini/config/plugins/antigravity-parchment-theme/sidecars/theme-bridge/`，自动退场旧版 LaunchAgent；如需旧版常驻服务可传 `--legacy-launchd`），并保留 `~/.gemini/antigravity/scripts/antigravity-font-daemon.mjs` 兼容包装脚本；
+5. 执行一次 `--once` 即时同步注入。
 
 ### Step 3：CDP 实机注入验收
 ```bash
 node install.mjs verify
 ```
-确认输出 `"ok": true`、`"version": "20261128-v6.0.6-eric.1-..."`、`"bodyReady": true`、`"hasStyle": true`、`"uiLang"` 与 `"pillMounted": true`。仍需人工或实机抽查明暗切换、字体命中、底部配额、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
+确认输出 `"ok": true`、`"version": "20261129-v6.1.2-eric.1-..."`、`"bodyReady": true`、`"hasStyle": true`、`"uiLang"` 与 `"pillMounted": true`。仍需人工或实机抽查明暗切换、字体命中、外观更新行、底部配额、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
 
 ---
 
@@ -129,6 +129,10 @@ node install.mjs verify
     "tokenAnalytics": true,
     "contextMenu": true,
     "composerWaxSeal": true,
+    "perfShield": true,
+    "perfShieldContain": false,
+    "cdpAutoRelaunch": true,
+    "updateCheck": true,
     "deadlockHealer": true,
     "zoomShortcuts": true,
     "cdpEventDiscovery": true,
@@ -150,17 +154,25 @@ node install.mjs verify
 - **`user/i18n.override.json`**：扁平键值对 `"英文原词": "自定义中文"`（或 `"exact": { ... }`），实时生效且可热还原。
 - **`user/custom.js`**：在 `try/catch` 中执行（仅隔离异常，非安全沙箱），接收 `ctx`（`version` / `preset` / `config` / `modules` / `themeVars` / `dict` / `metrics` / `syncPreset()` / `ensureMetricsPill(true)` / `onCleanup(fn)`）。
 
-### 3. 排障、回滚与卸载
+### 3. 升级、排障、回滚与卸载
 ```bash
+# 应用外 CLI 触发原地热升级（GitHub Releases 或本地源码仓）
+node install.mjs upgrade --check
+node install.mjs upgrade
+node install.mjs upgrade --from-local <源码仓库路径>
+
+# 手动温和接力重启 Antigravity 并开启本地调试端口
+node install.mjs relaunch
+
 # 安全模式：绕过 user/ 层，仅注入 core/ 定位配置冲突
 node install.mjs verify --safe-mode
 
-# 完整性、源码同步、字体与 CDP 状态诊断
+# 完整性、托管模式、源码同步、字体与 CDP 状态诊断
 node install.mjs doctor
 
 # 回滚到上一次有效 core 备份并重新注入
 node install.mjs rollback
 
-# 彻底卸载（停止 LaunchAgent 并还原当前窗口样式与英文界面，保留 user/）
+# 彻底卸载（移除 Sidecar 插件与旧 LaunchAgent 并无损还原当前窗口样式与英文界面，保留 user/）
 node install.mjs uninstall
 ```

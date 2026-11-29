@@ -1,7 +1,8 @@
 {
   "name": "antigravity-parchment-theme",
-  "version": "6.0.6-eric.1",
+  "version": "6.1.2-eric.1",
   "minNodeVersion": "22.0.0",
+  "minAntigravityVersion": "2.34.0",
   "fullMetricsNodeVersion": "22.13.0",
   "distribution": {
     "githubRepo": "https://github.com/pumblus/antigravity-parchment-theme",
@@ -9,20 +10,20 @@
   },
   "files": {
     "daemon.mjs": {
-      "sha256": "71dfbee1643a496fea7ae22131fb6ed5907559edafa36914b48e8c3ceaa82789",
-      "bytes": 220103
+      "sha256": "59f759291cabfeb9ac75c9db604f1e58791d815181ed7d62b4c64f5b08fcbcac",
+      "bytes": 278914
     },
     "runtime.js": {
-      "sha256": "60d44f49266fea1a116da4e0abcf4529bef7dc857dd53baefd41a54ed8ddf376",
-      "bytes": 383021
+      "sha256": "73ec64d2a67790fe04d925e4654533207172555494daf29f0889227c6ddb4b70",
+      "bytes": 431301
     },
     "theme.css": {
-      "sha256": "a6792b746a605f4a077a786a129866dde6cf7032f5474f1c3004440f0bbae748",
-      "bytes": 115502
+      "sha256": "6951dbf70d3d1946620c76020f3f5a67164ce78223b97d8482cac58605af26d0",
+      "bytes": 125854
     },
     "i18n.json": {
-      "sha256": "cc4dee8820ddf8b74ded7722243f3b52d39c509e728e9fcef9df61e4fa50ad33",
-      "bytes": 138008
+      "sha256": "d06b08916294882fcbf518abe26dfe451de784960b723c4ca61201d4cc494cec",
+      "bytes": 149201
     }
   }
 }

@@ -2,6 +2,13 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.1.2-eric.1（2026-11-29 · macOS 专用）
+
+- **AGY 原生 Plugin Sidecar 托管（告别常驻 `LaunchAgent`）**：默认 `install` 将守护进程托管为 Antigravity 原生插件 Sidecar（复用宿主内置 Node `24.x` + `node:sqlite`，零外部 Node 依赖、随 AGY 启停），自动退场旧版 LaunchAgent（保留 `--legacy-launchd` 兼容选项）。
+- **冷启动 / 升级重启无 CDP 安全自动接力（`modules.cdpAutoRelaunch`）**：无 CDP 启动或客户端更新重启（`--updated`）时，在 4 重安全守卫（冷启动短窗、会话 `-wal` 零活跃写入、PID 校验、60s 冷却锁）全通过后，通过脱离式 `relaunch-handoff`（清洗 `ELECTRON_RUN_AS_NODE`）温和接力补齐 `--remote-debugging-port=0`，升级 AGY 后自动续接换肤且无需双应用图标。
+- **应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）**：在「设置 → 外观」新增暖纸风格补丁更新行、更新内容抽屉与导航红点，支持 GitHub Releases OTA（确定性 `core-update-v*.zip` + `fullBundle` 回退 + SHA-256 / Zip-Slip 校验 + Stage B 实机版本验真与失败自动回滚）及本地开发仓库改动一键热同步（CLI：`node install.mjs upgrade [--from-local <dir>]`）。
+- **选择性融合上游 `v6.0.7` 与 `v6.1.2` 性能及 `2.36.0` 修复**：升级 6 表生命周期惰性样式拆分（浅色态关闭黑夜表、弹窗/右键表按需激活）、Blink 哈希桶 `:is()` 特异度等价展开优化器、`modules.perfShield` / `modules.perfShieldContain` 渲染护盾与零回流胶囊缓存；补齐 `2.36.0` `@layer base` 气泡代码底色覆写、设置搜索框跳出 Token 统计死锁修复、社区插件 `[data-ag-plugin-ui]` 隔离盾与 `139` 条新词条（总数 `2,397` 条）。跳过 `v6.1.0` 新肤与全部非 macOS 逻辑，详见 [FORK.md](FORK.md)。
+
 ## 6.0.6-eric.1（2026-11-28 · macOS 专用）
 
 - **选择性同步上游 `v6.0.5`（`e52ca77`）与 `v6.0.6`（`b318277`）macOS 专版能力**：

@@ -27,8 +27,9 @@ test('v552 macOS-only static boundary removes Windows/WSL/Linux runtime and serv
   assert.doesNotMatch(runtimeSource, /syncWinTitleBarOverlay|data-ag-os="win32"/i);
   assert.doesNotMatch(cssSource, /data-ag-os="win32"|Segoe UI|Microsoft YaHei|Consolas/i);
   assert.doesNotMatch(installerSource, /win32|powershell|schtasks|WScript\.Shell|systemd|fc-cache|windowsHide/i);
-  assert.doesNotMatch(daemonSource, /cdpAutoRelaunch|maybeAutoRelaunchColdStartWithoutCdp/);
-  assert.doesNotMatch(installerSource, /function (runRelaunch|ensureCdpLaunchers|retireWindowsSuperTtc)\(/);
+  assert.doesNotMatch(installerSource, /function (ensureCdpLaunchers|retireWindowsSuperTtc)\(/);
+  assert.match(daemonSource, /async function maybeAutoRelaunchColdStartWithoutCdpAsync\(/);
+  assert.match(installerSource, /delete cleanEnv\.ELECTRON_RUN_AS_NODE;/);
 });
 
 test('v552 resolveStableNodeExecPath prefers verified Homebrew/fnm symlinks and ignores mismatched targets', (t) => {

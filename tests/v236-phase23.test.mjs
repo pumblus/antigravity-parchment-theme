@@ -113,7 +113,7 @@ test('Phase 2A i18n: 2.36.0 floating composer, skipped step, org-disabled, prepa
   assert.equal(ctx.api.computeTextTranslation('2 tasks running', plainEl), '2 个任务运行中');
   assert.equal(ctx.api.computeTextTranslation('1 Attached', plainEl), '1 个附件');
   assert.equal(ctx.api.computeTextTranslation(' Attached', attBadgeEl), ' 个附件');
-  assert.equal(ctx.api.computeTextTranslation(' Comment', cmtBadgeEl), ' 评论');
+  assert.equal(ctx.api.computeTextTranslation(' Comment', cmtBadgeEl), ' 条评论');
   assert.equal(ctx.api.computeTextTranslation('In progress', plainEl), '进行中');
   assert.equal(
     ctx.api.resolveAttrTranslation('Subagent needs approval \u2014 restore split view', plainEl),

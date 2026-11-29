@@ -40,13 +40,16 @@ test('v550 endpoint check validates response shape, loopback and matching port w
  for (const url of ['ws://evil.test:1234/devtools/browser/id','ws://127.0.0.1:9999/devtools/browser/id','ws://u@127.0.0.1:1234/devtools/browser/id']) assert.equal(await probe({Browser:'Chrome',webSocketDebuggerUrl:url}),false);
  assert.equal(await probe([]),false);assert.equal(await probe({Browser:'Chrome',webSocketDebuggerUrl:'ws://127.0.0.1:1234/devtools/browser/id'},500),false);
 });
-test('v550 installer cannot silently opt in launch security or invoke upstream relaunch machinery', () => {
+test('v550 installer cannot silently tamper with argv.json or desktop shortcuts and keeps macOS cold-start handoff guarded', () => {
  const install=source.slice(source.indexOf('async function runInstall('),source.indexOf('async function runVerify('));
  assert.doesNotMatch(install,/ensureArgvRemoteDebugging\(/);
  assert.match(install,/explicit-launch-opt-in-required/);
- assert.doesNotMatch(source,/function (runRelaunch|ensureCdpLaunchers|maybeAutoRelaunchColdStartWithoutCdp)\(/);
+ assert.doesNotMatch(source,/function ensureCdpLaunchers\(/);
+ const handoff=source.slice(source.indexOf('function runRelaunchHandoff('),source.indexOf('async function runRelaunch('));
+ assert.match(handoff,/delete cleanEnv\.ELECTRON_RUN_AS_NODE;/);
  const daemon=fs.readFileSync(new URL('../core/daemon.mjs',import.meta.url),'utf8');
- assert.doesNotMatch(daemon,/cdpAutoRelaunch|maybeAutoRelaunchColdStartWithoutCdp/);
+ assert.doesNotMatch(daemon,/spawnSync|execSync|\bshell\s*:\s*true/i);
+ assert.match(daemon,/async function maybeAutoRelaunchColdStartWithoutCdpAsync\(/);
 });
 test('v550 daemon ignores malformed recorded ports rather than throwing HTTP range errors', () => {
  const daemon=fs.readFileSync(new URL('../core/daemon.mjs',import.meta.url),'utf8');
