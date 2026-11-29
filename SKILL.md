@@ -7,6 +7,8 @@ description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.1.2-eric.1
 
 > **2.33.0+ 启动与冷启动接力边界**：本分支绝不改写 `argv.json`、快捷方式或客户端 `.asar`。默认通过 AGY 原生 Sidecar 在安全空闲冷启动窗口（无持续活跃 `-wal` 增长、`≤30s` / 升级重启 `≤45s`、`60s` 冷却锁）自动执行脱离式 `relaunch-handoff`（最长温和等待 `12s` 不强杀）补齐 `--remote-debugging-port=0`；用户可随时通过 `user/config.json` 的 `modules.cdpAutoRelaunch: false` 关闭自动接力并改用手动 `node install.mjs relaunch`。
 
+> **合规与风险知情提示**：本项目为个人自用开源分享，与 Google / Anthropic 无关，按「现状（AS IS）」提供。主体属于非官方 CDP 外壳与本机只读 SQLite 读取（不含反代、ACP 调用、OAuth 导出或 `.asar` 修改），但 ToS 字面仍属灰色地带；其中默认开启的 `modules.quota` 会主动触发客户端内置额度查询接口（近期较为敏感），保守用户可在 `user/config.json` 中设 `"quota": false` 退回纯本地模式。账号合规风险由用户自行评估承担。
+
 # Antigravity 暖纸主题与增强补丁（macOS · `6.1.2-eric.1`）
 
 > **致执行端 AI Agent 的核心原则**：
@@ -74,7 +76,10 @@ node install.mjs doctor
 - 检查 `node.tier`、`fonts.anthropicInstalled`、`antigravity.cdpStatus` 与 `coreIntegrity.sourceSync`。
 - 若缺少字体，提示用户自行安装至 `~/Library/Fonts/` 或运行 `node install.mjs install-fonts --from <目录>`。
 
-### Step 2：取得本次安装权限确认后执行安装
+### Step 2：取得本次安装权限与风险知情确认后执行安装
+
+执行安装前，向用户简明告知两项合规边界并取得确认：**（1）本补丁为非官方 CDP 外壳（不改 `.asar`、不含反代/ACP，但 ToS 字面属灰区），账号风险需自行评估；（2）默认开启的 `modules.quota` 会主动触发客户端内置额度查询接口（近期较敏感），如偏好保守模式可在安装后将 `user/config.json` 的 `modules.quota` 设为 `false`。**
+
 ```bash
 # 默认安装（channel="auto"，单守护进程同时监听 Stable 与 Insiders）
 node install.mjs install
@@ -102,7 +107,8 @@ node install.mjs verify
 - 本分支不支持 `--sync-user`，不以覆盖方式改写已有 `user/` 文件。
 - 显式 `--target-dir` 为隔离演练模式：不修改宿主 `argv`、包装脚本或系统服务，且禁止搭配 `--register-service`。
 - 已移除历史上游 `coldBootHealer` 与 `Page.reload(ignoreCache)` 路径，绝不未经确认自动刷新窗口。
-- **底部模型配额模块（`modules.quota`）**：默认启用（Swarm 子帧强制关闭），通过只读遍历前端 React Fiber 调用宿主已有 `retrieveUserQuotaSummary()`，不接触凭据、不拦截网络请求；采用事件驱动 + `20s` 全局节流 + `120s` 兜底轮询 + `document.hidden` 休眠。若需完全关闭，仅需在 `user/config.json` 设置 `"modules": { "quota": false }`。
+- **底部模型配额模块（`modules.quota`，近期敏感）**：默认启用（Swarm 子帧强制关闭），通过只读遍历前端 React Fiber 调用宿主已有 `retrieveUserQuotaSummary()`，不接触凭据、不拦截网络请求；采用事件驱动 + `20s` 全局节流 + `120s` 兜底轮询 + `document.hidden` 休眠。鉴于官方不支持第三方主动查询额度且近期风控敏感，保守用户应在 `user/config.json` 中设置 `"modules": { "quota": false }` 以退回纯本地视觉与只读 SQLite 边界。
+- **合规免责**：本项目绝不含反代、ACP 调用、OAuth 导出或客户端二进制/安装包修改，与 Google 及 Anthropic 均无关联，按「现状（AS IS）」提供，不对账号安全或政策变动做担保；追求零风险请仅使用官方插件市场或 MCP App，随时可通过 `node install.mjs uninstall` 完整还原。
 
 ---
 
