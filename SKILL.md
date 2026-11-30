@@ -1,15 +1,15 @@
 ---
 name: antigravity-parchment-theme
-description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.1.2-eric.1，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.36.0+，默认采用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖）、冷启动安全 CDP 自动接力与应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）；提供类 Anthropic 暖羊皮纸/暖墨黑零投影昼夜主题（6 表惰性样式拆分、Blink 哈希桶优化器、perfShield 渲染护盾，支持 modules.theme=false 关闭）、Anthropic 三族字体 + PingFang SC、2,397 条静态汉化与社区插件隔离盾、仿 Claude 扁平右键浮窗与 IDE 桥接、底部零回流圆环指标胶囊与实时模型配额及冷热分层双语 Token 统计。当用户提到安装、升级、热更新、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
+description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.1.3-eric.1，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.36.0+，默认采用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖）、冷启动安全 CDP 自动接力与应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）；提供类 Anthropic 暖羊皮纸/暖墨黑零投影昼夜主题（6 表惰性样式拆分、Blink 哈希桶优化器、perfShield 渲染护盾，支持 modules.theme=false 关闭）、Anthropic 三族字体 + PingFang SC、2,397 条静态汉化与社区插件隔离盾、仿 Claude 扁平右键浮窗与 IDE 桥接、底部零回流圆环指标胶囊与实时模型配额及冷热分层双语 Token 统计。当用户提到安装、升级、热更新、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
 ---
 
-> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人融合分支（`6.1.2-eric.1`）**。移除了 Windows/WSL/Linux 代码、`v6.1.0` 莫兰迪皮肤与 7 槽切换器、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题脚本；在此基础上升级为 **AGY 原生 Plugin Sidecar 托管**、**应用内双源一键热更新（GitHub Releases + 本地源码仓）**、**4 重安全守卫的冷启动自动 CDP 接力**、**6 表惰性样式拆分 + Blink 优化器 + `perfShield`** 及 `2,397` 条汉化基线，并保留 Anthropic 暖纸/暖墨视觉规范与底部模型配额显示。完整差异与验证边界见 [FORK.md](FORK.md)。
+> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人融合分支（`6.1.3-eric.1`）**。移除了 Windows/WSL/Linux 代码、`v6.1.0` 莫兰迪皮肤与 7 槽切换器、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题脚本；在此基础上升级为 **AGY 原生 Plugin Sidecar 托管**、**应用内双源一键热更新（GitHub Releases + 本地源码仓）**、**4 重安全守卫的冷启动自动 CDP 接力**、**6 表惰性样式拆分 + Blink 优化器 + `perfShield`** 及 `2,397` 条汉化基线，并保留 Anthropic 暖纸/暖墨视觉规范与底部模型配额显示。完整差异与验证边界见 [FORK.md](FORK.md)。
 
 > **2.33.0+ 启动与冷启动接力边界**：本分支绝不改写 `argv.json`、快捷方式或客户端 `.asar`。默认通过 AGY 原生 Sidecar 在安全空闲冷启动窗口（无持续活跃 `-wal` 增长、`≤30s` / 升级重启 `≤45s`、`60s` 冷却锁）自动执行脱离式 `relaunch-handoff`（最长温和等待 `12s` 不强杀）补齐 `--remote-debugging-port=0`；用户可随时通过 `user/config.json` 的 `modules.cdpAutoRelaunch: false` 关闭自动接力并改用手动 `node install.mjs relaunch`。
 
 > **合规与风险知情提示**：本项目为个人自用开源分享，与 Google / Anthropic 无关，按「现状（AS IS）」提供。主体属于非官方 CDP 外壳与本机只读 SQLite 读取（不含反代、ACP 调用、OAuth 导出或 `.asar` 修改），但 ToS 字面仍属灰色地带；其中默认开启的 `modules.quota` 会主动触发客户端内置额度查询接口（近期较为敏感），保守用户可在 `user/config.json` 中设 `"quota": false` 退回纯本地模式。账号合规风险由用户自行评估承担。
 
-# Antigravity 暖纸主题与增强补丁（macOS · `6.1.2-eric.1`）
+# Antigravity 暖纸主题与增强补丁（macOS · `6.1.3-eric.1`）
 
 > **致执行端 AI Agent 的核心原则**：
 > 1. **直接部署预封装核心，不要重写**：样式、词典、DOM 引擎与守护进程都在只读的 `core/` 目录，直接运行 `node install.mjs install` 完成部署（或在 AGY 设置 → 外观卡片内一键热更新）；
@@ -51,7 +51,7 @@ antigravity-parchment-theme/
 ├── CHANGELOG.md                # 变更日志（含上游历史记录）
 ├── LICENSE                     # MIT License（保留原作者与本分支版权声明）
 ├── core/                       # 【只读核心】随版本升级整体替换，Agent 不得直接修改
-│   ├── manifest.json           # 版本号（6.1.2-eric.1）、仓库元信息与 core/* SHA-256 清单
+│   ├── manifest.json           # 版本号（6.1.3-eric.1）、仓库元信息与 core/* SHA-256 清单
 │   ├── daemon.mjs              # Node CDP 守护进程（Sidecar 托管、双源更新检查与触发、4 重守卫冷启动自动接力、Blink CSS 优化器、Browser 级 CDP 事件发现、原生右键菜单 IPC 钩子、macOS 外部 IDE 白名单桥接、只读增量 SQLite 指标与 Token 统计、2.5s 热重载）
 │   ├── runtime.js              # 浏览器注入引擎（6 表惰性样式拆分、perfShield 护盾、外观更新行与抽屉、modules.theme 开关、外观 [EN | 中文] 切换、2,397 条词典 + 社区插件隔离盾、仿 Claude 右键浮窗、零回流底部圆环胶囊、React Fiber 配额显示、双语 Token 统计）
 │   ├── theme.css               # 类 Anthropic 暖纸/暖墨无投影扁平样式表（零 #FFFFFF、零 box-shadow、零 :has()，含 2.36.0 @layer base 气泡代码覆写、浮动输入框圆角、perfShield 护盾与更新行样式）
@@ -98,7 +98,7 @@ node install.mjs install --channel stable
 ```bash
 node install.mjs verify
 ```
-确认输出 `"ok": true`、`"version": "20261129-v6.1.2-eric.1-..."`、`"bodyReady": true`、`"hasStyle": true`、`"uiLang"` 与 `"pillMounted": true`。仍需人工或实机抽查明暗切换、字体命中、外观更新行、底部配额、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
+确认输出 `"ok": true`、`"version": "20261130-v6.1.3-eric.1-..."`、`"bodyReady": true`、`"hasStyle": true`、`"uiLang"` 与 `"pillMounted": true`。仍需人工或实机抽查明暗切换、字体命中、外观更新行、底部配额、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
 
 ---
 

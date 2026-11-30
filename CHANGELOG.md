@@ -2,6 +2,13 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.1.3-eric.1（2026-11-30 · macOS 专用）
+
+- **选择性融合上游 `v6.1.3`（`89f2f7c`）设置弹窗 × Token 统计状态机与 Base UI `2.36.0` 生命周期加固**：
+  - **根治设置页「对话管理 → 展开明细」偶发误跳至 Token 统计**：确立 `modal[data-ag-token-tab-active="1"]` DOM 单一事实源（移除闭包反向覆写路径），将 `[data-ag-native-settings-scroll="1"]` 纳入 `MODAL_FAST_SKIP_SEL` 快筛，并补齐 `isOwnTokenMutation()` 防自触发；
+  - **修复 `2.36.0` Base UI 驻留关闭态漏判与冷样式表休眠**：`SETTINGS_OPEN_MODAL_SEL`、`syncSettingsAppearanceUpdateDot()`、`isModalContainerClosed()` 与 `settingsSurfaceAttrObs` 对齐 `[data-closed]` / `[data-ending-style]` / `[inert]` / `[hidden]`，关窗即清理残留状态并休眠 `#ag-ui-widgets-settings`（含 `modules.tokenAnalytics: false` 模式）；
+  - **解耦全屏抽屉与窄屏挂载生命周期**：拆出 `findNavMountTarget` / `findRightContentMountTarget`，支持抽屉未展开时挂载面板与切页后自动收起移动抽屉；消除旧 DOM 闭包引用、修复搜索过滤空基准盲区、收紧无入口等待超时至 `1200ms`，为后台隐藏窗口补齐 `16ms` 定时器降级并在 `core/theme.css` 为 `#ag-token-analytics-panel` 补齐 `flex: 1 1 0%; min-height: 0;`。详见 [FORK.md](FORK.md)。
+
 ## 6.1.2-eric.1（2026-11-29 · macOS 专用）
 
 - **AGY 原生 Plugin Sidecar 托管（告别常驻 `LaunchAgent`）**：默认 `install` 将守护进程托管为 Antigravity 原生插件 Sidecar（复用宿主内置 Node `24.x` + `node:sqlite`，零外部 Node 依赖、随 AGY 启停），自动退场旧版 LaunchAgent（保留 `--legacy-launchd` 兼容选项）。
