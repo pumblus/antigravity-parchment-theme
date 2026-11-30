@@ -2,7 +2,7 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（融合版 v6.1.3-eric.1 · macOS 专用 · AGY Plugin Sidecar 托管）：
+ * 架构特性（融合版 v6.1.3-eric.2 · macOS 专用 · AGY Plugin Sidecar 托管）：
  * 1. 动态 Node 分级：
  *    - Node >= 22.0：完整启用昼夜双模式独立主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、仿 Claude 右键浮窗卡片与 macOS 外部 IDE / 本地浏览器白名单安全桥接、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与实验性冷启动普通重载（默认关闭）及 curtainView/Swarm 适配。
  *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁底部实时会话指标胶囊（O(1) 增量尾行解析）与设置弹窗「Token 统计」增量归因分析；低版本优雅降级绝不崩溃。
@@ -159,7 +159,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261130-v6.1.3-eric.1';
+const BASE_VERSION = '20261130-v6.1.3-eric.2';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -412,6 +412,12 @@ let updateCheckState = {
   releaseUrl: UPDATE_OFFICIAL_GH_LATEST_URL
 };
 
+function getProcessBaseVersion() {
+  const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
+  const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
+  return m ? m[1] : '6.1.3-eric.2';
+}
+
 function getInstalledCurrentVersion() {
   try {
     const manifest = readJsonSafe(path.join(CORE_DIR, 'manifest.json'), null);
@@ -419,9 +425,19 @@ function getInstalledCurrentVersion() {
       return manifest.version.trim().replace(/^v/i, '');
     }
   } catch {}
-  const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
-  const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
-  return m ? m[1] : '6.1.3-eric.1';
+  return getProcessBaseVersion();
+}
+
+function isDiskCoreVersionMismatched() {
+  if (RUN_ONCE || SAFE_MODE) return false;
+  try {
+    const manifest = readJsonSafe(path.join(CORE_DIR, 'manifest.json'), null);
+    const diskVer = manifest && typeof manifest.version === 'string' ? manifest.version.trim().replace(/^v/i, '') : '';
+    const procVer = getProcessBaseVersion();
+    return Boolean(diskVer && procVer && diskVer !== procVer);
+  } catch {
+    return false;
+  }
 }
 
 function parseUpdateFullSemver(verStr) {
@@ -494,21 +510,26 @@ function semverSatisfiesMin(actualVer, minVer) {
 
 function readActiveUpgradeLock() {
   try {
-    if (!fs.existsSync(UPDATE_UPGRADE_LOCK_FILE)) return { active: false, pid: 0, phase: '' };
+    if (!fs.existsSync(UPDATE_UPGRADE_LOCK_FILE)) return { active: false, pid: 0, phase: '', startedAtMs: 0 };
     const parsed = JSON.parse(fs.readFileSync(UPDATE_UPGRADE_LOCK_FILE, 'utf8'));
     const pid = Number(parsed?.pid || 0);
     const startedAt = Number(parsed?.startedAtMs || 0);
     if (!pid || pid <= 0 || (startedAt > 0 && Date.now() - startedAt > 10 * 60 * 1000)) {
-      return { active: false, pid: 0, phase: '' };
+      return { active: false, pid: 0, phase: '', startedAtMs: 0 };
     }
     try {
       process.kill(pid, 0);
     } catch (err) {
-      if (!err || err.code !== 'EPERM') return { active: false, pid: 0, phase: '' };
+      if (!err || err.code !== 'EPERM') return { active: false, pid: 0, phase: '', startedAtMs: 0 };
     }
-    return { active: true, pid, phase: typeof parsed?.phase === 'string' ? parsed.phase : 'upgrade' };
+    return {
+      active: true,
+      pid,
+      phase: typeof parsed?.phase === 'string' ? parsed.phase : 'upgrade',
+      startedAtMs: Number.isFinite(startedAt) && startedAt > 0 ? startedAt : 0
+    };
   } catch {
-    return { active: false, pid: 0, phase: '' };
+    return { active: false, pid: 0, phase: '', startedAtMs: 0 };
   }
 }
 
@@ -2017,6 +2038,13 @@ function optimizeCssForBlinkBuckets(src) {
 
 function rebuildBundleIfNeeded(opts = {}) {
   const fromUiPersist = !!(opts && opts.fromUiPersist);
+  const upgradeYieldActive =
+    (typeof updateUpgradeInFlight !== 'undefined' && updateUpgradeInFlight) ||
+    (typeof readActiveUpgradeLock === 'function' && readActiveUpgradeLock().active) ||
+    (typeof isDiskCoreVersionMismatched === 'function' && isDiskCoreVersionMismatched());
+  if (!RUN_ONCE && cachedInjectScript && upgradeYieldActive) {
+    return false;
+  }
   const coreFiles = [
     path.join(CORE_DIR, 'theme.css'),
     path.join(CORE_DIR, 'i18n.json'),
@@ -2329,6 +2357,57 @@ if (!RUN_ONCE) {
       process.exit(0);
     });
   } catch {}
+}
+
+async function stopStaleDaemonsBeforeStageBVerify() {
+  if (!RUN_ONCE || SAFE_MODE || FORCE_CLEANUP) return [];
+  const lock = readActiveUpgradeLock();
+  if (!lock.active || lock.phase !== 'stage-b-verify') return [];
+  const tmpDir = os.tmpdir();
+  const signaledPids = [];
+  try {
+    for (const f of fs.readdirSync(tmpDir)) {
+      if (!f.startsWith('ag-theme-daemon-') || !f.endsWith('.pid')) continue;
+      const pidPath = path.join(tmpDir, f);
+      let stat = null;
+      try {
+        stat = fs.statSync(pidPath);
+      } catch {
+        continue;
+      }
+      if (lock.startedAtMs > 0 && stat && stat.mtimeMs > lock.startedAtMs) {
+        continue;
+      }
+      let oldPid = 0;
+      try {
+        oldPid = parseInt(fs.readFileSync(pidPath, 'utf8').trim(), 10);
+      } catch {
+        continue;
+      }
+      if (!oldPid || oldPid <= 0 || oldPid === process.pid || oldPid === lock.pid) continue;
+      const pidState = checkDaemonPidState(oldPid);
+      if (pidState === 'confirmed') {
+        try {
+          process.kill(oldPid, 'SIGTERM');
+          signaledPids.push(oldPid);
+        } catch {}
+      } else if (pidState === 'uncertain') {
+        continue;
+      }
+      try {
+        fs.unlinkSync(pidPath);
+      } catch {}
+    }
+  } catch {}
+  if (signaledPids.length > 0) {
+    const deadline = Date.now() + 300;
+    while (Date.now() < deadline) {
+      const anyAlive = signaledPids.some((pid) => checkDaemonPidState(pid) === 'confirmed');
+      if (!anyAlive) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+  return signaledPids;
 }
 
 // ============================================================================
@@ -6819,6 +6898,13 @@ async function sync() {
         tokenAnalyticsCacheState.lastJsonStr = '';
       }
     }
+    const upgradeYieldActive =
+      (typeof updateUpgradeInFlight !== 'undefined' && updateUpgradeInFlight) ||
+      (typeof readActiveUpgradeLock === 'function' && readActiveUpgradeLock().active) ||
+      (typeof isDiskCoreVersionMismatched === 'function' && isDiskCoreVersionMismatched());
+    if (!RUN_ONCE && upgradeYieldActive) {
+      return;
+    }
     const bundleChanged = rebuildBundleIfNeeded();
     if (!activeConfig.enabled) {
       targetThemeModes.clear();
@@ -7294,6 +7380,9 @@ console.log(
   `[Antigravity Daemon] Started (${cachedPatchVersion}) | host=${IS_SIDECAR_HOSTED ? 'sidecar' : 'standalone'} | channel=${activeConfig.channel} | sqlite=${!!DatabaseSync} | safeMode=${SAFE_MODE}`
 );
 
+if (RUN_ONCE) {
+  await stopStaleDaemonsBeforeStageBVerify();
+}
 await sync();
 if (RUN_ONCE) {
   daemonExiting = true;

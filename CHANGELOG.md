@@ -2,6 +2,12 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.1.3-eric.2（2026-11-30 · macOS 专用）
+
+- **根治应用内热更新 Stage B 偶发版本校验竞态误回滚（`core/daemon.mjs` / `install.mjs`）**：
+  - 常驻守护进程在 `updateUpgradeInFlight`、`upgrade.lock` 活跃或磁盘 `core/manifest.json` 版本已领先进程内存 `BASE_VERSION` 时自动静默让权，杜绝 2.5s tick 用旧版本头反向覆写刚注入的新版窗口；
+  - 新版 `daemon.mjs --once` 在 `stage-b-verify` 锁期间注入前自动温和清理早于锁时间的旧常驻进程（向前兼容从旧版热升级），`install.mjs` Stage B 补齐停旧进程后复验一次的兜底，Stage C 按 `onlyOlderThanMs` 避免误杀 Sidecar 已拉起的新进程。详见 [FORK.md](FORK.md)。
+
 ## 6.1.3-eric.1（2026-11-30 · macOS 专用）
 
 - **选择性融合上游 `v6.1.3`（`89f2f7c`）设置弹窗 × Token 统计状态机与 Base UI `2.36.0` 生命周期加固**：

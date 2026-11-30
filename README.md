@@ -1,8 +1,8 @@
 # Antigravity 暖纸主题与增强补丁（macOS）
 
-`antigravity-parchment-theme` · `6.1.3-eric.1`
+`antigravity-parchment-theme` · `6.1.3-eric.2`
 
-[![Version](https://img.shields.io/badge/version-6.1.3--eric.1-7A1F1A.svg)](https://github.com/pumblus/antigravity-parchment-theme)
+[![Version](https://img.shields.io/badge/version-6.1.3--eric.2-7A1F1A.svg)](https://github.com/pumblus/antigravity-parchment-theme)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.36.0%2B-D97757.svg)](https://github.com/pumblus/antigravity-parchment-theme)
 [![Node](https://img.shields.io/badge/node-%3E%3D22.0.0%20(22.13%2B%20Full)-339933.svg)](https://nodejs.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://github.com/pumblus/antigravity-parchment-theme)
@@ -49,7 +49,7 @@
 
 ---
 
-## 主要特性（`6.1.3-eric.1`）
+## 主要特性（`6.1.3-eric.2`）
 
 - **AGY 原生 Sidecar 托管 + 无感冷启动/升级后自动换肤**：
   - 默认以 Antigravity 原生插件 Sidecar 运行（复用 AGY 内置 Node `24.x` + `node:sqlite`），随客户端同生共死，告别 24×7 常驻 `LaunchAgent` 与外部 Node 路径维护；

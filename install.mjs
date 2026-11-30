@@ -40,7 +40,7 @@ const UPSTREAM_REPO_URL = 'https://github.com/Anarcadia/chuanban-antigravity-the
 const GITHUB_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
 const OFFICIAL_LATEST_JSON_URL = `${GITHUB_REPO_URL}/releases/latest/download/latest.json`;
 const MANIFEST_NAME = 'antigravity-parchment-theme';
-const PATCH_VERSION = '6.1.3-eric.1';
+const PATCH_VERSION = '6.1.3-eric.2';
 const MIN_ANTIGRAVITY_VERSION = '2.34.0';
 const ALLOWED_MANIFEST_NAMES = new Set([MANIFEST_NAME, 'chuanban-antigravity-theme-patch']);
 const DETERMINISTIC_ZIP_MTIME = new Date('2026-01-01T00:00:00Z');
@@ -876,13 +876,22 @@ function checkDaemonPidState(pid) {
   return 'confirmed';
 }
 
-function stopRunningDaemonProcesses() {
+function stopRunningDaemonProcesses(opts = {}) {
+  const onlyOlderThanMs = Number(opts?.onlyOlderThanMs || 0);
   const tmpDir = os.tmpdir();
   const stopped = [];
   try {
     for (const f of fs.readdirSync(tmpDir)) {
       if (f.startsWith('ag-theme-daemon-') && f.endsWith('.pid')) {
         const pidPath = path.join(tmpDir, f);
+        if (onlyOlderThanMs > 0) {
+          try {
+            const st = fs.statSync(pidPath);
+            if (st.mtimeMs > onlyOlderThanMs) continue;
+          } catch {
+            continue;
+          }
+        }
         const pid = parseInt(fs.readFileSync(pidPath, 'utf8').trim(), 10);
         const pidState = checkDaemonPidState(pid);
         if (pidState === 'confirmed') {
@@ -1421,12 +1430,18 @@ function acquireUpgradeLock(targetDir) {
       if (String(err?.message || '').includes('Another upgrade')) throw err;
     }
   }
-  fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, startedAtMs: Date.now(), phase: 'staging' }, null, 2) + '\n', 'utf8');
+  const startedAtMs = Date.now();
+  fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, startedAtMs, updatedAtMs: startedAtMs, phase: 'staging' }, null, 2) + '\n', 'utf8');
   return {
     lockFile,
+    startedAtMs,
     setPhase(phase) {
       try {
-        fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, startedAtMs: Date.now(), phase }, null, 2) + '\n', 'utf8');
+        fs.writeFileSync(
+          lockFile,
+          JSON.stringify({ pid: process.pid, startedAtMs, updatedAtMs: Date.now(), phase }, null, 2) + '\n',
+          'utf8'
+        );
       } catch {}
     },
     release() {
@@ -1697,25 +1712,38 @@ async function runUpgrade() {
       fs.renameSync(tmpInst, path.join(targetDir, 'install.mjs'));
     }
 
-    // Stage B: 单次重注并强校验运行中窗口真实版本（若失败自动回滚）
+    // Stage B: 单次重注并强校验运行中窗口真实版本（若被旧常驻进程覆写则停旧进程并复验一次，仍失败则自动回滚）
     lock.setPhase('stage-b-verify');
+    const lockStartedAtMs = lock.startedAtMs;
     const realDaemon = path.join(targetCore, 'daemon.mjs');
     const nodeBin = resolvePreferredNodeExecForSubprocess();
     let liveVerify = { skipped: true, reason: 'custom-target-dir' };
     if (!isCustomSandboxTarget) {
-      const onceRes = spawnSync(nodeBin, ['--disable-warning=ExperimentalWarning', realDaemon, '--once'], {
-        stdio: 'pipe',
-        timeout: 25000
-      });
-      if (onceRes.status !== 0) {
-        throw new Error(`Stage A --once injection failed (exit ${onceRes.status}): ${String(onceRes.stderr || '').trim().slice(0, 140)}`);
-      }
-      const postEnv = await detectEnvironment('auto');
-      liveVerify = await inspectLiveWindow(postEnv);
+      const runStageBOnceAndVerify = async () => {
+        const onceRes = spawnSync(nodeBin, ['--disable-warning=ExperimentalWarning', realDaemon, '--once'], {
+          stdio: 'pipe',
+          timeout: 25000
+        });
+        if (onceRes.status !== 0) {
+          throw new Error(`Stage A --once injection failed (exit ${onceRes.status}): ${String(onceRes.stderr || '').trim().slice(0, 140)}`);
+        }
+        const postEnv = await detectEnvironment('auto');
+        return inspectLiveWindow(postEnv);
+      };
+
+      liveVerify = await runStageBOnceAndVerify();
       if (liveVerify.reachable) {
-        const liveVer = liveVerify.state?.version || '';
-        const verMatched = matchesExpectedLiveVersion(liveVer, toVersion);
+        let liveVer = liveVerify.state?.version || '';
+        let verMatched = matchesExpectedLiveVersion(liveVer, toVersion);
         if (!verMatched || !liveVerify.state?.bodyReady) {
+          // 兼容尚未带 upgrade.lock 守卫的旧版守护进程：停掉早于本次升级锁的旧进程后复验一次
+          stopRunningDaemonProcesses({ onlyOlderThanMs: lockStartedAtMs });
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          liveVerify = await runStageBOnceAndVerify();
+          liveVer = liveVerify.state?.version || '';
+          verMatched = matchesExpectedLiveVersion(liveVer, toVersion);
+        }
+        if (liveVerify.reachable && (!verMatched || !liveVerify.state?.bodyReady)) {
           throw new Error(`Stage B live window verification failed (expected v${toVersion}, observed "${liveVer}")`);
         }
       }
@@ -1724,7 +1752,7 @@ async function runUpgrade() {
     const nextDaemonSha = sha256File(realDaemon);
     const daemonChanged = prevDaemonSha !== nextDaemonSha;
 
-    // Stage C: 验收通过后落盘结果并平滑交接（Sidecar 托管直接优雅停止旧进程由 AGY 自动重拉）
+    // Stage C: 验收通过后落盘结果并平滑交接（Sidecar 托管仅优雅停止早于本次升级的旧进程由 AGY 自动重拉）
     lock.setPhase('stage-c-handoff');
     const resultPayload = {
       ok: true,
@@ -1742,7 +1770,7 @@ async function runUpgrade() {
     if (!isCustomSandboxTarget && daemonChanged) {
       const hosting = inspectHostingState(targetDir);
       if (hosting.mode === 'sidecar-plugin') {
-        stopRunningDaemonProcesses();
+        stopRunningDaemonProcesses({ onlyOlderThanMs: lockStartedAtMs });
       } else if (hosting.mode === 'launchd-legacy') {
         const uid = process.getuid ? process.getuid() : 501;
         try {

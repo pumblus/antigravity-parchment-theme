@@ -194,7 +194,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
     spawnSync: (cmd, args, opts) => spawnSync(cmd, args, opts)
   });
   const repo = path.join(h.tmp, 'pack-repo');
-  createFakeCore(path.join(repo, 'core'), '6.1.3-eric.1', 'pack');
+  createFakeCore(path.join(repo, 'core'), '6.1.3-eric.2', 'pack');
   fs.mkdirSync(path.join(repo, 'user'), { recursive: true });
   for (const f of ['config.json', 'custom.css', 'custom.js', 'i18n.override.json']) {
     fs.writeFileSync(path.join(repo, 'user', f), '{}\n', 'utf8');
@@ -210,7 +210,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
 
   const latest1 = JSON.parse(fs.readFileSync(out1.latestJsonPath, 'utf8'));
   assert.equal(latest1.name, 'antigravity-parchment-theme');
-  assert.equal(latest1.version, '6.1.3-eric.1');
+  assert.equal(latest1.version, '6.1.3-eric.2');
   assert.equal(latest1.coreUpdateBundle.sha256, h.api.sha256File(out1.coreZipPath));
   assert.equal(latest1.fullBundle.sha256, h.api.sha256File(out1.zipPath));
   assert.equal(latest1.coreUpdateBundle.bytes, fs.statSync(out1.coreZipPath).size);
