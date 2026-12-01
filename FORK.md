@@ -3,8 +3,8 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 版本：`6.1.3-eric.2`（macOS 专用）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简融合至 `v6.1.3` / `89f2f7c`（跳过 `v6.1.0` 莫兰迪皮肤与全部非 macOS 逻辑），并非完整镜像。
+- 版本：`6.1.4-eric.1`（macOS 专用）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简融合至 `v6.1.4` / `42d7c06`（跳过 `v6.1.0` 莫兰迪皮肤与全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
@@ -17,6 +17,22 @@
    - **UI 色彩、表面层级与扁平同心几何**：白天模式全面对齐官方暖羊皮纸色阶（`#F0EEE6` Ivory Medium 侧栏与托盘、`#FAF9F5` Ivory Light 主阅读区与卡片、`#E3DACC` Oat Warm 选中态、`#141413` Slate Dark 主文字、`1px solid #CCCBC8` Stone 细线分割，严守零 `#FFFFFF` 纯冷白）；移除输入框 `1.5px` 暗红蜡封外框与全部悬浮 `box-shadow` 投影，改用扁平纸张层叠与 `1px` 石色/暖墨细边三态过渡；收敛 `#D97757`（悬停 `#C6613F`）陶土色仅作用于发送主按钮，移除工具栏悬停与搜索框聚焦的陶土色装饰；Markdown 正文链接补齐常驻 `1px` 细下划线；圆角体系对齐 macOS HIG 同心梯度与超椭圆连续曲率（`corner-shape: superellipse(1.5)`：主画布/弹窗 `12px`、输入框外框 `12px` → 内卡片 `11px`、气泡/代码块/菜单外框 `10px` → 菜单高亮项 `6px`、侧栏行与搜索框 `6px`、行内代码 `4px`，同时保留底栏 `rounded-full` 胶囊与圆形主按钮纯正弧度）；黑夜模式由冷调碳黑+谷歌蓝重构为 Anthropic/Claude 暖墨黑反色体系（`#141413` Slate Dark 背景、`#191917` 侧栏、`#1F1E1C` 卡片、`1px solid #3D3D3A` 暖墨细边、`#FAF9F5` 暖象牙文字与 `#D97757` 陶土主按钮）。
 4. 保留上游全部 1740 个词条，词典扩至 1756 条（忽略大小写及弯直单引号也无重复）。选择性合入 PR 的自然文案与常用操作，保留 `Thinking → 正在思考`、更自然的反馈按钮以及新版本“取消生成”标签。`Turbo` / `Turbo mode` 统一为“完全模式（Turbo）”，避免被理解为单纯加速；工作区外访问警告明确保留凭证、密钥与提示注入风险。 `New` 使用上游新增的上下文规则：操作按钮为“新建”，模型徽标为“新”；不再用静态词条抢先覆盖。
 5. 不移植 `--sync-user`。保留已有 `user/` 文件；没有显式配置变更时，`config.json` 的内容与格式均不重写。不再因默认 `inputBoxId` 而删除整组自定义 selectors；上游运行时兼容处理仍在内存中进行。
+
+## 6.1.4-eric.1 选择性融合上游 `v6.1.4` 与 `model-dispatch` 外部 CLI 状态只读联动（2026-12-01）
+
+- **选择性融合上游 `v6.1.4`（`42d7c06`）全部 macOS 适用改进（跳过 Windows DirectWrite 与莫兰迪/草墨石砚/幽林深色预设 CSS 块）**：
+  1. **Token 消耗分析离线参考 API 估价与零延迟跟随说明气泡（`core/daemon.mjs` / `core/runtime.js` / `core/theme.css`）**：
+     - 透传 `user/config.json` 可选 `tokenPricing` 自定义单价覆盖；内置 2026 年 Anthropic/Gemini/GPT-OSS 离线参考费率表（`taResolveModelPricing` / `taEstimateFactCost` / `taFormatUsd`）；
+     - KPI 首卡右侧新增双行竖长参考估价胶囊，按模型/配额池列表升级 `13:7` 黄金双栏与 5/4 列 `subgrid` 并展示估价明细，热力图悬浮卡追加参考 API 估价；严格遵守暖纸克制规范（估价文字采用暖墨/静谧灰而非 Clay 陶土色）；
+     - 新增 `#ag-ta-cursor-tip`（暖墨底 `rgba(20, 20, 19, 0.94)` + 暖象牙字 `#FAF9F5`，零投影、纯 `translate3d` 跟手）替代原生 `title`，并统一四栏文案为「等效成本 / 总 Token 数 / 净增消耗 / 调用次数」；
+  2. **主页弹出零迟滞优化与 CSS 选择器二期深挖减税（`core/runtime.js` / `core/theme.css`）**：
+     - 消除主窗口路由切换翻转 `<html data-ag-page-type="home|chat">` 触发的全树重算，主页输入框顶栏改由 `div.agy-home` 锚定；
+     - 在冷样式表 `#ag-ui-widgets-settings` 还原 `[role="dialog"] .select-text` 的无衬线继承，清零剩余 `[class*=]` 子串扫描并拆分底栏选择器；
+     - `modules.perfShield` 扩展覆盖 `.agy-sidebar-row`（不含 `box-shadow`）与 `2.36.0` `[data-split-sized]` / `[data-peek-surface]` 动画让帧（含 `deferredRouteMountAfterAnim` 与 `FAST_EXCL_TAGS` 跳过集）；顺手将社区插件标记 `[data-agy-ext-root]` / `[data-agy-powertools-root]` 加入 i18n 隔离盾；
+  3. **可选 `Amark` 插件零耦合静默联动（`core/daemon.mjs` / `core/runtime.js`）**：按需探测 `~/.gemini/config/plugins/amark/plugin.json`，未安装时零监听、零全局变量、零菜单项。
+- **本分支原创：`model-dispatch` 外部 CLI（Codex / Claude Code）只读状态联动（`modules.externalCliStatus`，默认 `true`）**：
+  - `core/daemon.mjs` 仅只读监听 `~/.gemini/antigravity/plugin_data/model-dispatch/state.json`（mtime 缓存 + `fs.watch` 200ms 防抖 + PID 存活/10 分钟心跳防僵尸，无文件或空闲零开销）；
+  - `core/runtime.js` + `core/theme.css` 在有活跃或 5 分钟内刚结束的外部 CLI 任务时，于底部胶囊内联展示暖纸极简状态徽标（运行中 Clay 小圆点，空闲 0 像素占位），悬浮详情卡底部追加最多 4 条任务摘要（引擎/角色、阶段、耗时、工具/文件/Token 与最新动作或报错）。
 
 ## 6.1.3-eric.2 应用内热升级 Stage B 竞态根治（2026-11-30）
 

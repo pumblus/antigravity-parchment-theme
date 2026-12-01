@@ -478,7 +478,7 @@ test('v553 runtime isolates file inline-pills, translates UI Quote/Comment, and 
     assert.equal(activeState.nativeHidden, true);
     assert.equal(activeState.panelVisible, true);
     assert.equal(activeState.reqCount, 1);
-    assert.ok(activeState.kpiText.includes('加权等效消耗'));
+    assert.ok(activeState.kpiText.includes('等效成本'));
     assert.ok(activeState.sessionsText.includes('Main Task'));
     assert.equal(activeState.hasSubToggle, true);
 

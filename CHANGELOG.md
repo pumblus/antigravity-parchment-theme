@@ -2,6 +2,14 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.1.4-eric.1（2026-12-01 · macOS 专用）
+
+- **选择性融合上游 `v6.1.4`（`42d7c06`）**：
+  - **Token 统计离线官方 API 参考估价与跟手说明气泡**：新增 100% 离线参考估价（支持 `user/config.json` 的 `tokenPricing` 自定义单价覆盖）、暖墨零投影跟手说明气泡 `#ag-ta-cursor-tip`、`13:7` 双栏 `subgrid` 对齐与四栏通俗改名（`等效成本 / 总 Token 数 / 净增消耗 / 调用次数`）；
+  - **主页弹出零迟滞与二期 CSS 选择器减税**：移除主窗口 `<html data-ag-page-type>` 翻转改由 `div.agy-home` 锚定、清理剩余 `[class*=]` 子串扫描、补齐 `2.36.0` `[data-split-sized]` / `[data-peek-surface]` 动画让帧、`FAST_EXCL_TAGS` 与跨插件 `[data-agy-ext-root]` 隔离盾；
+  - **可选 `Amark` 插件零耦合静默联动**：仅在已安装 Amark 时启用右键「用 Amark 打开」与会话反向聚焦，未安装零开销。
+- **新增 `model-dispatch` 外部 CLI 状态只读联动（`modules.externalCliStatus`，默认开启）**：只读消费 `~/.gemini/antigravity/plugin_data/model-dispatch/state.json`，在底部胶囊与悬浮卡中以暖纸极简风格实时展示外部 Codex / Claude Code CLI 的运行阶段、耗时、工具与文件变更摘要（空闲零占位，自带僵尸进程自愈）。详见 [FORK.md](FORK.md)。
+
 ## 6.1.3-eric.2（2026-11-30 · macOS 专用）
 
 - **根治应用内热更新 Stage B 偶发版本校验竞态误回滚（`core/daemon.mjs` / `install.mjs`）**：

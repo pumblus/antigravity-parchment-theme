@@ -2,7 +2,7 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（融合版 v6.1.3-eric.2 · macOS 专用 · AGY Plugin Sidecar 托管）：
+ * 架构特性（融合版 v6.1.4-eric.1 · macOS 专用 · AGY Plugin Sidecar 托管）：
  * 1. 动态 Node 分级：
  *    - Node >= 22.0：完整启用昼夜双模式独立主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、仿 Claude 右键浮窗卡片与 macOS 外部 IDE / 本地浏览器白名单安全桥接、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与实验性冷启动普通重载（默认关闭）及 curtainView/Swarm 适配。
  *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁底部实时会话指标胶囊（O(1) 增量尾行解析）与设置弹窗「Token 统计」增量归因分析；低版本优雅降级绝不崩溃。
@@ -159,7 +159,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261130-v6.1.3-eric.2';
+const BASE_VERSION = '20261201-v6.1.4-eric.1';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -219,6 +219,7 @@ let activeConfig = {
     i18n: true,
     metrics: true,
     quota: true,
+    externalCliStatus: true,
     tokenAnalytics: true,
     contextMenu: true,
     composerWaxSeal: true,
@@ -415,7 +416,7 @@ let updateCheckState = {
 function getProcessBaseVersion() {
   const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
   const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
-  return m ? m[1] : '6.1.3-eric.2';
+  return m ? m[1] : '6.1.4-eric.1';
 }
 
 function getInstalledCurrentVersion() {
@@ -1491,6 +1492,354 @@ function readHostThemeMode() {
 }
 
 // ============================================================================
+// 2.45 Amark 插件按需零耦合联动探针（未安装 Amark 时 0 监听、0 界面痕迹、0 性能开销）
+// ============================================================================
+let cachedAmarkPluginState = { sig: '', installed: false, pluginDataDirs: [] };
+const amarkFocusWatchers = new Map();
+let lastDispatchedAmarkCid = '';
+let lastDispatchedAmarkAt = 0;
+
+function broadcastAmarkConversationNav(conversationId, workspaceRoot = '') {
+  const cid = String(conversationId || '').trim();
+  if (!/^[A-Za-z0-9._-]{6,128}$/.test(cid)) return;
+  const now = Date.now();
+  if (cid === lastDispatchedAmarkCid && now - lastDispatchedAmarkAt < 2000) return;
+  lastDispatchedAmarkCid = cid;
+  lastDispatchedAmarkAt = now;
+  const wsName = workspaceRoot
+    ? path.basename(String(workspaceRoot).replace(/[\\/]+$/, ''))
+    : '';
+  const pageEntries = [];
+  for (const [, entry] of attachedTargets.entries()) {
+    if (entry?.hostConfirmed && entry.type === 'page' && entry.send) {
+      pageEntries.push(entry);
+    }
+  }
+  if (pageEntries.length === 0) return;
+  const navOpts = JSON.stringify({
+    workspaceName: wsName,
+    multiWindow: pageEntries.length > 1
+  });
+  const expr = `if (typeof window.__ag_navigate_to_conversation === 'function') { window.__ag_navigate_to_conversation(${JSON.stringify(cid)}, ${navOpts}); }`;
+  const tasks = pageEntries.map((entry) =>
+    entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {})
+  );
+  void Promise.allSettled(tasks);
+}
+
+function consumeAmarkActivatedChatSignal(focusDir) {
+  const sigPath = path.join(focusDir, '_activated_chat.json');
+  try {
+    if (!fs.existsSync(sigPath)) return;
+    const raw = fs.readFileSync(sigPath, 'utf8');
+    try {
+      fs.unlinkSync(sigPath);
+    } catch {}
+    const rec = raw ? JSON.parse(raw) : null;
+    if (!rec || typeof rec !== 'object') return;
+    const ageMs = rec.createdAt ? Date.now() - Date.parse(rec.createdAt) : Infinity;
+    if (ageMs >= -2000 && ageMs <= 12000 && rec.conversationId) {
+      broadcastAmarkConversationNav(rec.conversationId, rec.workspaceRoot || '');
+    }
+  } catch {}
+}
+
+function syncAmarkFocusWatchers(pluginDataDirs) {
+  const desiredFocusDirs = new Set();
+  for (const baseDir of pluginDataDirs) {
+    const fDir = path.join(baseDir, 'focus');
+    try {
+      if (fs.existsSync(fDir) && fs.statSync(fDir).isDirectory()) {
+        desiredFocusDirs.add(fDir);
+      }
+    } catch {}
+  }
+  for (const [fDir, watcher] of amarkFocusWatchers.entries()) {
+    if (!desiredFocusDirs.has(fDir)) {
+      try {
+        watcher.close();
+      } catch {}
+      amarkFocusWatchers.delete(fDir);
+    }
+  }
+  for (const fDir of desiredFocusDirs) {
+    consumeAmarkActivatedChatSignal(fDir);
+    if (amarkFocusWatchers.has(fDir)) continue;
+    try {
+      const w = fs.watch(fDir, (_evt, fname) => {
+        if (!fname || fname === '_activated_chat.json') {
+          consumeAmarkActivatedChatSignal(fDir);
+        }
+      });
+      w.on?.('error', () => {
+        try {
+          w.close();
+        } catch {}
+        amarkFocusWatchers.delete(fDir);
+      });
+      w.unref?.();
+      amarkFocusWatchers.set(fDir, w);
+    } catch {}
+  }
+}
+
+function getAmarkPluginBundleState() {
+  const home = os.homedir();
+  const pluginManifest = path.join(home, '.gemini', 'config', 'plugins', 'amark', 'plugin.json');
+  const mSig = getFileMtimeSig(pluginManifest);
+  const cSig = getFileMtimeSig(HOST_CONFIG_PATH);
+  const sig = `${mSig}|${cSig}`;
+  if (sig === cachedAmarkPluginState.sig) {
+    if (!RUN_ONCE && !SAFE_MODE && cachedAmarkPluginState.installed) {
+      syncAmarkFocusWatchers(cachedAmarkPluginState.pluginDataDirs);
+    }
+    return cachedAmarkPluginState;
+  }
+  if (mSig === '0:0') {
+    cachedAmarkPluginState = { sig, installed: false, pluginDataDirs: [] };
+    syncAmarkFocusWatchers([]);
+    return cachedAmarkPluginState;
+  }
+  let enabled = true;
+  try {
+    const hostCfg = readJsonSafe(HOST_CONFIG_PATH, {});
+    if (hostCfg?.plugins?.amark?.enabled === false) {
+      enabled = false;
+    }
+  } catch {}
+  const pluginDataDirs = enabled
+    ? [
+        path.join(home, '.gemini', 'antigravity', 'plugin_data', 'amark'),
+        path.join(home, '.gemini', 'antigravity-insiders', 'plugin_data', 'amark')
+      ]
+    : [];
+  cachedAmarkPluginState = { sig, installed: enabled, pluginDataDirs };
+  if (!RUN_ONCE && !SAFE_MODE) {
+    syncAmarkFocusWatchers(pluginDataDirs);
+  }
+  return cachedAmarkPluginState;
+}
+
+function preloadSafeFileInAmark(rawPayload) {
+  if (typeof rawPayload !== 'string' || rawPayload.length > 4608) {
+    return { ok: false, reason: 'invalid_payload' };
+  }
+  let req;
+  try {
+    req = JSON.parse(rawPayload);
+  } catch {
+    return { ok: false, reason: 'invalid_json' };
+  }
+  const amarkState = getAmarkPluginBundleState();
+  if (!amarkState.installed) {
+    return { ok: false, reason: 'amark_not_installed' };
+  }
+  const fileRes = resolveSafeLocalFileFromUrl(req?.fileUrl);
+  if (!fileRes.ok) return fileRes;
+  if (!/\.(?:md|markdown|mdown|mkd|mdx|txt)$/i.test(fileRes.realPath)) {
+    return { ok: false, reason: 'unsupported_extension' };
+  }
+  const rawCid = String(req?.conversationId || '').trim();
+  const validCid = /^[A-Za-z0-9._-]{1,128}$/.test(rawCid) ? rawCid : '';
+  const targetSids = validCid && validCid !== 'default' ? [validCid, 'default'] : ['default'];
+  const payloadStr = JSON.stringify({
+    filePath: fileRes.realPath,
+    forceReplace: true
+  });
+  let wroteAny = false;
+  for (const pDir of amarkState.pluginDataDirs) {
+    const sessionsDir = path.join(pDir, 'sessions');
+    try {
+      if (!fs.existsSync(sessionsDir)) continue;
+      for (const sid of targetSids) {
+        const tmp = path.join(
+          sessionsDir,
+          `${sid}.preload.json.tmp.${process.pid}.${Date.now().toString(36)}`
+        );
+        const dst = path.join(sessionsDir, `${sid}.preload.json`);
+        fs.writeFileSync(tmp, payloadStr, 'utf8');
+        try {
+          fs.renameSync(tmp, dst);
+        } catch (err) {
+          try {
+            fs.unlinkSync(tmp);
+          } catch {}
+          throw err;
+        }
+        wroteAny = true;
+      }
+    } catch {}
+  }
+  return wroteAny ? { ok: true } : { ok: false, reason: 'write_failed' };
+}
+
+// ============================================================================
+// 2.46 model-dispatch 外部 CLI（Codex / Claude Code）只读状态探针（零耦合、空闲零开销）
+// ============================================================================
+const EXT_CLI_RECENT_WINDOW_MS = 5 * 60 * 1000;
+const EXT_CLI_STALE_RUNNING_MS = 10 * 60 * 1000;
+let cachedExtCliFileSig = '';
+let cachedExtCliRaw = null;
+let lastBroadcastExtCliSig = '';
+let extCliWatcher = null;
+let extCliWatchedDir = '';
+let extCliWatchDebounce = null;
+
+function resolveExtCliStateFile() {
+  const customDir = String(process.env.MODEL_DISPATCH_DATA_DIR || '').trim();
+  if (customDir) return path.join(path.resolve(customDir), 'state.json');
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'model-dispatch', 'state.json');
+}
+
+function isLocalPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === 'EPERM';
+  }
+}
+
+function readExternalCliStateSnapshot() {
+  const stateFile = resolveExtCliStateFile();
+  const fileSig = getFileMtimeSig(stateFile);
+  if (fileSig === '0:0') {
+    cachedExtCliFileSig = '0:0';
+    cachedExtCliRaw = null;
+    return { activeCount: 0, workers: [], sig: 'empty' };
+  }
+  if (fileSig !== cachedExtCliFileSig) {
+    cachedExtCliFileSig = fileSig;
+    cachedExtCliRaw = readJsonSafe(stateFile, null);
+  }
+  const raw = cachedExtCliRaw;
+  if (!raw || !Array.isArray(raw.workers) || raw.workers.length === 0) {
+    return { activeCount: 0, workers: [], sig: 'empty' };
+  }
+  const now = Date.now();
+  const visible = [];
+  for (const w of raw.workers) {
+    if (!w || typeof w !== 'object' || typeof w.sessionId !== 'string') continue;
+    const engine = w.engine === 'codex' || w.engine === 'claude' ? w.engine : '';
+    if (!engine) continue;
+    let status = String(w.status || '');
+    const updatedAt = Number(w.updatedAt || w.startedAt || 0);
+    const startedAt = Number(w.startedAt || updatedAt || now);
+    if (status === 'running') {
+      const pidDead = Number.isInteger(w.pid) && w.pid > 0 && !isLocalPidAlive(w.pid);
+      const stale = updatedAt > 0 && now - updatedAt > EXT_CLI_STALE_RUNNING_MS;
+      if (pidDead || stale) status = 'failed';
+    }
+    const finishedAt = Number(w.finishedAt || 0) || null;
+    if (status !== 'running') {
+      const refTime = finishedAt || updatedAt;
+      if (!refTime || now - refTime > EXT_CLI_RECENT_WINDOW_MS) continue;
+    }
+    const durationMs =
+      status === 'running'
+        ? Math.max(0, now - startedAt)
+        : Math.max(0, Number(w.durationMs) || (finishedAt ? finishedAt - startedAt : 0));
+    visible.push({
+      sessionId: w.sessionId,
+      engine,
+      model: String(w.model || 'default').slice(0, 64),
+      role: String(w.role || '').slice(0, 48),
+      mode: String(w.mode || 'read-only').slice(0, 20),
+      status,
+      phase: String(w.phase || '').slice(0, 20),
+      lastActivity: String(w.lastActivity || '').slice(0, 120),
+      startedAt,
+      updatedAt,
+      finishedAt,
+      durationMs,
+      toolCalls: Math.max(0, Number(w.toolCalls) || 0),
+      filesChangedCount: Array.isArray(w.filesChanged) ? w.filesChanged.length : 0,
+      inputTokens: Math.max(0, Number(w.usage?.inputTokens) || 0),
+      cacheReadTokens: Math.max(0, Number(w.usage?.cacheReadTokens) || 0),
+      outputTokens: Math.max(0, Number(w.usage?.outputTokens) || 0),
+      costUsd: typeof w.usage?.costUsd === 'number' && Number.isFinite(w.usage.costUsd) ? w.usage.costUsd : null,
+      error: String(w.error || '').slice(0, 140)
+    });
+    if (visible.length >= 4) break;
+  }
+  if (visible.length === 0) {
+    return { activeCount: 0, workers: [], sig: 'empty' };
+  }
+  const activeCount = visible.filter((w) => w.status === 'running').length;
+  const sig = visible
+    .map(
+      (w) =>
+        `${w.sessionId}:${w.status}:${w.phase}:${w.toolCalls}:${w.filesChangedCount}:${Math.floor(w.durationMs / 1000)}:${w.lastActivity}:${w.error}`
+    )
+    .join('|');
+  return { activeCount, workers: visible, sig };
+}
+
+function broadcastExternalCliState(force = false) {
+  if (RUN_ONCE || SAFE_MODE) return;
+  const enabled = activeConfig.enabled && activeConfig.modules?.externalCliStatus !== false;
+  const snap = enabled ? readExternalCliStateSnapshot() : { activeCount: 0, workers: [], sig: 'disabled' };
+  if (!force && snap.sig === lastBroadcastExtCliSig) return;
+  lastBroadcastExtCliSig = snap.sig;
+  const payloadJson = JSON.stringify(snap);
+  const expr = `if (typeof window.__ag_render_ext_cli === 'function') { window.__ag_render_ext_cli(${payloadJson}); }`;
+  const tasks = [];
+  for (const [, entry] of attachedTargets.entries()) {
+    if (entry?.hostConfirmed && entry.type === 'page' && entry.send) {
+      tasks.push(entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {}));
+    }
+  }
+  if (tasks.length > 0) void Promise.allSettled(tasks);
+}
+
+function syncExternalCliWatcher() {
+  if (RUN_ONCE || SAFE_MODE || !activeConfig.enabled || activeConfig.modules?.externalCliStatus === false) {
+    if (extCliWatcher) {
+      try {
+        extCliWatcher.close();
+      } catch {}
+      extCliWatcher = null;
+      extCliWatchedDir = '';
+    }
+    return;
+  }
+  const stateDir = path.dirname(resolveExtCliStateFile());
+  if (extCliWatcher && extCliWatchedDir === stateDir) return;
+  if (extCliWatcher) {
+    try {
+      extCliWatcher.close();
+    } catch {}
+    extCliWatcher = null;
+    extCliWatchedDir = '';
+  }
+  try {
+    if (!fs.existsSync(stateDir) || !fs.statSync(stateDir).isDirectory()) return;
+    const w = fs.watch(stateDir, (_evt, fname) => {
+      if (fname && fname !== 'state.json') return;
+      if (extCliWatchDebounce) clearTimeout(extCliWatchDebounce);
+      extCliWatchDebounce = setTimeout(() => {
+        extCliWatchDebounce = null;
+        broadcastExternalCliState(false);
+      }, 200);
+      extCliWatchDebounce.unref?.();
+    });
+    w.on?.('error', () => {
+      try {
+        w.close();
+      } catch {}
+      if (extCliWatcher === w) {
+        extCliWatcher = null;
+        extCliWatchedDir = '';
+      }
+    });
+    w.unref?.();
+    extCliWatcher = w;
+    extCliWatchedDir = stateDir;
+  } catch {}
+}
+
+// ============================================================================
 // 2.5 Blink CSS 选择器分桶编译器（消除右端裸 :is() 退化入 universal_rules_ 全局桶）
 // ============================================================================
 function splitCssTopLevel(str, sepChar) {
@@ -2061,10 +2410,11 @@ function rebuildBundleIfNeeded(opts = {}) {
 
   const hostThemeMode = readHostThemeMode();
   const externalEditorsState = detectInstalledExternalEditors();
+  const amarkState = getAmarkPluginBundleState();
   const updPreloadSig = SAFE_MODE ? '' : getUpdateStatusPreloadSig();
   const sig =
     [...coreFiles, ...userFiles].map(getFileMtimeSig).join('|') +
-    `|hostTheme:${hostThemeMode || ''}|editors:${externalEditorsState.sig}|safe:${SAFE_MODE}|cleanup:${FORCE_CLEANUP ? 1 : 0}|cli:${CLI_CHANNEL || ''}|upd:${updPreloadSig}`;
+    `|hostTheme:${hostThemeMode || ''}|editors:${externalEditorsState.sig}|amark:${amarkState.installed ? 1 : 0}|safe:${SAFE_MODE}|cleanup:${FORCE_CLEANUP ? 1 : 0}|cli:${CLI_CHANNEL || ''}|upd:${updPreloadSig}`;
   if (sig === cachedBundleSig && cachedInjectScript) {
     return false;
   }
@@ -2104,6 +2454,7 @@ function rebuildBundleIfNeeded(opts = {}) {
       i18n: true,
       metrics: true,
       quota: true,
+      externalCliStatus: true,
       tokenAnalytics: true,
       contextMenu: true,
       composerWaxSeal: true,
@@ -2145,6 +2496,11 @@ function rebuildBundleIfNeeded(opts = {}) {
   // immutable/default protections; appending them here would falsely make them
   // explicit user exclusions and prevent the narrow Markdown UI-attribute exception.
 
+  const tokenPricing =
+    !SAFE_MODE && userCfg.tokenPricing && typeof userCfg.tokenPricing === 'object' && !Array.isArray(userCfg.tokenPricing)
+      ? userCfg.tokenPricing
+      : null;
+
   const DEFAULT_ALLOWED_ORIGINS = [
     'http://127.0.0.1',
     'https://127.0.0.1',
@@ -2162,6 +2518,7 @@ function rebuildBundleIfNeeded(opts = {}) {
     metricsMode,
     contextLimit,
     contextLimitOverride,
+    tokenPricing: typeof tokenPricing !== 'undefined' ? tokenPricing : null,
     modules,
     themeVars,
     selectors: normalizedSelectors,
@@ -2204,8 +2561,10 @@ function rebuildBundleIfNeeded(opts = {}) {
         installedLocale,
         i18nOverrideKeys,
         metricsMode,
+        tokenPricing,
         modules: hashModules,
         installedEditors,
+        amarkInstalled: amarkState.installed,
         themeVars,
         selectors: activeConfig.selectors,
         hostThemeMode
@@ -2255,6 +2614,8 @@ function rebuildBundleIfNeeded(opts = {}) {
   }
 
   const updateStatus = SAFE_MODE || modules.updateCheck === false ? null : getPublicUpdateStatus();
+  const externalCliState =
+    SAFE_MODE || !enabled || modules.externalCliStatus === false ? { activeCount: 0, workers: [], sig: 'disabled' } : readExternalCliStateSnapshot();
   const bootPayload = {
     version: cachedPatchVersion,
     platform: 'darwin',
@@ -2269,7 +2630,10 @@ function rebuildBundleIfNeeded(opts = {}) {
     i18nOverrideKeys,
     modules,
     installedEditors,
+    amarkInstalled: amarkState.installed,
     updateStatus,
+    externalCliState,
+    tokenPricing,
     selectors: activeConfig.selectors,
     config: {
       enabled,
@@ -2288,12 +2652,14 @@ function rebuildBundleIfNeeded(opts = {}) {
   cachedInjectScript = pageRuntime.replace('})(__AG_BOOT_PAYLOAD__);', () => `})(${JSON.stringify(bootPayload)});`);
 
   // Swarm 子 iframe 不承载设置弹窗与自定义右键浮窗，固定裁剪对应 CSS+JS 且保持同一 version 哈希
-  const iframeModules = Object.assign({}, modules, { tokenAnalytics: false, quota: false, contextMenu: false, updateCheck: false });
+  const iframeModules = Object.assign({}, modules, { tokenAnalytics: false, quota: false, externalCliStatus: false, contextMenu: false, updateCheck: false });
   const iframePayload = Object.assign({}, bootPayload, {
     cssText: stripThemeCssIfDisabled(optimizedBaseCss).replace(RE_STRIP_TA_CSS, '').replace(RE_STRIP_CM_CSS, ''),
     modules: iframeModules,
     installedEditors: [],
+    amarkInstalled: false,
     updateStatus: null,
+    externalCliState: { activeCount: 0, workers: [], sig: 'disabled' },
     config: Object.assign({}, bootPayload.config, { modules: iframeModules })
   });
   cachedIframeInjectScript = runtimeTemplate
@@ -6476,6 +6842,7 @@ function attachTarget(target, endpoint) {
             await send('Runtime.addBinding', { name: '__agRequestTokenAnalytics' });
             await send('Runtime.addBinding', { name: '__agOpenInBrowser' });
             await send('Runtime.addBinding', { name: '__agOpenInEditor' });
+            await send('Runtime.addBinding', { name: '__agOpenInAmark' });
             await send('Runtime.addBinding', { name: '__agUpdateAction' });
           }
         }
@@ -6651,7 +7018,9 @@ function attachTarget(target, endpoint) {
           }
           if (
             msg.method === 'Runtime.bindingCalled' &&
-            (msg.params?.name === '__agOpenInBrowser' || msg.params?.name === '__agOpenInEditor')
+            (msg.params?.name === '__agOpenInBrowser' ||
+              msg.params?.name === '__agOpenInEditor' ||
+              msg.params?.name === '__agOpenInAmark')
           ) {
             if (
               !hostConfirmed ||
@@ -6670,6 +7039,8 @@ function attachTarget(target, endpoint) {
               if (checked.ok && checked.safeFileUrl) {
                 launchSafeFileUrlInDefaultBrowser(checked.safeFileUrl);
               }
+            } else if (msg.params.name === '__agOpenInAmark') {
+              preloadSafeFileInAmark(msg.params.payload);
             } else {
               launchSafeFileInDetectedEditor(msg.params.payload);
             }
@@ -6909,6 +7280,8 @@ async function sync() {
     if (!activeConfig.enabled) {
       targetThemeModes.clear();
     }
+    if (typeof syncExternalCliWatcher === 'function') syncExternalCliWatcher();
+    if (typeof broadcastExternalCliState === 'function') broadcastExternalCliState(bundleChanged);
     if (!isEventDiscoveryEnabled()) {
       closeAllBrowserWatchers();
     }

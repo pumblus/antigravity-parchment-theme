@@ -49,6 +49,6 @@ test('v543 diagnostics report absent pills and retain nonhost classification', (
   assert.equal(result.pillCount,0); assert.equal(result.pillMounted,false); assert.equal(result.pillText,null); assert.equal(result.__isHost,false);
 });
 test('v543 installer records fusion version and never restores sync-user', () => {
-  assert.match(source,/const PATCH_VERSION = '6\.1\.3-eric\.2';/);
+  assert.match(source,/const PATCH_VERSION = '6\.1\.4-eric\.1';/);
   assert.doesNotMatch(source,/hasFlag\(['"]--sync-user/);
 });

@@ -1,8 +1,8 @@
 # Antigravity 暖纸主题与增强补丁（macOS）
 
-`antigravity-parchment-theme` · `6.1.3-eric.2`
+`antigravity-parchment-theme` · `6.1.4-eric.1`
 
-[![Version](https://img.shields.io/badge/version-6.1.3--eric.2-7A1F1A.svg)](https://github.com/pumblus/antigravity-parchment-theme)
+[![Version](https://img.shields.io/badge/version-6.1.4--eric.1-7A1F1A.svg)](https://github.com/pumblus/antigravity-parchment-theme)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.36.0%2B-D97757.svg)](https://github.com/pumblus/antigravity-parchment-theme)
 [![Node](https://img.shields.io/badge/node-%3E%3D22.0.0%20(22.13%2B%20Full)-339933.svg)](https://nodejs.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://github.com/pumblus/antigravity-parchment-theme)
@@ -49,7 +49,7 @@
 
 ---
 
-## 主要特性（`6.1.3-eric.2`）
+## 主要特性（`6.1.4-eric.1`）
 
 - **AGY 原生 Sidecar 托管 + 无感冷启动/升级后自动换肤**：
   - 默认以 Antigravity 原生插件 Sidecar 运行（复用 AGY 内置 Node `24.x` + `node:sqlite`），随客户端同生共死，告别 24×7 常驻 `LaunchAgent` 与外部 Node 路径维护；
@@ -63,7 +63,7 @@
 - **6 表生命周期惰性样式拆分、Blink CSS 优化器与性能护盾**：拆分 `#ag-font-faces`、`#ag-custom-fonts`、`#ag-custom-fonts-dark`（浅色态关闭）、`#ag-ui-widgets`、`#ag-ui-widgets-settings`（仅设置弹窗期启用）、`#ag-ui-widgets-ctxmenu`（仅右键菜单期启用）；内置 Blink 哈希桶 `:is()` 特异度等价展开与 `modules.perfShield` 渲染护盾。
 - **2,397 条静态汉化 + 原生菜单汉化 + 社区插件隔离盾 + 外观 `[EN | 中文]` 切换**：完整覆盖 Antigravity `2.36.0`、Electron 原生右键菜单 `REV=3`、Swarm 子帧与 `[data-ag-plugin-ui]` / `[data-ag-no-i18n]` 插件隔离盾。
 - **仿 Claude 扁平右键浮窗卡片与 macOS 外部 IDE 桥接（`modules.contextMenu` 可关）**：支持一键复制代码块、图片操作、文件胶囊跳行打开 `/Applications` 主流 IDE 与本地 `.html/.pdf/.svg` 浏览器直开（`Shift + 右键` 随时透传原生菜单）。
-- **底部圆环指标胶囊 + 实时模型配额 + 冷热分层 Token 统计**：零回流圆环胶囊展示 `tok/s`、`TTFT`、上下文水位、子 Agent 汇总与 Gemini / Claude & GPT 实时配额；设置弹窗「Token 统计」支持 `[EN | 中文]` 双语、冷热分层 SQLite 缓存与顶部搜索框平滑退出。
+- **底部圆环指标胶囊 + 实时模型配额 + 外部 CLI 状态只读联动 + 离线参考估价 Token 统计**：零回流圆环胶囊展示 `tok/s`、`TTFT`、上下文水位、子 Agent 汇总、Gemini / Claude & GPT 实时配额，并可零耦合只读展示 `model-dispatch` 外部 Codex / Claude Code CLI 运行状态（`modules.externalCliStatus`，空闲零占位）；设置弹窗「Token 统计」支持离线官方 API 参考估价（`tokenPricing` 可覆盖）、零延迟跟手说明气泡、`[EN | 中文]` 双语、冷热分层 SQLite 缓存与顶部搜索框平滑退出。
 - **内核与个人配置物理分离**：`core/` 只读升级，`user/` 永久保留且约 `2.5s` 热重载；支持 `--safe-mode`、`upgrade`、`relaunch`、`rollback` 与 `uninstall`。
 
 ---
@@ -125,6 +125,7 @@ node install.mjs uninstall
     "i18n": true,
     "metrics": true,
     "quota": true,
+    "externalCliStatus": true,
     "tokenAnalytics": true,
     "contextMenu": true,
     "composerWaxSeal": true,

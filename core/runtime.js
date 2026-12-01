@@ -106,7 +106,7 @@
     }
   }
 
-  const PATCH_VERSION = boot.version || '20261130-v6.1.3-eric.2';
+  const PATCH_VERSION = boot.version || '20261201-v6.1.4-eric.1';
   const DETECTED_OS = 'darwin';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
@@ -245,7 +245,7 @@
   }
 
   const DEFAULT_EXCLUDE_I18N =
-    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .code-line .line-content, .code-line .token, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid^="conversation-group-"], [data-testid^="conversation-project-"], [data-testid^="sidebar-agent-row-"] span.truncate, [data-testid="sidebar-agent-hover-card-title"], [data-testid="coordinator-hover-card-title"], [data-testid="coordinator-card-title"], [data-testid="coordinator-card-latest-line"], [data-testid="context-provider-hover-card-title"], [data-testid="ask-question-header-text"], [data-testid="ask-question-option-text"], [data-testid="doc-row-title"], [data-testid="conversation-navigator-turn"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, #ag-token-nav-section, #ag-token-analytics-panel, #ag-ta-tooltip, [data-ag-token-ui], [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop';
+    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .code-line .line-content, .code-line .token, [class*="onyx-key"], .prose, .markdown, .group\\/file-title, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid^="conversation-group-"], [data-testid^="conversation-project-"], [data-testid^="sidebar-agent-row-"] span.truncate, [data-testid="sidebar-agent-hover-card-title"], [data-testid="coordinator-hover-card-title"], [data-testid="coordinator-card-title"], [data-testid="coordinator-card-latest-line"], [data-testid="context-provider-hover-card-title"], [data-testid="ask-question-header-text"], [data-testid="ask-question-option-text"], [data-testid="doc-row-title"], [data-testid="conversation-navigator-turn"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, #ag-token-nav-section, #ag-token-analytics-panel, #ag-ta-tooltip, #ag-ta-cursor-tip, [data-ag-token-ui], [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], [data-agy-ext-root], [data-agy-powertools-root], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop';
 
   function cleanupContextMenuDom() {
     try {
@@ -275,7 +275,7 @@
         if (panelEl.parentNode) panelEl.remove();
       }
       window.__ag_ta_last_panel_el = null;
-      for (const id of ['ag-token-nav-section', 'ag-ta-tooltip']) {
+      for (const id of ['ag-token-nav-section', 'ag-ta-tooltip', 'ag-ta-cursor-tip']) {
         document.getElementById(id)?.remove();
       }
     } catch (e) {}
@@ -748,6 +748,13 @@
     window.__ag_resolved_theme_mode = null;
     window.__ag_last_surface_sync_key = '';
     window.__ag_body_ready = false;
+    window.__ag_render_ext_cli = null;
+    window.__ag_ext_cli_snapshot = null;
+    try {
+      delete window.__ag_navigate_to_conversation;
+    } catch (e) {
+      window.__ag_navigate_to_conversation = undefined;
+    }
     applyThemeVars({});
     document.documentElement.removeAttribute('data-ag-preset');
     document.documentElement.removeAttribute('data-ag-theme-mode');
@@ -1073,22 +1080,39 @@
     };
     const isAuxSplitEl = (t) => {
       if (!t || t.nodeType !== 1) return false;
-      if (t.hasAttribute('data-main-content-body')) return true;
+      if (
+        t.hasAttribute('data-main-content-body') ||
+        t.hasAttribute('data-split-sized') ||
+        t.hasAttribute('data-peek-surface')
+      ) {
+        return true;
+      }
       const p = t.parentElement;
-      return Boolean(p && p.getAttribute && p.getAttribute('data-testid') === 'aux-pane-split');
+      return Boolean(
+        p &&
+          p.getAttribute &&
+          (p.getAttribute('data-testid') === 'aux-pane-split' || p.hasAttribute('data-peek-surface'))
+      );
     };
+    const isSplitAnimProp = (prop) =>
+      prop === 'width' ||
+      prop === 'height' ||
+      prop === 'margin-right' ||
+      prop === 'left' ||
+      prop === 'right' ||
+      prop === 'clip-path';
     const onSplitTransitionRun = (ev) => {
-      if (!ev || (ev.propertyName !== 'width' && ev.propertyName !== 'margin-right')) return;
+      if (!ev || !isSplitAnimProp(ev.propertyName)) return;
       if (!isAuxSplitEl(ev.target)) return;
       window.__ag_is_pane_animating = true;
       if (paneAnimClearTimer) clearTimeout(paneAnimClearTimer);
-      paneAnimClearTimer = setTimeout(clearPaneAnimating, 620);
+      paneAnimClearTimer = setTimeout(clearPaneAnimating, 280);
     };
     const onSplitTransitionEnd = (ev) => {
-      if (!ev || (ev.propertyName !== 'width' && ev.propertyName !== 'margin-right')) return;
+      if (!ev || !isSplitAnimProp(ev.propertyName)) return;
       if (!isAuxSplitEl(ev.target)) return;
       if (paneAnimClearTimer) clearTimeout(paneAnimClearTimer);
-      paneAnimClearTimer = setTimeout(clearPaneAnimating, 32);
+      paneAnimClearTimer = setTimeout(clearPaneAnimating, 24);
     };
     document.addEventListener('transitionrun', onSplitTransitionRun, true);
     document.addEventListener('transitionend', onSplitTransitionEnd, true);
@@ -1914,7 +1938,7 @@
       drawer.innerHTML = '';
       drawer.hidden = !(hasRemoteUpdate && hasChangelog && updateChangelogOpen);
 
-      const curVer = st.currentVersion || '6.1.3-eric.2';
+      const curVer = st.currentVersion || '6.1.4-eric.1';
       const latVer = st.latestVersion || curVer;
       const isCurPrerelease = /-(?:rc|beta|alpha)(?:[0-9A-Za-z.-]*)/i.test(curVer);
       const checkedTime = formatUpdateCheckedTime(st.checkedAt);
@@ -2489,15 +2513,22 @@
     });
   }
 
+  let deferredRouteMountAfterAnim = false;
   window.__ag_flush_deferred_pill_after_pane_anim = () => {
-    if (deferredAnimBoxes.size === 0) return;
-    const queued = Array.from(deferredAnimBoxes);
-    deferredAnimBoxes.clear();
-    for (let i = 0; i < queued.length; i++) {
-      const b = queued[i];
-      if (b && b.isConnected) {
-        scheduleDeferredPillLayout(b);
+    const needRouteMount = deferredRouteMountAfterAnim;
+    deferredRouteMountAfterAnim = false;
+    if (deferredAnimBoxes.size > 0) {
+      const queued = Array.from(deferredAnimBoxes);
+      deferredAnimBoxes.clear();
+      for (let i = 0; i < queued.length; i++) {
+        const b = queued[i];
+        if (b && b.isConnected) {
+          scheduleDeferredPillLayout(b);
+        }
       }
+    }
+    if (needRouteMount && typeof window.__ag_check_route_fn === 'function') {
+      window.__ag_check_route_fn();
     }
   };
 
@@ -2736,9 +2767,126 @@
     const baseMetricsHtml = pill && pill.__ag_metrics_tooltip_html ? String(pill.__ag_metrics_tooltip_html) : '';
     const hasMetricsAbove = Boolean(baseMetricsHtml);
     const quotaHtml = QUOTA_ENABLED && quotaState ? buildQuotaTooltipHtml(quotaState, isUiEnglish(), hasMetricsAbove, nowMs) : '';
-    if (!hasMetricsAbove && !quotaHtml) return '';
-    return baseMetricsHtml + quotaHtml;
+    const hasAboveExt = hasMetricsAbove || Boolean(quotaHtml);
+    const extCliHtml =
+      typeof EXT_CLI_ENABLED !== 'undefined' && EXT_CLI_ENABLED && typeof buildExtCliTooltipHtml === 'function'
+        ? buildExtCliTooltipHtml(extCliState, isUiEnglish(), hasAboveExt)
+        : '';
+    if (!hasMetricsAbove && !quotaHtml && !extCliHtml) return '';
+    return baseMetricsHtml + quotaHtml + extCliHtml;
   }
+
+  // 3.5.2 model-dispatch 外部 CLI（Codex / Claude Code）状态只读展示（空闲零占位）
+  const EXT_CLI_ENABLED = !IS_SWARM_PLUGIN_FRAME && MODULES.metrics && MODULES.externalCliStatus !== false;
+  let extCliState =
+    EXT_CLI_ENABLED && boot.externalCliState && typeof boot.externalCliState === 'object'
+      ? boot.externalCliState
+      : { activeCount: 0, workers: [], sig: 'empty' };
+  if (EXT_CLI_ENABLED) {
+    window.__ag_ext_cli_snapshot = extCliState;
+  }
+
+  function escExtCliHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatExtCliDur(ms) {
+    const sec = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    if (sec < 60) return `${sec}s`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return s > 0 ? `${m}m${s}s` : `${m}m`;
+  }
+
+  function formatExtCliTok(n) {
+    const v = Number(n) || 0;
+    if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+    if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+    return String(v);
+  }
+
+  function getExtCliRenderSig(snap, isEn) {
+    if (!EXT_CLI_ENABLED || !snap || !Array.isArray(snap.workers) || snap.workers.length === 0) return '';
+    return `${isEn ? 'en' : 'zh'}:${snap.sig || ''}`;
+  }
+
+  function buildExtCliInlineHtml(snap) {
+    if (!EXT_CLI_ENABLED || !snap || !Array.isArray(snap.workers) || snap.workers.length === 0) return '';
+    const running = snap.workers.filter((w) => w && w.status === 'running');
+    if (running.length > 0) {
+      const engines = [...new Set(running.map((w) => w.engine))];
+      const label =
+        engines.length === 1 ? (engines[0] === 'codex' ? 'Codex' : 'Claude') : 'CLI';
+      const suffix = running.length > 1 ? ` ${running.length}` : '';
+      return `<span class="ag-ext-cli-badge ag-ext-cli-running"><span class="ag-ext-cli-dot" aria-hidden="true"></span>${label}${suffix}</span>`;
+    }
+    const latest = snap.workers[0];
+    if (!latest) return '';
+    const label = latest.engine === 'codex' ? 'Codex' : 'Claude';
+    const cls = latest.status === 'completed' ? 'ag-ext-cli-done' : 'ag-ext-cli-err';
+    return `<span class="ag-ext-cli-badge ${cls}"><span class="ag-ext-cli-dot" aria-hidden="true"></span>${label}</span>`;
+  }
+
+  function buildExtCliTooltipHtml(snap, isEn, hasAbove) {
+    if (!EXT_CLI_ENABLED || !snap || !Array.isArray(snap.workers) || snap.workers.length === 0) return '';
+    const phaseLabel = (w) => {
+      if (w.status === 'completed') return isEn ? 'Done' : '已完成';
+      if (w.status === 'canceled') return isEn ? 'Canceled' : '已中止';
+      if (w.status === 'failed') return isEn ? 'Failed' : '失败';
+      const mapEn = { starting: 'Starting', thinking: 'Thinking', tool: 'Tool', responding: 'Writing' };
+      const mapZh = { starting: '启动中', thinking: '思考中', tool: '执行工具', responding: '输出中' };
+      return (isEn ? mapEn : mapZh)[w.phase] || (isEn ? 'Running' : '运行中');
+    };
+    const rows = snap.workers
+      .slice(0, 4)
+      .map((w) => {
+        const eng = w.engine === 'codex' ? 'Codex' : 'Claude';
+        const tone = w.status === 'running' ? 'running' : w.status === 'completed' ? 'done' : 'err';
+        const title = w.role && w.role.toLowerCase() !== `${w.engine} ${w.mode}` ? `${eng} · ${w.role}` : `${eng} (${w.mode})`;
+        const metaParts = [phaseLabel(w), formatExtCliDur(w.durationMs)];
+        if (w.toolCalls > 0) metaParts.push(isEn ? `${w.toolCalls} tools` : `${w.toolCalls}工具`);
+        if (w.filesChangedCount > 0) metaParts.push(isEn ? `${w.filesChangedCount} files` : `${w.filesChangedCount}文件`);
+        const totTok = (w.inputTokens || 0) + (w.cacheReadTokens || 0) + (w.outputTokens || 0);
+        if (totTok > 0) metaParts.push(formatExtCliTok(totTok));
+        const subText = w.error || w.lastActivity || '';
+        return (
+          `<div class="ag-tt-ext-item">` +
+          `<div class="ag-tt-row"><span class="ag-tt-ext-title"><span class="ag-ext-cli-dot ag-ext-dot-${tone}" aria-hidden="true"></span>${escExtCliHtml(title)}</span><span class="ag-tt-val">${escExtCliHtml(metaParts.join(' · '))}</span></div>` +
+          (subText ? `<div class="ag-tt-ext-sub">${escExtCliHtml(subText)}</div>` : '') +
+          `</div>`
+        );
+      })
+      .join('');
+    if (!rows) return '';
+    const hdrTitle = isEn ? 'External CLI' : '外部 CLI 任务';
+    const runningN = snap.activeCount || 0;
+    const hdrMeta =
+      runningN > 0
+        ? isEn
+          ? `${runningN} running`
+          : `${runningN} 运行中`
+        : isEn
+          ? 'Recent'
+          : '近期记录';
+    return `<div class="ag-tt-hdr${hasAbove ? ' ag-tt-sec' : ''}"><span>${hdrTitle}</span><span class="ag-tt-hdr-meta">${hdrMeta}</span></div><div class="ag-tt-ext-list">${rows}</div>`;
+  }
+
+  window.__ag_render_ext_cli = function (nextSnap) {
+    if (!EXT_CLI_ENABLED || !metricsIsCurrent()) return false;
+    extCliState =
+      nextSnap && typeof nextSnap === 'object' && Array.isArray(nextSnap.workers)
+        ? nextSnap
+        : { activeCount: 0, workers: [], sig: 'empty' };
+    window.__ag_ext_cli_snapshot = extCliState;
+    try {
+      ensureMetricsPill(false, false);
+    } catch (e) {}
+    return true;
+  };
 
   function extractQuotaSvcFromHooks(fiber) {
     if (!fiber) return null;
@@ -3660,9 +3808,12 @@
     const isEn = isUiEnglish();
     const quotaInline = QUOTA_ENABLED ? buildQuotaInlineHtml(quotaState, isEn) : '';
     const quotaSig = QUOTA_ENABLED ? getQuotaRenderSig(quotaState, isEn) : '';
+    const extCliInline = EXT_CLI_ENABLED ? buildExtCliInlineHtml(extCliState) : '';
+    const extCliSig = EXT_CLI_ENABLED ? getExtCliRenderSig(extCliState, isEn) : '';
     pill.removeAttribute('data-ag-rendered-cid');
     pill.setAttribute('data-ag-pending', '1');
     pill.setAttribute('data-ag-quota-sig', quotaSig);
+    pill.setAttribute('data-ag-extcli-sig', extCliSig);
     pill.__ag_metrics_tooltip_html = '';
     const nextTooltip = composePillTooltipHtml(pill);
     if (nextTooltip) {
@@ -3679,9 +3830,9 @@
     }
     const pendingLabel = isEn ? 'Measuring\u2026' : '采样中\u2026';
     const pendingBase = `${PENDING_RING_SVG}<span class="ag-ring-after">${pendingLabel}</span>`;
-    const nextHtml = quotaInline
-      ? `${pendingBase}<span class="ag-quota-div" aria-hidden="true"></span>${quotaInline}`
-      : pendingBase;
+    const nextHtml = [pendingBase, extCliInline, quotaInline]
+      .filter(Boolean)
+      .join('<span class="ag-quota-div" aria-hidden="true"></span>');
     const textChanged = !!(textEl && textEl.innerHTML !== nextHtml);
     if (textEl && textChanged) {
       textEl.innerHTML = nextHtml;
@@ -3704,12 +3855,15 @@
     const isEn = isUiEnglish();
     const quotaInline = QUOTA_ENABLED ? buildQuotaInlineHtml(quotaState, isEn) : '';
     const quotaSig = QUOTA_ENABLED ? getQuotaRenderSig(quotaState, isEn) : '';
+    const extCliInline = EXT_CLI_ENABLED ? buildExtCliInlineHtml(extCliState) : '';
+    const extCliSig = EXT_CLI_ENABLED ? getExtCliRenderSig(extCliState, isEn) : '';
     const hasMetrics = !!(payload && payload.hasData);
 
-    if (!hasMetrics && !quotaInline) {
+    if (!hasMetrics && !quotaInline && !extCliInline) {
       pill.removeAttribute('data-ag-rendered-cid');
       pill.removeAttribute('data-ag-pending');
       pill.removeAttribute('data-ag-quota-sig');
+      pill.removeAttribute('data-ag-extcli-sig');
       pill.__ag_metrics_tooltip_html = '';
       pill.__ag_cached_needed_w = 0;
       if (textEl && textEl.innerHTML !== '') {
@@ -3723,6 +3877,7 @@
 
     pill.removeAttribute('data-ag-pending');
     pill.setAttribute('data-ag-quota-sig', quotaSig);
+    pill.setAttribute('data-ag-extcli-sig', extCliSig);
 
     if (hasMetrics) {
       const renderedCid = String(payload.cascadeId || pill.getAttribute('data-ag-cascade-id') || '').trim().toLowerCase();
@@ -3755,10 +3910,9 @@
     }
 
     const baseInline = hasMetrics ? payload.inlineHtml || '' : '';
-    const nextHtml =
-      baseInline && quotaInline
-        ? `${baseInline}<span class="ag-quota-div" aria-hidden="true"></span>${quotaInline}`
-        : baseInline || quotaInline;
+    const nextHtml = [baseInline, extCliInline, quotaInline]
+      .filter(Boolean)
+      .join('<span class="ag-quota-div" aria-hidden="true"></span>');
     const textChanged = !!(textEl && textEl.innerHTML !== nextHtml);
     if (textEl && textChanged) {
       textEl.innerHTML = nextHtml;
@@ -3776,9 +3930,13 @@
 
   function syncPillForResolvedCascade(box, pill, cid) {
     if (!pill) return;
-    const curQuotaSig = QUOTA_ENABLED ? getQuotaRenderSig(quotaState, isUiEnglish()) : '';
+    const isEn = isUiEnglish();
+    const curQuotaSig = QUOTA_ENABLED ? getQuotaRenderSig(quotaState, isEn) : '';
     const renderedQuotaSig = String(pill.getAttribute('data-ag-quota-sig') || '');
-    const quotaChanged = curQuotaSig !== renderedQuotaSig;
+    const curExtCliSig = EXT_CLI_ENABLED ? getExtCliRenderSig(extCliState, isEn) : '';
+    const renderedExtCliSig = String(pill.getAttribute('data-ag-extcli-sig') || '');
+    const auxChanged = curQuotaSig !== renderedQuotaSig || curExtCliSig !== renderedExtCliSig;
+    const hasAuxInline = Boolean(curQuotaSig || curExtCliSig);
     if (!cid) {
       if (pill.hasAttribute('data-ag-cascade-id')) {
         pill.removeAttribute('data-ag-cascade-id');
@@ -3787,9 +3945,9 @@
       if (
         renderedCid !== '' ||
         pill.hasAttribute('data-ag-pending') ||
-        quotaChanged ||
-        (curQuotaSig !== '' && pill.style.display !== 'inline-flex') ||
-        (curQuotaSig === '' && pill.style.display !== 'none')
+        auxChanged ||
+        (hasAuxInline && pill.style.display !== 'inline-flex') ||
+        (!hasAuxInline && pill.style.display !== 'none')
       ) {
         applyPayloadToPill(box, pill, null);
       }
@@ -3801,7 +3959,7 @@
     const renderedCid = String(pill.getAttribute('data-ag-rendered-cid') || '').trim().toLowerCase();
     const cached = metricsById[cid];
     if (cached && cached.hasData) {
-      if (renderedCid !== cid || pill.hasAttribute('data-ag-pending') || pill.style.display !== 'inline-flex' || quotaChanged) {
+      if (renderedCid !== cid || pill.hasAttribute('data-ag-pending') || pill.style.display !== 'inline-flex' || auxChanged) {
         applyPayloadToPill(box, pill, cached);
       }
     } else if (shouldShowPendingForBox(box, cid)) {
@@ -3809,9 +3967,9 @@
     } else if (
       renderedCid !== '' ||
       pill.hasAttribute('data-ag-pending') ||
-      quotaChanged ||
-      (curQuotaSig !== '' && pill.style.display !== 'inline-flex') ||
-      (curQuotaSig === '' && pill.style.display !== 'none')
+      auxChanged ||
+      (hasAuxInline && pill.style.display !== 'inline-flex') ||
+      (!hasAuxInline && pill.style.display !== 'none')
     ) {
       applyPayloadToPill(box, pill, null);
     }
@@ -3912,6 +4070,10 @@
     }
   }
 
+  if (!IS_SWARM_PLUGIN_FRAME && document.documentElement) {
+    document.documentElement.removeAttribute('data-ag-page-type');
+  }
+
   function checkRouteAndMountMetrics() {
     if (!metricsIsCurrent()) return;
     try {
@@ -3919,9 +4081,13 @@
         if (document.documentElement.getAttribute('data-ag-page-type') !== 'plugin') {
           document.documentElement.setAttribute('data-ag-page-type', 'plugin');
         }
-        return;
+        return true;
       }
-      if (document.hidden) return;
+      if (document.hidden) return false;
+      if (window.__ag_is_pane_animating) {
+        deferredRouteMountAfterAnim = true;
+        return false;
+      }
       const boxes = getAllInputBoxes();
       const totalBoxes = boxes.length;
       const paneCids = [];
@@ -3939,14 +4105,6 @@
       const pathname = window.location.pathname;
       const isChatRoute = pathname.startsWith('/c/');
       const primaryCid = extractFocusedOrPrimaryCascadeId() || activeIds[0] || '';
-      const isHome =
-        pathname === '/' ||
-        (!isChatRoute && !primaryCid && activeIds.length === 0) ||
-        (!isChatRoute && !!document.querySelector(SELECTORS.homeGreeting));
-      const pageType = isHome ? 'home' : 'chat';
-      if (document.documentElement.getAttribute('data-ag-page-type') !== pageType) {
-        document.documentElement.setAttribute('data-ag-page-type', pageType);
-      }
 
       if (!MODULES.metrics) {
         document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill]').forEach((el) => {
@@ -3959,7 +4117,7 @@
           window.__ag_watched_cascade_sig = '';
           window.__agRequestMetrics?.('[]');
         }
-        return;
+        return true;
       }
 
       const watchedIds = (boxes.length === 0 && isChatRoute ? extractAllPathnameCascadeIds() : activeIds).slice(0, 12);
@@ -3998,19 +4156,14 @@
       if (QUOTA_ENABLED && boxes.length > 0) {
         maybeScheduleQuotaRefresh('route');
       }
+      return true;
     } catch (e) {}
   }
 
   function syncPageTypeAttrImmediate() {
-    if (IS_SWARM_PLUGIN_FRAME || !document.documentElement) return;
-    const p = window.location.pathname || '';
-    if (p.startsWith('/c/')) {
-      if (document.documentElement.getAttribute('data-ag-page-type') !== 'chat') {
-        document.documentElement.setAttribute('data-ag-page-type', 'chat');
-      }
-    } else if (p === '/') {
-      if (document.documentElement.getAttribute('data-ag-page-type') !== 'home') {
-        document.documentElement.setAttribute('data-ag-page-type', 'home');
+    if (IS_SWARM_PLUGIN_FRAME && document.documentElement) {
+      if (document.documentElement.getAttribute('data-ag-page-type') !== 'plugin') {
+        document.documentElement.setAttribute('data-ag-page-type', 'plugin');
       }
     }
   }
@@ -4045,7 +4198,13 @@
 
   function scheduleRouteCheck() {
     if (IS_SWARM_PLUGIN_FRAME) return;
-    syncPageTypeAttrImmediate();
+    if (metricsDomCheckRafId) {
+      try {
+        cancelAnimationFrame(metricsDomCheckRafId);
+      } catch (e) {}
+      activeMetricsRafs.delete(metricsDomCheckRafId);
+      metricsDomCheckRafId = 0;
+    }
     if (routeCheckRafId) {
       try {
         cancelAnimationFrame(routeCheckRafId);
@@ -4061,16 +4220,23 @@
       }
       metricsRouteTimers.clear();
     }
-    const runCheck = () => {
+    const runCheck = (isLateFallback = false) => {
+      if (
+        isLateFallback &&
+        Array.isArray(window.__ag_watched_cascade_ids) &&
+        window.__ag_watched_cascade_ids.length > 0 &&
+        document.getElementById('ag-live-metrics-pill')
+      ) {
+        return;
+      }
       if (typeof window.__ag_check_route_fn === 'function') window.__ag_check_route_fn();
     };
     routeCheckRafId = scheduleTrackedHandle(activeMetricsRafs, requestAnimationFrame, () => {
       routeCheckRafId = 0;
-      scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 0), runCheck);
+      scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 0), () => runCheck(false));
     });
-    for (const delay of [120, 400]) {
-      scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, delay), runCheck);
-    }
+    scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 140), () => runCheck(false));
+    scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 400), () => runCheck(true));
   }
 
   let lastFocusedPaneRef = null;
@@ -4860,8 +5026,22 @@
       return '更新于 ' + datePart.trim() + ' ' + timePart.trim();
     }
 
+    const FAST_EXCL_TAGS = new Set([
+      'CODE',
+      'PRE',
+      'KBD',
+      'SAMP',
+      'TEXTAREA',
+      'INPUT',
+      'STYLE',
+      'SCRIPT',
+      'NOSCRIPT',
+      'SVG'
+    ]);
+
     function isExcludedElement(el, batchSafeSet) {
       if (!el || el.nodeType !== 1) return true;
+      if (FAST_EXCL_TAGS.has(el.tagName)) return true;
       if (immutableTextExclCache.get(el) === true) return true;
       if (batchSafeSet && batchSafeSet.has(el)) return false;
       const excludedAncestor = el.closest(EXCLUDE_SELECTOR);
@@ -7075,8 +7255,149 @@
         });
       };
 
+      const taPricingMemo = new Map();
+      const taUserPricingEntries = (() => {
+        const raw = boot.tokenPricing;
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+        const out = [];
+        for (const [k, v] of Object.entries(raw)) {
+          const keyNorm = String(k || '').trim().toLowerCase();
+          if (!keyNorm || !v) continue;
+          const inR = Number(Array.isArray(v) ? v[0] : v.in ?? v.input);
+          const cacheR = Number(Array.isArray(v) ? v[1] : v.cache ?? v.cacheRead);
+          const outR = Number(Array.isArray(v) ? v[2] : v.out ?? v.output);
+          if (Number.isFinite(inR) && Number.isFinite(outR)) {
+            out.push({
+              keyNorm,
+              rate: {
+                in: Math.max(0, inR),
+                cache: Number.isFinite(cacheR) ? Math.max(0, cacheR) : Math.max(0, inR * 0.1),
+                out: Math.max(0, outR),
+                approx: Boolean(v.approx),
+                custom: true
+              }
+            });
+          }
+        }
+        return out;
+      })();
+
+      function taResolveModelPricing(modelName, poolName) {
+        const mRaw = String(modelName || '').trim();
+        const pRaw = String(poolName || '').trim();
+        const memoKey = `${mRaw}\t${pRaw}`;
+        const hit = taPricingMemo.get(memoKey);
+        if (hit) return hit;
+
+        const s = mRaw.toLowerCase();
+        for (const entry of taUserPricingEntries) {
+          if (s === entry.keyNorm || s.includes(entry.keyNorm)) {
+            taPricingMemo.set(memoKey, entry.rate);
+            return entry.rate;
+          }
+        }
+
+        let rate;
+        if (s.includes('opus 5') || s.includes('opus-5')) {
+          rate = { in: 4.0, cache: 0.2, out: 20.0, approx: false };
+        } else if (s.includes('opus')) {
+          rate = { in: 5.0, cache: 0.5, out: 25.0, approx: false };
+        } else if (s.includes('sonnet 5') || s.includes('sonnet-5')) {
+          rate = { in: 2.0, cache: 0.1, out: 10.0, approx: false };
+        } else if (s.includes('sonnet')) {
+          rate = { in: 3.0, cache: 0.3, out: 15.0, approx: false };
+        } else if (s.includes('haiku 5') || s.includes('haiku-5')) {
+          rate = { in: 0.1, cache: 0.01, out: 0.5, approx: false };
+        } else if (s.includes('haiku')) {
+          rate = { in: 1.0, cache: 0.1, out: 5.0, approx: false };
+        } else if (s.includes('gpt-oss 120b') || s.includes('gpt-oss-120b')) {
+          rate = { in: 0.15, cache: 0.04, out: 0.6, approx: false };
+        } else if (s.includes('gpt-oss 20b') || s.includes('gpt-oss-20b') || s.includes('gpt-oss')) {
+          rate = { in: 0.075, cache: 0.02, out: 0.3, approx: false };
+        } else if (s.includes('hydrogen')) {
+          rate = { in: 0.75, cache: 0.075, out: 3.75, approx: true };
+        } else if (s.includes('3.8 flash') || s.includes('3.8-flash')) {
+          rate = { in: 0.75, cache: 0.075, out: 3.75, approx: false };
+        } else if (s.includes('3.7 flash') || s.includes('3.7-flash') || s.includes('3.6 flash')) {
+          rate = { in: 0.75, cache: 0.075, out: 3.75, approx: true };
+        } else if (s.includes('flash lite') || s.includes('flash-lite')) {
+          rate = { in: 0.3, cache: 0.03, out: 2.5, approx: false };
+        } else if (s.includes('flash')) {
+          rate = { in: 0.3, cache: 0.03, out: 2.5, approx: false };
+        } else if (s.includes('2.5 pro') || s.includes('2.5-pro')) {
+          rate = { in: 1.25, cache: 0.125, out: 10.0, approx: false };
+        } else if (s.includes('3 pro') || s.includes('3.1 pro') || s.includes('3-pro') || s.includes('3.1-pro')) {
+          rate = { in: 2.0, cache: 0.2, out: 12.0, approx: false };
+        } else if (
+          s.includes('carbon') ||
+          s.includes('neon') ||
+          s.includes('argon') ||
+          s.includes('orchestrator') ||
+          s.includes('gemini 4')
+        ) {
+          rate = { in: 2.0, cache: 0.2, out: 12.0, approx: true };
+        } else if (pRaw === 'Claude') {
+          rate = { in: 2.0, cache: 0.1, out: 10.0, approx: true };
+        } else {
+          rate = { in: 2.0, cache: 0.2, out: 12.0, approx: true };
+        }
+        taPricingMemo.set(memoKey, rate);
+        return rate;
+      }
+
+      function taEstimateFactCost(f) {
+        if (f && f._cost) return f._cost;
+        const rate = taResolveModelPricing(f?.model, f?.pool);
+        const inCostUsd = ((f?.inTok || 0) / 1e6) * rate.in;
+        const cacheCostUsd = ((f?.cacheRead || 0) / 1e6) * rate.cache;
+        const outCostUsd = ((f?.outTok || 0) / 1e6) * rate.out;
+        const costObj = {
+          inCostUsd,
+          cacheCostUsd,
+          outCostUsd,
+          costUsd: inCostUsd + cacheCostUsd + outCostUsd,
+          approx: Boolean(rate.approx)
+        };
+        if (f && typeof f === 'object') f._cost = costObj;
+        return costObj;
+      }
+
+      function taFormatUsd(usd, { mode = 'cell' } = {}) {
+        if (typeof usd !== 'number' || !Number.isFinite(usd) || usd <= 0) {
+          return mode === 'cell' ? '$0' : '$0.00';
+        }
+        if (usd < 0.01) return '<$0.01';
+        if (mode === 'exact') {
+          return `$${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+        if (mode === 'pill') {
+          if (usd >= 10000) return `$${(usd / 1000).toFixed(1)}k`;
+          if (usd >= 1000) return `$${Math.round(usd).toLocaleString('en-US')}`;
+          if (usd >= 100) return `$${Math.round(usd)}`;
+          if (usd >= 10) return `$${usd.toFixed(1)}`;
+          return `$${usd.toFixed(2)}`;
+        }
+        if (usd >= 1000) return `$${(usd / 1000).toFixed(usd >= 10000 ? 1 : 2).replace(/\.0+$/, '')}k`;
+        if (usd >= 100) return `$${Math.round(usd)}`;
+        if (usd >= 10) return `$${usd.toFixed(1)}`;
+        return `$${usd.toFixed(2)}`;
+      }
+
       const taMakeEmptyTotals = () => ({
-        calls: 0, inTok: 0, cacheRead: 0, outTok: 0, thinkTok: 0, respTok: 0, total: 0, weighted: 0, billable: 0
+        calls: 0,
+        inTok: 0,
+        cacheRead: 0,
+        outTok: 0,
+        thinkTok: 0,
+        respTok: 0,
+        total: 0,
+        weighted: 0,
+        billable: 0,
+        inCostUsd: 0,
+        cacheCostUsd: 0,
+        outCostUsd: 0,
+        costUsd: 0,
+        hasApproxCost: false
       });
 
       const taAddTotals = (acc, f) => {
@@ -7089,6 +7410,12 @@
         acc.total += f.total || 0;
         acc.weighted += f.weighted || 0;
         acc.billable += f.billable || 0;
+        const c = f.costUsd !== undefined ? f : taEstimateFactCost(f);
+        acc.inCostUsd += c.inCostUsd || 0;
+        acc.cacheCostUsd += c.cacheCostUsd || 0;
+        acc.outCostUsd += c.outCostUsd || 0;
+        acc.costUsd += c.costUsd || 0;
+        if (c.approx || c.hasApproxCost) acc.hasApproxCost = true;
       };
 
       const topKeyByScore = (scoreMap) => {
@@ -7132,6 +7459,7 @@
             total: rec?.total || 0,
             weighted: rec?.weighted || 0,
             billable: rec?.billable || 0,
+            costUsd: rec?.costUsd || 0,
             topProject: rec?.topProject || '',
             inRange: taIsDateInRange(date, rangeDays, effectiveSec, bounds),
             selected: selectedDate === date,
@@ -7599,20 +7927,90 @@
         return tip;
       }
 
+      const CURSOR_TIP_ID = 'ag-ta-cursor-tip';
+      let cursorTipVisible = false;
+      let activeCursorAnchor = null;
+      let cursorTipW = 240;
+      let cursorTipH = 90;
+      let lastCursorX = 0;
+      let lastCursorY = 0;
+
+      function ensureCursorTip() {
+        let tip = document.getElementById(CURSOR_TIP_ID);
+        if (!tip && document.body) {
+          tip = document.createElement('div');
+          tip.id = CURSOR_TIP_ID;
+          tip.setAttribute('data-ag-token-ui', '1');
+          document.body.appendChild(tip);
+        }
+        return tip;
+      }
+
+      function placeCursorTip(cx, cy) {
+        if (Number.isFinite(cx) && Number.isFinite(cy)) {
+          lastCursorX = cx;
+          lastCursorY = cy;
+        }
+        const tip = document.getElementById(CURSOR_TIP_ID);
+        if (!tip || !cursorTipVisible) return;
+        const pad = 8;
+        let x = lastCursorX + 14;
+        let y = lastCursorY + 16;
+        if (x + cursorTipW + pad > window.innerWidth) {
+          x = Math.max(pad, lastCursorX - cursorTipW - 10);
+        }
+        if (y + cursorTipH + pad > window.innerHeight) {
+          y = Math.max(pad, lastCursorY - cursorTipH - 10);
+        }
+        tip.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+      }
+
+      function hideCursorTip() {
+        if (!cursorTipVisible && !activeCursorAnchor) return;
+        cursorTipVisible = false;
+        activeCursorAnchor = null;
+        const tip = document.getElementById(CURSOR_TIP_ID);
+        if (tip && tip.style.display !== 'none') {
+          tip.style.display = 'none';
+        }
+        if (!hmTooltipVisible) unbindHmGlobalListeners();
+      }
+
       const onGlobalDismiss = () => {
         if (hmTooltipVisible) hideHmTooltip();
+        if (cursorTipVisible) hideCursorTip();
       };
       const onGlobalPointerMove = (ev) => {
-        if (!hmTooltipVisible) return;
-        if (!tabActive || !activeHmCell || !activeHmCell.isConnected) {
-          hideHmTooltip();
-          return;
+        if (Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)) {
+          lastCursorX = ev.clientX;
+          lastCursorY = ev.clientY;
         }
-        const t = ev.target;
-        if (!(t instanceof Element) || !t.closest('.ag-ta-hm-cell')) hideHmTooltip();
+        const t = ev.target instanceof Element ? ev.target : null;
+        if (cursorTipVisible) {
+          if (!tabActive || !activeCursorAnchor || !activeCursorAnchor.isConnected || !t) {
+            hideCursorTip();
+          } else {
+            const richAnchor = t.closest('[data-ag-tip-kind]');
+            if (!richAnchor) {
+              hideCursorTip();
+            } else if (richAnchor !== activeCursorAnchor) {
+              showPanelRichTooltip(richAnchor, ev.clientX, ev.clientY);
+            } else {
+              placeCursorTip(ev.clientX, ev.clientY);
+            }
+          }
+        }
+        if (hmTooltipVisible) {
+          if (!tabActive || !activeHmCell || !activeHmCell.isConnected || !t || !t.closest('.ag-ta-hm-cell')) {
+            hideHmTooltip();
+          }
+        }
       };
       const onGlobalKeyDown = (ev) => {
-        if (hmTooltipVisible && ev.key === 'Escape') hideHmTooltip();
+        if (ev.key === 'Escape') {
+          if (hmTooltipVisible) hideHmTooltip();
+          if (cursorTipVisible) hideCursorTip();
+        }
       };
       function bindHmGlobalListeners() {
         if (hmGlobalListenersBound || disposed) return;
@@ -7622,6 +8020,7 @@
         window.addEventListener('resize', onGlobalDismiss, { passive: true });
         window.addEventListener('blur', onGlobalDismiss);
         document.addEventListener('pointermove', onGlobalPointerMove, { passive: true });
+        document.addEventListener('mousemove', onGlobalPointerMove, { passive: true });
         document.addEventListener('keydown', onGlobalKeyDown, true);
       }
       function unbindHmGlobalListeners() {
@@ -7632,11 +8031,18 @@
         window.removeEventListener('resize', onGlobalDismiss);
         window.removeEventListener('blur', onGlobalDismiss);
         document.removeEventListener('pointermove', onGlobalPointerMove);
+        document.removeEventListener('mousemove', onGlobalPointerMove);
         document.removeEventListener('keydown', onGlobalKeyDown, true);
       }
       function hideHmTooltip() {
         hmTooltipVisible = false;
         activeHmCell = null;
+        if (cursorTipVisible) {
+          cursorTipVisible = false;
+          activeCursorAnchor = null;
+          const cTip = document.getElementById(CURSOR_TIP_ID);
+          if (cTip && cTip.style.display !== 'none') cTip.style.display = 'none';
+        }
         unbindHmGlobalListeners();
         const tip = document.getElementById(HM_TOOLTIP_ID);
         if (tip && tip.getAttribute('data-visible') !== '0') tip.setAttribute('data-visible', '0');
@@ -7645,8 +8051,10 @@
         if (!tip || !cell || !cell.isConnected) return hideHmTooltip();
         const rect = cell.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) return hideHmTooltip();
+        tip.style.left = '0px';
+        tip.style.top = '0px';
         const tipRect = tip.getBoundingClientRect();
-        const tw = tipRect.width || 225;
+        const tw = tipRect.width || 235;
         const th = tipRect.height || 120;
         const x = Math.max(8, Math.min(window.innerWidth - tw - 8, rect.left + rect.width / 2 - tw / 2));
         let y = rect.top - th - 8;
@@ -7654,6 +8062,112 @@
         tip.style.left = `${Math.round(x)}px`;
         tip.style.top = `${Math.round(y)}px`;
       }
+
+      function formatCursorCostText(obj, { en = false, headerTitle = '', modelName = '', poolName = '', isModelRow = false } = {}) {
+        const exactTotal = taFormatUsd(obj?.costUsd || 0, { mode: 'exact' });
+        const exactIn = taFormatUsd(obj?.inCostUsd || 0, { mode: 'exact' });
+        const exactCache = taFormatUsd(obj?.cacheCostUsd || 0, { mode: 'exact' });
+        const exactOut = taFormatUsd(obj?.outCostUsd || 0, { mode: 'exact' });
+        const rate = isModelRow ? taResolveModelPricing(modelName, poolName) : null;
+        const hdr = headerTitle || (en ? 'Est. Public API Cost' : '参考官方 API 估价');
+        let note = '';
+        if (rate?.custom) {
+          note = en
+            ? 'Custom tokenPricing override active (reference only).'
+            : '已应用 user/config.json 自定义单价（仅供参考）';
+        } else if (obj?.hasApproxCost) {
+          note = en
+            ? 'Internal codenames use equivalent Pro/Flash public rates. Reference only.'
+            : '内部代号模型按同档旗舰/Flash公开费率近似折算；订阅制无需按量付费，仅供参考';
+        } else {
+          note = en
+            ? 'Offline estimate from standard public API rates. Reference only.'
+            : '按官方公开 API 标准单价离线被动折算；订阅制无需按量付费，仅供参考';
+        }
+        const lines = [
+          `${hdr}：≈ ${exactTotal}`,
+          `${en ? 'Uncached In' : '新输入'} (${taFormatCompact(obj?.inTok || 0)})：${exactIn}`,
+          `${en ? 'Cache Read' : '缓存读取'} (${taFormatCompact(obj?.cacheRead || 0)})：${exactCache}`,
+          `${en ? 'Output (+Think)' : '输出含思考'} (${taFormatCompact(obj?.outTok || 0)})：${exactOut}`
+        ];
+        if (rate) {
+          lines.push(`${en ? 'Rate ($/1M)' : '单价 ($/百万)'}：$${rate.in} / $${rate.cache} / $${rate.out}`);
+        }
+        lines.push(note);
+        return lines.join('\n');
+      }
+
+      function showPanelRichTooltip(anchor, clientX, clientY) {
+        if (!anchor || !anchor.isConnected || !tabActive) return;
+        const kind = anchor.getAttribute('data-ag-tip-kind') || '';
+        if (!kind) return;
+        const tip = ensureCursorTip();
+        if (!tip) return;
+        if (hmTooltipVisible) {
+          hmTooltipVisible = false;
+          activeHmCell = null;
+          const hmTip = document.getElementById(HM_TOOLTIP_ID);
+          if (hmTip && hmTip.getAttribute('data-visible') !== '0') hmTip.setAttribute('data-visible', '0');
+        }
+        const en = isUiEnglish();
+        let text = '';
+        if (kind === 'kpi-cost') {
+          const vm = getOrComputeViewModel();
+          if (!vm?.kpi) return;
+          text = formatCursorCostText(vm.kpi, { en });
+        } else if (kind === 'model-cost') {
+          const key = anchor.getAttribute('data-ag-tip-key') || '';
+          const vm = getOrComputeViewModel();
+          const m = vm?.models?.find((x) => x.key === key);
+          if (!m) return;
+          const isModelGroup = uiState.modelGroup === 'model';
+          const dispName = !isModelGroup && m.key === 'Claude' ? 'Claude & GPT' : m.key;
+          text = formatCursorCostText(m, {
+            en,
+            headerTitle: dispName,
+            modelName: m.key,
+            poolName: m.pool,
+            isModelRow: isModelGroup
+          });
+        } else if (kind === 'metric') {
+          const mKey = anchor.getAttribute('data-metric') || 'weighted';
+          const metaMap = en
+            ? {
+                weighted: ['Equiv. Cost (Default)', 'Uncached In × 1 + Cache Read × 0.1 + Output (+Think) × 6', 'Weights cache savings (0.1×) and expensive generation (6×) to reflect true compute pressure.'],
+                total: ['Total Tokens', 'Uncached In + Cache Read + Output (+Think)', 'Gross token throughput processed across all turns including cached context.'],
+                billable: ['Net New Usage', 'Uncached In + Output (+Think)', 'Excludes reused prompt cache hits, showing strictly newly sent & generated tokens.'],
+                calls: ['API Calls', 'Total LLM inference requests', 'Includes multi-step tool loops and background subagent turns.']
+              }
+            : {
+                weighted: ['等效成本（默认主指标）', '新输入 × 1 + 缓存读取 × 0.1 + 输出(含思考) × 6', '综合折算缓存省钱（0.1倍）与生成昂贵（6倍），最贴近真实额度压力。'],
+                total: ['总 Token 数', '新输入 + 缓存读取 + 输出(含思考)', '模型单轮吞吐的全部上下文与回复账面总字数（含历史缓存重读）。'],
+                billable: ['净增消耗', '新输入 + 输出(含思考)', '剔除缓存命中复用后，真正新喂给模型与新生成的内容净增量。'],
+                calls: ['调用次数', '大模型实际推理请求轮数', '每次工具调用往返或子 Agent 思考均计为独立推理调用。']
+              };
+          const [tHdr, tFormula, tDesc] = metaMap[mKey] || metaMap.weighted;
+          text = `${tHdr}\n${tFormula}\n${tDesc}`;
+        } else {
+          return;
+        }
+        if (tip.textContent !== text) {
+          tip.textContent = text;
+        }
+        activeCursorAnchor = anchor;
+        cursorTipVisible = true;
+        if (tip.style.display !== 'block') {
+          tip.style.display = 'block';
+        }
+        cursorTipW = tip.offsetWidth || 240;
+        cursorTipH = tip.offsetHeight || 90;
+        bindHmGlobalListeners();
+        if (!Number.isFinite(clientX) && lastCursorX === 0 && lastCursorY === 0) {
+          const r = anchor.getBoundingClientRect();
+          placeCursorTip(r.left + r.width / 2, r.bottom);
+        } else {
+          placeCursorTip(clientX, clientY);
+        }
+      }
+
       function showHmTooltipForCell(cell) {
         if (!cell || !cell.isConnected || !tabActive) return;
         const d = hmDayByDate.get(cell.getAttribute('data-hm-date') || '');
@@ -7665,8 +8179,9 @@
         tip.innerHTML =
           `<div class="ag-ta-tt-hdr ag-ta-num-font"><span>${esc(d.date)}</span><span style="color:var(--ag-ta-primary);">${esc(taFormatMetricVal(d, uiState.metric))}</span></div>` +
           (d.calls > 0
-            ? `<div class="ag-ta-tt-row"><span>${en ? 'Weighted Eq.' : '加权等效'}</span><strong class="ag-ta-num-font">${taFormatCompact(d.weighted)}</strong></div>` +
-              `<div class="ag-ta-tt-row"><span>${en ? 'Total Tokens' : '总 Tokens'}</span><strong class="ag-ta-num-font">${taFormatCompact(d.total)}</strong></div>` +
+            ? `<div class="ag-ta-tt-row"><span>${en ? 'Equiv. Cost' : '等效成本'}</span><strong class="ag-ta-num-font">${taFormatCompact(d.weighted)}</strong></div>` +
+              `<div class="ag-ta-tt-row"><span>${en ? 'Total Tokens' : '总 Token 数'}</span><strong class="ag-ta-num-font">${taFormatCompact(d.total)}</strong></div>` +
+              `<div class="ag-ta-tt-row"><span>${en ? 'Est. API Cost' : '参考 API 估价'}</span><strong class="ag-ta-num-font" style="color:var(--ag-ta-primary);">≈ ${taFormatUsd(d.costUsd || 0, { mode: 'pill' })}</strong></div>` +
               `<div class="ag-ta-tt-row"><span>${en ? 'In / Cache / Out' : '新入 / 缓读 / 出'}</span><strong class="ag-ta-num-font">${taFormatCompact(d.inTok)} / ${taFormatCompact(d.cacheRead)} / ${taFormatCompact(d.outTok)}</strong></div>` +
               `<div class="ag-ta-tt-row"><span>${en ? 'Calls / Cache Hit' : '调用 / 缓存命中'}</span><strong class="ag-ta-num-font">${en ? `${d.calls} calls` : `${d.calls} 次`} · ${cRateStr}</strong></div>` +
               (d.topProject
@@ -7694,18 +8209,22 @@
               <h1 class="ag-ta-h1">${en ? 'Token Analytics' : 'Token 消耗分析'}</h1>
               <span id="ag-ta-header-badge" class="ag-ta-pill-meta ag-ta-num-font">${en ? 'Pending' : '待同步'}</span>
             </div>
-            <p class="ag-ta-sub">${
+            <p class="ag-ta-sub" title="${
               en
-                ? 'Read-only incremental attribution from local <span class="ag-ta-mono">conversations/*.db</span> &amp; <span class="ag-ta-mono">conversation_summaries.db</span>'
-                : '基于本机 <span class="ag-ta-mono">conversations/*.db</span> 与 <span class="ag-ta-mono">conversation_summaries.db</span> 只读增量归因'
+                ? 'Read-only scan of local ~/.gemini/antigravity/conversations/*.db &amp; conversation_summaries.db with zero external network requests'
+                : '数据源：只读扫描本机 ~/.gemini/antigravity/conversations/*.db 与 conversation_summaries.db，零外部网络请求'
+            }">${
+              en
+                ? 'No active official API queries — passively computed offline from local databases to minimize account risk'
+                : '不主动查询官方接口，仅识别本地数据库进行离线被动计算，降低违规风险'
             }</p>
           </div>
           <div class="ag-ta-controls">
             <div class="ag-ta-seg" id="ag-ta-metric-sw">
-              <button type="button" class="ag-ta-seg-btn active" data-metric="weighted">${en ? 'Weighted' : '加权等效'}</button>
-              <button type="button" class="ag-ta-seg-btn" data-metric="total">${en ? 'Total' : '总 Tokens'}</button>
-              <button type="button" class="ag-ta-seg-btn" data-metric="billable">${en ? 'Net New' : '净新消耗'}</button>
-              <button type="button" class="ag-ta-seg-btn" data-metric="calls">${en ? 'Calls' : '调用次数'}</button>
+              <button type="button" class="ag-ta-seg-btn active" data-metric="weighted" data-ag-tip-kind="metric">${en ? 'Equiv. Cost' : '等效成本'}</button>
+              <button type="button" class="ag-ta-seg-btn" data-metric="total" data-ag-tip-kind="metric">${en ? 'Total Tokens' : '总 Token 数'}</button>
+              <button type="button" class="ag-ta-seg-btn" data-metric="billable" data-ag-tip-kind="metric">${en ? 'Net New' : '净增消耗'}</button>
+              <button type="button" class="ag-ta-seg-btn" data-metric="calls" data-ag-tip-kind="metric">${en ? 'Calls' : '调用次数'}</button>
             </div>
             <div class="ag-ta-seg" id="ag-ta-range-sw">
               <button type="button" class="ag-ta-seg-btn" data-range="1">${en ? 'Today' : '今日'}</button>
@@ -7773,7 +8292,7 @@
           <div class="ag-ta-card ag-ta-card-col">
             <div class="ag-ta-card-head">
               <div><h2 class="ag-ta-card-h2">${en ? 'By Model' : '按模型统计'}</h2><p id="ag-ta-model-desc" class="ag-ta-card-desc">${
-                en ? 'Calls / Cache Hit / Usage / Share / Pool' : '调用次数/缓存命中/消耗量/占比/配额池'
+                en ? 'Calls / Cache Hit / Usage / Est. API $ / Share / Pool' : '调用次数/缓存命中/消耗量/参考API价/占比/配额池'
               }</p></div>
               <div class="ag-ta-seg" id="ag-ta-model-sw">
                 <button type="button" class="ag-ta-seg-btn active" data-mg="model">${en ? 'Models' : '具体模型'}</button>
@@ -7823,8 +8342,8 @@
             </div>
             <select id="ag-ta-sort-select" class="ag-ta-select">
               <option value="metric">${en ? 'Sort: Active Metric' : '排序：按当前指标'}</option>
-              <option value="weighted">${en ? 'Sort: Weighted Eq.' : '排序：加权等效'}</option>
-              <option value="total">${en ? 'Sort: Total Tokens' : '排序：总 Tokens'}</option>
+              <option value="weighted">${en ? 'Sort: Equiv. Cost' : '排序：等效成本'}</option>
+              <option value="total">${en ? 'Sort: Total Tokens' : '排序：总 Token 数'}</option>
               <option value="inTok">${en ? 'Sort: Uncached In' : '排序：未缓存输入'}</option>
               <option value="outTok">${en ? 'Sort: Output Tokens' : '排序：输出 Tokens'}</option>
               <option value="calls">${en ? 'Sort: Calls' : '排序：调用次数'}</option>
@@ -7906,6 +8425,36 @@
 
           panel.addEventListener('scroll', hideHmTooltip, { passive: true });
           panel.addEventListener('wheel', hideHmTooltip, { passive: true });
+          const handlePanelTipHover = (ev) => {
+            const t = ev.target instanceof Element ? ev.target : null;
+            if (!t) return;
+            const richEl = t.closest('[data-ag-tip-kind]');
+            if (richEl && panel.contains(richEl)) {
+              showPanelRichTooltip(richEl, ev.clientX, ev.clientY);
+              return;
+            }
+            const cell = t.closest('.ag-ta-hm-cell[data-hm-date]');
+            if (cell && panel.contains(cell)) {
+              showHmTooltipForCell(cell);
+            }
+          };
+          const handlePanelTipOut = (ev) => {
+            if (!cursorTipVisible || !activeCursorAnchor) return;
+            const rel = ev.relatedTarget instanceof Element ? ev.relatedTarget : null;
+            if (!rel || !activeCursorAnchor.contains(rel)) {
+              const nextRich = rel ? rel.closest('[data-ag-tip-kind]') : null;
+              if (nextRich && panel.contains(nextRich)) {
+                showPanelRichTooltip(nextRich, ev.clientX, ev.clientY);
+              } else {
+                hideCursorTip();
+              }
+            }
+          };
+          panel.addEventListener('pointerover', handlePanelTipHover);
+          panel.addEventListener('mouseover', handlePanelTipHover);
+          panel.addEventListener('pointerout', handlePanelTipOut);
+          panel.addEventListener('mouseout', handlePanelTipOut);
+          panel.addEventListener('mouseleave', hideHmTooltip);
           if (typeof ResizeObserver === 'function' && !panel._agTaResizeObs) {
             const ro = new ResizeObserver(() => scheduleTaFadeSync(panel));
             ro.observe(panel);
@@ -7916,11 +8465,6 @@
         panel.querySelector('#ag-ta-hm-wrap')?.addEventListener('scroll', hideHmTooltip, { passive: true });
         const hmGrid = panel.querySelector('#ag-ta-hm-grid');
         if (hmGrid) {
-          hmGrid.addEventListener('pointerover', (e) => {
-            const cell = e.target instanceof Element ? e.target.closest('.ag-ta-hm-cell[data-hm-date]') : null;
-            if (cell) showHmTooltipForCell(cell);
-            else hideHmTooltip();
-          });
           hmGrid.addEventListener('pointerleave', hideHmTooltip);
           hmGrid.addEventListener('mouseleave', hideHmTooltip);
         }
@@ -7982,11 +8526,11 @@
           modelDescEl.textContent =
             uiState.modelGroup === 'pool'
               ? en
-                ? 'Calls / Cache Hit / Usage / Share'
-                : '调用次数/缓存命中/消耗量/占比'
+                ? 'Calls / Cache Hit / Usage / Est. API $ / Share'
+                : '调用次数/缓存命中/消耗量/参考API价/占比'
               : en
-                ? 'Calls / Cache Hit / Usage / Share / Pool'
-                : '调用次数/缓存命中/消耗量/占比/配额池';
+                ? 'Calls / Cache Hit / Usage / Est. API $ / Share / Pool'
+                : '调用次数/缓存命中/消耗量/参考API价/占比/配额池';
         }
         panel.querySelector('#ag-ta-hm-wrap').hidden = uiState.dailyMode !== 'heatmap';
         panel.querySelector('#ag-ta-hm-legend')?.setAttribute('data-hidden', uiState.dailyMode !== 'heatmap' ? '1' : '0');
@@ -8174,23 +8718,32 @@
         const { kpi } = vm;
         const metricLabels = en
           ? {
-              weighted: 'Weighted Equivalent (Primary)',
+              weighted: 'Equiv. Cost',
               total: 'Total Tokens',
-              billable: 'Net New (Uncached)',
-              calls: 'Total LLM Calls'
+              billable: 'Net New Usage',
+              calls: 'API Calls'
             }
           : {
-              weighted: '加权等效消耗（主指标）',
-              total: '总消耗 Tokens',
-              billable: '净新消耗（非缓存）',
-              calls: 'LLM 总调用次数'
+              weighted: '等效成本',
+              total: '总 Token 数',
+              billable: '净增消耗',
+              calls: '调用次数'
             };
         const ratePct = kpi.cacheRate !== null ? (kpi.cacheRate * 100).toFixed(1) : '--';
         const rateTone = kpi.cacheRate !== null ? (kpi.cacheRate >= 0.8 ? 'ok' : 'warn') : '';
         const peakText = kpi.peakDay ? `${kpi.peakDay.date.slice(5)} (${taFormatMetricVal(kpi.peakDay, uiState.metric)})` : '--';
+        const prevTipSpec =
+          cursorTipVisible && activeCursorAnchor
+            ? {
+                kind: activeCursorAnchor.getAttribute('data-ag-tip-kind') || '',
+                key: activeCursorAnchor.getAttribute('data-ag-tip-key') || '',
+                metric: activeCursorAnchor.getAttribute('data-metric') || ''
+              }
+            : null;
+        const kpiCostValStr = taFormatUsd(kpi.costUsd || 0, { mode: 'pill' });
 
         panel.querySelector('#ag-ta-kpi-grid').innerHTML =
-          `<div class="ag-ta-card"><div class="ag-ta-kpi-lbl">${esc(metricLabels[uiState.metric])}</div><div class="ag-ta-kpi-val ag-ta-num-font">${esc(taFormatMetricVal(kpi, uiState.metric))}</div><div class="ag-ta-kpi-sub ag-ta-num-font">${
+          `<div class="ag-ta-card"><div class="ag-ta-kpi-top"><div class="ag-ta-kpi-main"><div class="ag-ta-kpi-lbl">${esc(metricLabels[uiState.metric])}</div><div class="ag-ta-kpi-val ag-ta-num-font">${esc(taFormatMetricVal(kpi, uiState.metric))}</div></div><div class="ag-ta-cost-pill" data-ag-tip-kind="kpi-cost"><span class="ag-ta-cost-pill-lbl">${en ? '≈ API' : '折算约'}</span><span class="ag-ta-cost-pill-val ag-ta-num-font">${esc(kpiCostValStr)}</span></div></div><div class="ag-ta-kpi-sub ag-ta-num-font">${
             en
               ? `In ${taFormatCompact(kpi.inTok)} · Cache ${taFormatCompact(kpi.cacheRead)} · Out ${taFormatCompact(kpi.outTok)}`
               : `新入 ${taFormatCompact(kpi.inTok)} · 缓读 ${taFormatCompact(kpi.cacheRead)} · 出 ${taFormatCompact(kpi.outTok)}`
@@ -8286,15 +8839,18 @@
                 const rateStr = m.cacheRate !== null ? `${Math.round(m.cacheRate * 100)}%` : '--';
                 const rowTitleText = !isModelGroup && m.key === 'Claude' ? 'Claude & GPT' : m.key;
                 const rowHoverTip = !isModelGroup && m.key === 'Claude' ? claudePoolTip : rowTitleText;
-                const poolBadgeLabel = m.pool === 'Claude' ? 'Claude & GPT' : m.pool;
+                const poolBadgeLabel = m.pool === 'Claude' ? 'Claude/GPT' : m.pool;
                 const poolBadgeTip = m.pool === 'Claude' ? claudePoolTip : m.pool;
+                const callsCompact = m.calls >= 1000 ? `${Number((m.calls / 1000).toFixed(1))}k` : `${m.calls}`;
+                const mCostStr = `≈${taFormatUsd(m.costUsd || 0, { mode: 'cell' })}`;
                 return (
                   `<div class="ag-ta-row-btn ${uiState.selectedModel === m.key ? 'active' : ''}" data-model-key="${esc(m.key)}">` +
                   `<div class="ag-ta-row-top">` +
-                  `<div class="ag-ta-row-lead"><div class="ag-ta-row-name"><span title="${esc(rowHoverTip)}">${esc(rowTitleText)}</span></div><span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-muted ag-ta-row-calls">${en ? m.calls : `${m.calls}次`}</span></div>` +
+                  `<div class="ag-ta-row-lead"><div class="ag-ta-row-name"><span title="${esc(rowHoverTip)}">${esc(rowTitleText)}</span></div><span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-muted ag-ta-row-calls">${en ? callsCompact : `${callsCompact}次`}</span></div>` +
                   `<div class="ag-ta-row-nums ${isModelGroup ? 'ag-ta-row-nums--model' : 'ag-ta-row-nums--pool'}">` +
                   `<span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-muted">${rateStr}</span>` +
                   `<span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-strong">${esc(taFormatMetricVal(m, uiState.metric))}</span>` +
+                  `<span class="ag-ta-num-cell ag-ta-num-font ag-ta-cost-cell" data-ag-tip-kind="model-cost" data-ag-tip-key="${esc(m.key)}">${esc(mCostStr)}</span>` +
                   `<span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-muted">${((val / mSum) * 100).toFixed(1)}%</span>` +
                   (isModelGroup ? `<span class="ag-ta-badge ag-ta-pool-badge" title="${esc(poolBadgeTip)}">${esc(poolBadgeLabel)}</span>` : '') +
                   `</div></div>` +
@@ -8319,10 +8875,11 @@
                 const scenDesc = taGetScenarioDesc(s.key);
                 const val = taGetMetricVal(s, uiState.metric);
                 const extra = s.subAgents.length > 0 ? ` (${s.subAgents.join(', ')})` : '';
+                const sCallsCompact = s.calls >= 1000 ? `${Number((s.calls / 1000).toFixed(1))}k` : `${s.calls}`;
                 return (
                   `<div class="ag-ta-row-btn ${uiState.selectedScenario === s.key ? 'active' : ''}" data-scen-key="${esc(s.key)}">` +
                   `<div class="ag-ta-row-top">` +
-                  `<div class="ag-ta-row-lead"><div class="ag-ta-row-name"><span class="ag-ta-swatch" style="background-color:${meta.color};"></span><span class="ag-ta-row-label" title="${esc(scenLabel + extra)}">${esc(scenLabel + extra)}</span></div><span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-muted ag-ta-row-calls">${en ? s.calls : `${s.calls}次`}</span></div>` +
+                  `<div class="ag-ta-row-lead"><div class="ag-ta-row-name"><span class="ag-ta-swatch" style="background-color:${meta.color};"></span><span class="ag-ta-row-label" title="${esc(scenLabel + extra)}">${esc(scenLabel + extra)}</span></div><span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-muted ag-ta-row-calls">${en ? sCallsCompact : `${sCallsCompact}次`}</span></div>` +
                   `<div class="ag-ta-row-nums ag-ta-row-nums--scen">` +
                   `<span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-strong">${esc(taFormatMetricVal(s, uiState.metric))}</span>` +
                   `<span class="ag-ta-num-cell ag-ta-num-font ag-ta-num-muted">${((val / sSum) * 100).toFixed(1)}%</span>` +
@@ -8336,6 +8893,19 @@
         }
 
         renderExplorerSections(panel, vm);
+        if (prevTipSpec?.kind) {
+          let nextAnchor = null;
+          if (prevTipSpec.kind === 'kpi-cost') {
+            nextAnchor = panel.querySelector('[data-ag-tip-kind="kpi-cost"]');
+          } else if (prevTipSpec.kind === 'model-cost' && prevTipSpec.key) {
+            nextAnchor = [...panel.querySelectorAll('[data-ag-tip-kind="model-cost"]')].find(
+              (el) => el.getAttribute('data-ag-tip-key') === prevTipSpec.key
+            );
+          } else if (prevTipSpec.kind === 'metric' && prevTipSpec.metric) {
+            nextAnchor = panel.querySelector(`[data-ag-tip-kind="metric"][data-metric="${prevTipSpec.metric}"]`);
+          }
+          if (nextAnchor) showPanelRichTooltip(nextAnchor);
+        }
         scheduleTaFadeSync(panel);
       }
 
@@ -8972,7 +9542,8 @@
         paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
         selectAll: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/><line x1="8" y1="12" x2="16" y2="12"/>',
         image: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
-        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>'
+        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+        amark: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'
       };
 
       function createSvg(className, strokeWidth, body) {
@@ -9027,6 +9598,7 @@
           return typeof ov === 'string' && ov ? ov : zhStr;
         };
         return {
+          openInAmark: tr('Open in Amark', '用 Amark 打开'),
           openInEditor: tr('Open in Editor', '在编辑器中打开'),
           openPreview: tr('Open Preview', '在预览面板中打开'),
           openIn: tr('Open In', '打开方式'),
@@ -9672,7 +10244,31 @@
           { type: 'header', label: file.lineLabel ? `${file.fileName} · ${file.lineLabel}` : file.fileName, title: file.fsPath },
           { type: 'separator' }
         ];
-        if (typeof file.clickableEl?.click === 'function') {
+        const isAmarkDoc = Boolean(
+          boot.amarkInstalled &&
+            !isSsh &&
+            /\.(?:md|markdown|mdown|mkd|mdx|txt)$/i.test(file.fileName)
+        );
+        const isNativeMdClaimed = /\.(?:md|markdown|mdown|mkd|mdx)$/i.test(file.fileName);
+        if (isAmarkDoc) {
+          items.push({
+            label: t.openInAmark,
+            icon: 'amark',
+            onSelect: () => {
+              const curCid =
+                window.__ag_watched_cascade_id ||
+                (typeof extractFocusedOrPrimaryCascadeId === 'function' ? extractFocusedOrPrimaryCascadeId() : '') ||
+                '';
+              if (typeof window.__agOpenInAmark === 'function') {
+                window.__agOpenInAmark(JSON.stringify({ fileUrl: file.cleanFileUrl, conversationId: curCid }));
+              }
+              if (isNativeMdClaimed && typeof file.clickableEl?.click === 'function') {
+                file.clickableEl.click();
+              }
+            }
+          });
+        }
+        if (typeof file.clickableEl?.click === 'function' && !(isAmarkDoc && isNativeMdClaimed)) {
           items.push({ label: isHtml ? t.openPreview : t.openInEditor, icon: 'fileOpen', onSelect: () => file.clickableEl.click() });
         }
         if (!isSsh && isBrowserPreviewable && typeof window.__agOpenInBrowser === 'function') {
@@ -9878,6 +10474,106 @@
     cleanupContextMenuDom();
   }
   /* __AG_CONTEXT_MENU_JS_END__ */
+
+  // ============================================================================
+  // 4.9 Amark 反向激活对话零点击路由跳转桥（未装 Amark 时零全局属性、零 message 监听）
+  // ============================================================================
+  if (!IS_SWARM_PLUGIN_FRAME && boot.amarkInstalled) {
+    let lastAmarkNavCid = '';
+    let lastAmarkNavAt = 0;
+    const navigateToConversation = (rawCid, opts) => {
+      const cid = String(rawCid || '').trim();
+      if (!/^[A-Za-z0-9._-]{6,128}$/.test(cid)) return false;
+      if (opts && opts.multiWindow && !opts.fromFrame) {
+        const hasFocus = typeof document.hasFocus === 'function' && document.hasFocus();
+        const wsName = opts.workspaceName ? String(opts.workspaceName).toLowerCase() : '';
+        const titleMatches =
+          wsName.length > 0 &&
+          typeof document.title === 'string' &&
+          document.title.toLowerCase().includes(wsName);
+        if (!hasFocus && !titleMatches) return false;
+      }
+      const now = Date.now();
+      if (cid === lastAmarkNavCid && now - lastAmarkNavAt < 2500) return true;
+      lastAmarkNavCid = cid;
+      lastAmarkNavAt = now;
+      const targetPath = `/c/${cid}`;
+      if (window.location && window.location.pathname === targetPath) return true;
+
+      const clickSidebarRowIfPresent = () => {
+        try {
+          const escPath =
+            typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+              ? CSS.escape(targetPath)
+              : targetPath.replace(/"/g, '\\"');
+          const link = document.querySelector(
+            `a[href="${escPath}"], [data-testid="conversation-row-sidebar"] a[href^="${escPath}"]`
+          );
+          if (link && typeof link.click === 'function') {
+            link.click();
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      };
+
+      if (clickSidebarRowIfPresent()) return true;
+
+      try {
+        window.history.pushState({}, '', targetPath);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      } catch (e) {}
+
+      for (const delay of [140, 380, 750]) {
+        setTimeout(() => {
+          if (window.location && window.location.pathname !== targetPath) {
+            clickSidebarRowIfPresent();
+          } else if (!document.querySelector('[data-testid="conversation-view"]')) {
+            clickSidebarRowIfPresent();
+          }
+        }, delay);
+      }
+      return true;
+    };
+
+    window.__ag_navigate_to_conversation = navigateToConversation;
+
+    const isChildIframeSource = (src) => {
+      if (!src) return false;
+      if (src === window) return true;
+      try {
+        const frames = document.querySelectorAll('iframe');
+        for (let i = 0; i < frames.length; i++) {
+          if (frames[i].contentWindow === src) return true;
+          try {
+            const inner = frames[i].contentDocument?.querySelectorAll('iframe');
+            if (inner) {
+              for (let j = 0; j < inner.length; j++) {
+                if (inner[j].contentWindow === src) return true;
+              }
+            }
+          } catch (e) {}
+        }
+      } catch (e) {}
+      return false;
+    };
+
+    const onAmarkPostMessage = (e) => {
+      const d = e && e.data;
+      if (!d || typeof d !== 'object' || d.type !== 'amark:activated-conversation') return;
+      if (!isChildIframeSource(e.source)) return;
+      navigateToConversation(d.conversationId, { fromFrame: true });
+    };
+    window.addEventListener('message', onAmarkPostMessage);
+    window.__ag_cleanup_fns.push(() => {
+      window.removeEventListener('message', onAmarkPostMessage);
+      try {
+        delete window.__ag_navigate_to_conversation;
+      } catch (e) {
+        window.__ag_navigate_to_conversation = undefined;
+      }
+    });
+  }
 
   // ============================================================================
   // 5. 开放用户自定义前端脚本钩子 (user/custom.js，沙箱异常隔离，同时提供 ctx 与 boot)

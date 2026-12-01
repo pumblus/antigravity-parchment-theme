@@ -378,11 +378,11 @@ test('v606 runtime: excludes Review/Diff .code-line & hot-restores code tokens, 
     return { zhTitle, zhPoolBadge, zhScen, enTitle, enScen, enKpiLbl, refreshDelta: afterRefresh - beforeRefresh, backZhTitle };
   });
   assert.equal(taCheck.zhTitle, 'Token 消耗分析');
-  assert.equal(taCheck.zhPoolBadge, 'Claude & GPT');
+  assert.equal(taCheck.zhPoolBadge, 'Claude/GPT');
   assert.equal(taCheck.zhScen, '工具执行轮次');
   assert.equal(taCheck.enTitle, 'Token Analytics');
   assert.equal(taCheck.enScen, 'Tool Execution');
-  assert.equal(taCheck.enKpiLbl, 'Weighted Equivalent (Primary)');
+  assert.equal(taCheck.enKpiLbl, 'Equiv. Cost');
   assert.equal(taCheck.refreshDelta, 1, 'Repeated language switches must not stack duplicate click handlers on #ag-token-analytics-panel');
   assert.equal(taCheck.backZhTitle, 'Token 消耗分析');
 
