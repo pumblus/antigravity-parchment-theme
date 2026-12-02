@@ -269,7 +269,7 @@ button, input, select {
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  border-radius: 0 0 8px 8px;
+  border-radius: 8px;
   border: 1px solid var(--ta-clay);
   background-color: var(--ta-clay);
   color: var(--ta-clay-fg);
