@@ -37,14 +37,14 @@
       "key": "Ask before sensitive operations.",
       "upstream": "执行敏感操作前进行确认。",
       "previous": "敏感操作前先确认。",
-      "chosen": "执行敏感操作前先征求您的确认。",
+      "chosen": "敏感操作前先征得您确认。",
       "decision": "重新润色"
     },
     {
       "key": "Ask before sensitive operations",
       "upstream": "执行敏感操作前进行确认",
       "previous": "敏感操作前先确认",
-      "chosen": "执行敏感操作前先征求您的确认",
+      "chosen": "敏感操作前先征得您确认",
       "decision": "重新润色"
     },
     {
@@ -205,7 +205,7 @@
       "key": "At mention code block",
       "upstream": "引用代码块 (@)",
       "previous": "引用代码块",
-      "chosen": "引用代码块（@）",
+      "chosen": "提及代码块（@）",
       "decision": "重新润色"
     },
     {
@@ -219,8 +219,8 @@
       "key": "Mark Unread",
       "upstream": "标为未读",
       "previous": "标记为未读",
-      "chosen": "标记为未读",
-      "decision": "保留融合版"
+      "chosen": "标为未读",
+      "decision": "采用上游"
     },
     {
       "key": "Display",
@@ -400,8 +400,8 @@
     },
     {
       "key": "Failed to refresh credentials",
-      "previous": "刷新凭据失败",
-      "chosen": "刷新凭证失败"
+      "previous": "刷新凭证失败",
+      "chosen": "刷新凭据失败"
     },
     {
       "key": "Allow full browser script execution without prompting.",

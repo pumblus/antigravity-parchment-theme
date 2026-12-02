@@ -194,7 +194,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
     spawnSync: (cmd, args, opts) => spawnSync(cmd, args, opts)
   });
   const repo = path.join(h.tmp, 'pack-repo');
-  createFakeCore(path.join(repo, 'core'), '6.1.4-eric.1', 'pack');
+  createFakeCore(path.join(repo, 'core'), '6.1.7-eric.1', 'pack');
   fs.mkdirSync(path.join(repo, 'user'), { recursive: true });
   for (const f of ['config.json', 'custom.css', 'custom.js', 'i18n.override.json']) {
     fs.writeFileSync(path.join(repo, 'user', f), '{}\n', 'utf8');
@@ -210,7 +210,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
 
   const latest1 = JSON.parse(fs.readFileSync(out1.latestJsonPath, 'utf8'));
   assert.equal(latest1.name, 'antigravity-parchment-theme');
-  assert.equal(latest1.version, '6.1.4-eric.1');
+  assert.equal(latest1.version, '6.1.7-eric.1');
   assert.equal(latest1.coreUpdateBundle.sha256, h.api.sha256File(out1.coreZipPath));
   assert.equal(latest1.fullBundle.sha256, h.api.sha256File(out1.zipPath));
   assert.equal(latest1.coreUpdateBundle.bytes, fs.statSync(out1.coreZipPath).size);
@@ -612,12 +612,12 @@ test('v612 Blink CSS optimizer unwraps rightmost :is() with identical specificit
 
 test('v612 i18n expands to 2,397 entries with 2.36.0 dynamic rules, MENU_SCOPED_SHORT_WORDS, and plugin-ui shield', () => {
   const keys = [...i18nRaw.matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map((m) => JSON.parse(m[1]));
-  assert.equal(Object.keys(i18nDict).length, 2397);
-  assert.equal(keys.length, 2397);
+  assert.equal(Object.keys(i18nDict).length, 2474);
+  assert.equal(keys.length, 2474);
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(keys.map((k) => k.toLowerCase().replace(/[\u2018\u2019]/g, "'"))).size, keys.length);
 
-  assert.equal(i18nDict['Credentials'], '凭据管理');
+  assert.equal(i18nDict['Credentials'], '凭据');
   assert.equal(i18nDict['Hide non-admin'], '隐藏非管理员项');
   assert.equal(i18nDict['File'], '文件');
   assert.equal(i18nDict['Zoom'], '缩放');

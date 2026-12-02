@@ -40,7 +40,7 @@ const UPSTREAM_REPO_URL = 'https://github.com/Anarcadia/chuanban-antigravity-the
 const GITHUB_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
 const OFFICIAL_LATEST_JSON_URL = `${GITHUB_REPO_URL}/releases/latest/download/latest.json`;
 const MANIFEST_NAME = 'antigravity-parchment-theme';
-const PATCH_VERSION = '6.1.4-eric.1';
+const PATCH_VERSION = '6.1.7-eric.1';
 const MIN_ANTIGRAVITY_VERSION = '2.34.0';
 const ALLOWED_MANIFEST_NAMES = new Set([MANIFEST_NAME, 'chuanban-antigravity-theme-patch']);
 const DETERMINISTIC_ZIP_MTIME = new Date('2026-01-01T00:00:00Z');
@@ -234,6 +234,8 @@ function buildDistZip(baseDir = __dirname) {
     '.gitattributes',
     '.gitignore',
     'core',
+    'themes',
+    'scripts/build-themes.mjs',
     'user',
     'assets'
   ].filter((item) => fs.existsSync(path.join(baseDir, item)));
@@ -262,7 +264,7 @@ function buildDistZip(baseDir = __dirname) {
 
   const fullEntries = collectEntriesFromList(includeItems);
   const coreEntries = collectEntriesFromList(
-    ['LICENSE', 'install.mjs', 'core'].filter((item) => fs.existsSync(path.join(baseDir, item)))
+    ['LICENSE', 'install.mjs', 'core', 'themes'].filter((item) => fs.existsSync(path.join(baseDir, item)))
   );
 
   const fullPack = packAndVerifyDeterministicZip(baseDir, zipPath, fullEntries, manifest);
@@ -1065,10 +1067,76 @@ function resolveSidecarPluginPaths(home = os.homedir()) {
   return {
     pluginDir,
     pluginJsonPath: path.join(pluginDir, 'plugin.json'),
+    themesDir: path.join(pluginDir, 'themes'),
     sidecarDir,
     bridgeScriptPath: path.join(sidecarDir, 'bridge.mjs'),
     sidecarJsonPath: path.join(sidecarDir, 'sidecar.json'),
     sidecarDataDir: path.join(home, '.gemini', 'antigravity', 'sidecar_data', MANIFEST_NAME, 'theme-bridge')
+  };
+}
+
+function syncSidecarPluginThemes(targetDir, destThemesDir) {
+  const candidates = [path.join(targetDir, 'themes'), path.join(__dirname, 'themes')];
+  const srcThemesDir = candidates.find(
+    (dir) => fs.existsSync(dir) && fs.statSync(dir).isDirectory()
+  );
+  if (!srcThemesDir) return [];
+  const srcFiles = fs
+    .readdirSync(srcThemesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
+  if (srcFiles.length === 0) return [];
+  fs.mkdirSync(destThemesDir, { recursive: true });
+  const keepSet = new Set(srcFiles);
+  for (const existing of fs.readdirSync(destThemesDir)) {
+    if (existing.endsWith('.json') && !keepSet.has(existing)) {
+      try {
+        fs.unlinkSync(path.join(destThemesDir, existing));
+      } catch {}
+    }
+  }
+  const staged = [];
+  for (const file of srcFiles) {
+    const srcPath = path.join(srcThemesDir, file);
+    const st = fs.statSync(srcPath, { throwIfNoEntry: false });
+    if (!st || !st.isFile()) continue;
+    const content = fs.readFileSync(srcPath, 'utf8');
+    const destPath = path.join(destThemesDir, file);
+    if (!fs.existsSync(destPath) || fs.readFileSync(destPath, 'utf8') !== content) {
+      fs.writeFileSync(destPath, content, 'utf8');
+    }
+    staged.push(file);
+  }
+  return staged;
+}
+
+function inspectStagedNativeThemes(themesDir) {
+  const items = [];
+  try {
+    if (fs.existsSync(themesDir) && fs.statSync(themesDir).isDirectory()) {
+      for (const file of fs.readdirSync(themesDir).sort()) {
+        if (!file.endsWith('.json')) continue;
+        const full = path.join(themesDir, file);
+        const st = fs.statSync(full, { throwIfNoEntry: false });
+        if (!st || !st.isFile() || st.size >= 65536) continue;
+        try {
+          const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
+          const id = String(parsed?.id || file.replace(/\.json$/i, '')).trim();
+          const mode = String(parsed?.mode || '').trim().toLowerCase();
+          if (id && (mode === 'light' || mode === 'dark')) {
+            items.push({ id, label: String(parsed?.label || id), mode, file });
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+  const modes = Array.from(new Set(items.map((t) => t.mode))).sort();
+  return {
+    dir: themesDir,
+    count: items.length,
+    ids: items.map((t) => t.id),
+    modes,
+    ready: modes.includes('light') && modes.includes('dark')
   };
 }
 
@@ -1110,6 +1178,7 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
     JSON.stringify(
       {
         name: MANIFEST_NAME,
+        version: PATCH_VERSION,
         description:
           'Warm Anthropic parchment theme, Chinese UI localization, live SQLite metrics, and in-app hot updater for Antigravity on macOS.',
         repository: GITHUB_REPO_URL
@@ -1120,6 +1189,9 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
   if (!fs.existsSync(paths.pluginJsonPath) || fs.readFileSync(paths.pluginJsonPath, 'utf8') !== pluginJson) {
     fs.writeFileSync(paths.pluginJsonPath, pluginJson, 'utf8');
   }
+
+  // Day-0 预适配：同步官方原生 Plugin Themes（themes/*.json 目录约定，不在 plugin.json 中写入 themes 字段）
+  const stagedThemes = syncSidecarPluginThemes(targetDir, paths.themesDir);
 
   // 先落盘入口脚本 bridge.mjs，再原子写入 sidecar.json，防止 AGY 毫秒级热发现时入口文件尚未就绪
   const realDaemonUrl = pathToFileURL(realDaemon).href;
@@ -1156,6 +1228,8 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
     platform: 'darwin',
     mode: 'sidecar-plugin',
     pluginDir: paths.pluginDir,
+    themesDir: paths.themesDir,
+    stagedThemes,
     sidecarJsonPath: paths.sidecarJsonPath,
     bridgeScriptPath: paths.bridgeScriptPath,
     sidecarLogPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log'),
@@ -1201,7 +1275,8 @@ function inspectHostingState(targetDir, home = os.homedir()) {
       pluginDir: paths.pluginDir,
       sidecarJsonPath: paths.sidecarJsonPath,
       bridgeScriptPath: paths.bridgeScriptPath,
-      logPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log')
+      logPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log'),
+      themes: inspectStagedNativeThemes(paths.themesDir)
     },
     legacyLaunchAgents,
     localSourceRepo
@@ -1488,6 +1563,7 @@ async function runUpgrade() {
   let toVersion = fromVersion;
   let stagedCoreDir = null;
   let stagedInstallerPath = null;
+  let stagedThemesDir = null;
   let remoteMeta = null;
 
   try {
@@ -1531,6 +1607,10 @@ async function runUpgrade() {
       if (fs.existsSync(path.join(localDir, 'install.mjs'))) {
         stagedInstallerPath = path.join(stageRoot, 'install.mjs');
         fs.copyFileSync(path.join(localDir, 'install.mjs'), stagedInstallerPath);
+      }
+      if (fs.existsSync(path.join(localDir, 'themes')) && fs.statSync(path.join(localDir, 'themes')).isDirectory()) {
+        stagedThemesDir = path.join(stageRoot, 'themes');
+        syncSidecarPluginThemes(localDir, stagedThemesDir);
       }
       const changedFiles = reqFiles.filter(
         (f) => sha256File(path.join(stagedCoreDir, f)) !== (fs.existsSync(path.join(targetCore, f)) ? sha256File(path.join(targetCore, f)) : '')
@@ -1656,6 +1736,9 @@ async function runUpgrade() {
           if (fs.existsSync(path.join(extractDir, 'install.mjs'))) {
             stagedInstallerPath = path.join(extractDir, 'install.mjs');
           }
+          if (fs.existsSync(path.join(extractDir, 'themes')) && fs.statSync(path.join(extractDir, 'themes')).isDirectory()) {
+            stagedThemesDir = path.join(extractDir, 'themes');
+          }
           lastBundleErr = null;
           break;
         } catch (err) {
@@ -1710,6 +1793,16 @@ async function runUpgrade() {
       const tmpInst = path.join(targetDir, `.install.mjs.${process.pid}.tmp`);
       fs.copyFileSync(stagedInstallerPath, tmpInst);
       fs.renameSync(tmpInst, path.join(targetDir, 'install.mjs'));
+    }
+
+    if (stagedThemesDir && fs.existsSync(stagedThemesDir)) {
+      syncSidecarPluginThemes(path.dirname(stagedThemesDir), path.join(targetDir, 'themes'));
+      if (!isCustomSandboxTarget) {
+        const hosting = inspectHostingState(targetDir);
+        if (hosting.sidecarPlugin.installed) {
+          syncSidecarPluginThemes(targetDir, resolveSidecarPluginPaths().themesDir);
+        }
+      }
     }
 
     // Stage B: 单次重注并强校验运行中窗口真实版本（若被旧常驻进程覆写则停旧进程并复验一次，仍失败则自动回滚）
@@ -1947,6 +2040,45 @@ async function runRelaunch() {
   }
 
   const procs = chInfo?.processes || [];
+  // 写入按通道隔离的接力冷却锁，确保手动 relaunch 与 Sidecar 自动接力共享状态且保留其他通道/熔断记录
+  try {
+    const targetDir = path.resolve(getArg('--target-dir', resolveDefaultTargetDir()));
+    const cacheDir = path.join(targetDir, '.cache');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const guardFile = path.join(cacheDir, 'cdp-relaunch-guard.json');
+    const prevGuard = fs.existsSync(guardFile) ? JSON.parse(fs.readFileSync(guardFile, 'utf8')) : {};
+    const prevHandled = Array.isArray(prevGuard.handledPids) ? prevGuard.handledPids : [];
+    const relaunchNowMs = Date.now();
+    const prevByChannel =
+      prevGuard && typeof prevGuard.byChannel === 'object' && !Array.isArray(prevGuard.byChannel)
+        ? { ...prevGuard.byChannel }
+        : {};
+    const prevChEntry =
+      prevByChannel[targetCh] && typeof prevByChannel[targetCh] === 'object' ? prevByChannel[targetCh] : {};
+    prevByChannel[targetCh] = {
+      ...prevChEntry,
+      lastRelaunchAtMs: relaunchNowMs,
+      lastOldPid: procs[0]?.pid || 0,
+      cdpConfirmedAtMs: 0,
+      reason: 'manual-cli-relaunch'
+    };
+    fs.writeFileSync(
+      guardFile,
+      `${JSON.stringify(
+        {
+          lastRelaunchAtMs: relaunchNowMs,
+          lastChannel: targetCh,
+          reason: 'manual-cli-relaunch',
+          handledPids: Array.from(new Set([...prevHandled.slice(-15), ...procs.map((p) => p.pid)])),
+          byChannel: prevByChannel
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+  } catch {}
+
   for (const p of procs) {
     try {
       process.kill(p.pid, 'SIGTERM');
@@ -2048,6 +2180,12 @@ async function runInstall() {
       const s = path.join(__dirname, docFile);
       const d = path.join(targetDir, docFile);
       if (fs.existsSync(s)) fs.copyFileSync(s, d);
+    }
+
+    // 同步官方原生 Plugin Themes（供 Sidecar 插件目录与 sandbox 验证使用）
+    const srcThemes = path.join(__dirname, 'themes');
+    if (fs.existsSync(srcThemes) && fs.statSync(srcThemes).isDirectory()) {
+      syncSidecarPluginThemes(__dirname, path.join(targetDir, 'themes'));
     }
 
     // 记录本地源码仓库路径，支持在 AGY 设置界面内一键热同步本地改动
@@ -2204,7 +2342,7 @@ function isValidCoreBackup(dir) {
 // Reject nested links escaping the selected target before touching mutable directories.
 function assertTargetContained(targetDir) {
   const root = canonicalPath(targetDir);
-  for (const part of ['core', 'core.prev', 'backups', 'user', 'user/config.json', 'user/custom.css', 'user/custom.js', 'user/i18n.override.json', 'install.mjs', 'SKILL.md', 'README.md', 'FORK.md', 'CHANGELOG.md']) {
+  for (const part of ['core', 'core.prev', 'backups', 'themes', 'user', 'user/config.json', 'user/custom.css', 'user/custom.js', 'user/i18n.override.json', 'install.mjs', 'SKILL.md', 'README.md', 'FORK.md', 'CHANGELOG.md']) {
     const rel = path.relative(root, canonicalPath(path.join(targetDir, part)));
     if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
       throw new Error(`Target path escapes selected directory: ${part}`);

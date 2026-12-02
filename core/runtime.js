@@ -106,7 +106,7 @@
     }
   }
 
-  const PATCH_VERSION = boot.version || '20261201-v6.1.4-eric.1';
+  const PATCH_VERSION = boot.version || '20261202-v6.1.7-eric.1';
   const DETECTED_OS = 'darwin';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
@@ -752,8 +752,12 @@
     window.__ag_ext_cli_snapshot = null;
     try {
       delete window.__ag_navigate_to_conversation;
+      delete window.__ag_amark_create_conversation;
+      delete window.__ag_ensure_amark_aux_pane;
     } catch (e) {
       window.__ag_navigate_to_conversation = undefined;
+      window.__ag_amark_create_conversation = undefined;
+      window.__ag_ensure_amark_aux_pane = undefined;
     }
     applyThemeVars({});
     document.documentElement.removeAttribute('data-ag-preset');
@@ -1938,7 +1942,7 @@
       drawer.innerHTML = '';
       drawer.hidden = !(hasRemoteUpdate && hasChangelog && updateChangelogOpen);
 
-      const curVer = st.currentVersion || '6.1.4-eric.1';
+      const curVer = st.currentVersion || '6.1.7-eric.1';
       const latVer = st.latestVersion || curVer;
       const isCurPrerelease = /-(?:rc|beta|alpha)(?:[0-9A-Za-z.-]*)/i.test(curVer);
       const checkedTime = formatUpdateCheckedTime(st.checkedAt);
@@ -2658,7 +2662,7 @@
 
   function getQuotaTone(pct) {
     if (pct <= 10) return 'crit';
-    if (pct <= 25) return 'warn';
+    if (pct <= 20) return 'warn';
     return 'ok';
   }
 
@@ -4480,19 +4484,11 @@
         Moving: '推进中',
         Waiting: '等待中',
         Resting: '休眠待命',
-        'Standing by': '待命中',
-        Blocked: '受阻',
-        'Not started': '未开始',
-        'In progress': '进行中',
-        Reconnecting: '正在重连',
-        'Needs you': '需您处理',
-        'Planned next': '后续计划',
         Other: '其他',
         Tasks: '任务',
         Task: '任务',
         Active: '活跃中',
         Team: '团队',
-        'The team': '团队成员',
         Retired: '已终止',
         Error: '错误',
         Killed: '已终止',
@@ -4502,7 +4498,6 @@
         Hive: '蜂巢图谱',
         'Graph view': '图谱视图',
         'Close preview': '关闭预览',
-        'Open in new tab': '在新标签页打开',
         updating: '更新中',
         watching: '监听中',
         stopped: '已停止',
@@ -4515,28 +4510,7 @@
         'Message just sent': '刚发送消息',
         'Waiting on': '等待响应',
         'Latest action': '最新动作',
-        Zoom: '缩放',
-        Done: '已完成',
-        All: '全部',
-        'All channels': '全部频道',
-        'All workers': '全部协作者',
-        'Filter by worker': '按协作者筛选',
-        'Posts in every channel': '查看所有频道的发言',
-        'Updates automatically': '自动更新',
-        'Lost contact with the swarm sidecar; retrying': '与蜂群侧车断开连接，正在重试',
-        Overview: '概览',
-        "Narrator's page": '纪要员页面',
-        "Retry narrator's page": '重试纪要员页面',
-        "narrator's page · AI-generated": '纪要员页面 · AI 生成',
-        'Narrator view (AI-generated)': '纪要员视图（AI 生成）',
-        'Click to hide from the board': '点击在看板中隐藏',
-        'Hidden from the board; click to show': '已在看板中隐藏；点击显示',
-        'Nothing waiting': '无等待项',
-        'Nothing stuck': '无停滞项',
-        'Nothing needs you': '无需您处理项',
-        'Nothing running': '无运行项',
-        'Compare with now': '与当前对比',
-        'Open full timeline': '打开完整时间轴'
+        All: '全部'
       }
     : null;
 
@@ -4952,6 +4926,26 @@
     const RE_REVOKE_COLON = /^Revoke(\s+all)?:\s*(.+)$/;
     const RE_RESOLVED_QUOTED = /^Resolved\s+["\u201c](.+)["\u201d]$/;
     const RE_ARIA_PLUGIN_THEME_APPLY = /^(Applied|Apply)\s+([^\r\n]{1,80})$/;
+    const RE_ARIA_RETRY_SIGNIN = /^Retry loading sign-in for\s+(.+)$/i;
+    const RE_SEARCH_MARKETPLACE = /^Search for "(.+)" in the Marketplace$/;
+    const RE_NO_PLUGINS_FOUND = /^No plugins found for "(.+)"\.$/;
+    const RE_NO_APPS_FOUND = /^No apps found for "(.+)"\.$/;
+    const RE_TOOLS_SIGNIN_MORE = /^(\d+)\s+tools?\s*·\s*sign in for more$/i;
+    const RE_NEEDS_SIGNIN_BEFORE_USE = /^(.+?)\s+needs you to sign in before it can be used\.$/;
+    const RE_SIGNIN_TO = /^Sign in to\s+([^\r\n.?]{1,80}?)(?:\s+(remotely))?$/;
+    const RE_TOOLS_ENABLED_STATE = /^(\d+)\s+tools?\s+(enabled|disabled)$/i;
+    const RE_TOGGLE_TOOL_FOR = /^(Enable|Disable)\s+(.+?)\s+tool for\s+(.+)$/;
+    const RE_MCP_REQUIRES_AUTH = /^MCP server\s+(.+?)\s+requires authentication\.?$/i;
+    const RE_AUTH_CODE_FOR = /^Auth code for\s+(.+)$/;
+    const RE_PX_SCROLL_DELTA = /^(-?\d+)px (horizontally|vertically)(?:,\s*(-?\d+)px (horizontally|vertically))?$/;
+    const RE_ARIA_REMOVE_ITEM = /^Remove\s+(.+)$/;
+    const RE_DURATION_LEFT = /^((?:\d+d(?:\s+\d+h)?(?:\s+\d+m)?(?:\s+\d+s)?|\d+h(?:\s+\d+m)?(?:\s+\d+s)?|\d+m(?:\s+\d+s)?|\d+s))\s+left$/i;
+    const RE_MIC_BLOCKED_IN = /^Microphone blocked\.\s*Allow in\s+(.+?)\.?$/;
+    const RE_MIC_ACCESS_DENIED = /^Microphone access for\s+(.+?)\s+was denied\.\s*Quit and reopen the app to be asked again\.$/;
+    const RE_MIC_NOT_ALLOWED = /^Microphone access for\s+(.+?)\s+wasn['\u2019]t allowed\.$/;
+    const RE_UPLOADING_FILE = /^Uploading\s+(.+?)(?:\u2026|\.\.\.)$/;
+    const RE_UPLOAD_FAILED_FOR = /^Upload failed for\s+(.+)$/;
+    const RE_RETRY_UPLOADING = /^Retry uploading\s+(.+)$/;
     const RE_AVAILABLE_AI_CREDITS = /^Available AI Credits:\s*([^\r\n]{1,40})$/i;
     const RE_EXITED_CODE_ONLY = /^Exited with code\s+(-?\d+)(\.)?$/i;
     const RE_SUMMARY_EXITED_CODE = /^([^\r\n]{1,220}?)\s*·\s*Exited with code\s+(-?\d+)$/;
@@ -5157,7 +5151,7 @@
       if (!trimmed) return null;
       if (isUserEntityBreadcrumbText(contextEl)) return null;
 
-      // 0. 2.36.0 浮动输入框评论/附件徽章量词前缀优先（避免被静态词典 "Comments" 抢先译成无量词形式）
+      // 0. 2.36.0 浮动输入框评论/附件徽章量词前缀 & 2.37.0 语音错误提示拆分子节点（严格容器作用域）
       if (
         raw.startsWith(' ') &&
         trimmed.length <= 12 &&
@@ -5170,6 +5164,14 @@
         }
         if (trimmed === 'Attached') {
           return raw.replace(trimmed, '个附件');
+        }
+      }
+      if (contextEl && contextEl.closest && contextEl.closest('[data-testid="voice-error-tip"]')) {
+        if (trimmed === 'to use Voice.') {
+          return raw.replace(trimmed, '以使用语音功能。');
+        }
+        if (trimmed === 'Microphone blocked. Allow in') {
+          return raw.replace(trimmed, '麦克风已被拦截，请前往');
         }
       }
 
@@ -5197,9 +5199,38 @@
       if (c0 === 60) {
         // 以 '<' 开头（如 '<1% left'）
         if (RE_PCT_LEFT.test(trimmed)) return raw.replace(RE_PCT_LEFT, '$1% 剩余');
+      } else if (c0 === 45) {
+        // 以 '-' 开头（如 '-120px vertically'）
+        const mNegPx = trimmed.match(RE_PX_SCROLL_DELTA);
+        if (mNegPx) {
+          const fmtAxis = (v, ax) => (ax === 'horizontally' ? '水平 ' : '垂直 ') + v + 'px';
+          const res = mNegPx[3]
+            ? fmtAxis(mNegPx[1], mNegPx[2]) + '，' + fmtAxis(mNegPx[3], mNegPx[4])
+            : fmtAxis(mNegPx[1], mNegPx[2]);
+          return raw.replace(trimmed, () => res);
+        }
+        return null;
       } else if (c0 >= 48 && c0 <= 57) {
         // 以数字 '0'-'9' 开头
         if (RE_PCT_LEFT.test(trimmed)) return raw.replace(RE_PCT_LEFT, '$1% 剩余');
+        const mDurLeft = trimmed.match(RE_DURATION_LEFT);
+        if (mDurLeft) {
+          return raw.replace(trimmed, () => '剩余 ' + formatCompactDurationZh(mDurLeft[1]));
+        }
+        const mPx = trimmed.match(RE_PX_SCROLL_DELTA);
+        if (mPx) {
+          const fmtAxis = (v, ax) => (ax === 'horizontally' ? '水平 ' : '垂直 ') + v + 'px';
+          const res = mPx[3] ? fmtAxis(mPx[1], mPx[2]) + '，' + fmtAxis(mPx[3], mPx[4]) : fmtAxis(mPx[1], mPx[2]);
+          return raw.replace(trimmed, () => res);
+        }
+        if (RE_TOOLS_SIGNIN_MORE.test(trimmed)) return raw.replace(RE_TOOLS_SIGNIN_MORE, '$1 个工具 · 登录以解锁更多');
+        const mToolsState = trimmed.match(RE_TOOLS_ENABLED_STATE);
+        if (mToolsState) {
+          return raw.replace(
+            trimmed,
+            () => (mToolsState[2].toLowerCase() === 'enabled' ? '已启用 ' : '已禁用 ') + mToolsState[1] + ' 个工具'
+          );
+        }
         const mWinComb = trimmed.match(RE_WINDOW_LIMIT_COMBINED);
         if (mWinComb) {
           const u = UNIT_MAP_SHORT[mWinComb[2].toLowerCase()] || mWinComb[2];
@@ -5392,6 +5423,15 @@
         if (RE_STILL_THINKING_SEC.test(trimmed)) return raw.replace(RE_STILL_THINKING_SEC, '仍在思考（$1 秒）');
         if (RE_SIDE_QUESTION_TITLE.test(trimmed)) return raw.replace(RE_SIDE_QUESTION_TITLE, (_, q) => '支线提问：' + q);
         if (RE_SEARCH_GOOGLE.test(trimmed)) return raw.replace(RE_SEARCH_GOOGLE, (_, q) => '使用 Google 搜索“' + q + '”');
+        const mSearchMp = trimmed.match(RE_SEARCH_MARKETPLACE);
+        if (mSearchMp) return raw.replace(trimmed, () => '在插件市场中搜索“' + mSearchMp[1] + '”');
+        const mSignInTo = trimmed.match(RE_SIGNIN_TO);
+        if (mSignInTo) {
+          return raw.replace(
+            trimmed,
+            () => (mSignInTo[2] ? '远程登录 ' : '登录 ') + mSignInTo[1].trim()
+          );
+        }
         if (!isInHeaderOrBreadcrumb(contextEl)) {
           const mSearch = trimmed.match(RE_EPHEMERAL_ACTIVE);
           if (mSearch) {
@@ -5440,8 +5480,30 @@
           if (mWorkIn) {
             return raw.replace(trimmed, () => '在 ' + mWorkIn[1].trim() + ' 中工作');
           }
-        } else if (RE_MARKED_READ.test(trimmed)) {
-          return raw.replace(RE_MARKED_READ, '已将 $1 个对话标为已读');
+        } else {
+          if (RE_MARKED_READ.test(trimmed)) {
+            return raw.replace(RE_MARKED_READ, '已将 $1 个对话标为已读');
+          }
+          const mMcpAuth = trimmed.match(RE_MCP_REQUIRES_AUTH);
+          if (mMcpAuth) {
+            return raw.replace(trimmed, () => 'MCP 服务器 ' + mMcpAuth[1].trim() + ' 需要身份验证');
+          }
+          const mMicBlocked = trimmed.match(RE_MIC_BLOCKED_IN);
+          if (mMicBlocked) {
+            const target = mMicBlocked[1].trim();
+            return raw.replace(trimmed, () => '麦克风已被拦截，请在 ' + (dictLookup(target) || target) + ' 中允许。');
+          }
+          const mMicDenied = trimmed.match(RE_MIC_ACCESS_DENIED);
+          if (mMicDenied) {
+            return raw.replace(
+              trimmed,
+              () => mMicDenied[1].trim() + ' 的麦克风权限被拒绝，退出并重新打开应用后会再次询问。'
+            );
+          }
+          const mMicNotAllowed = trimmed.match(RE_MIC_NOT_ALLOWED);
+          if (mMicNotAllowed) {
+            return raw.replace(trimmed, () => mMicNotAllowed[1].trim() + ' 未获得麦克风权限。');
+          }
         }
       } else if (firstUpper === 'T') {
         const mTodayTime = trimmed.match(RE_TODAY_YESTERDAY_TIME);
@@ -5462,10 +5524,21 @@
           if (mExitOnly) {
             return raw.replace(trimmed, () => '已退出，退出码 ' + mExitOnly[1] + (mExitOnly[2] ? '。' : ''));
           }
+          const mToggleToolE = trimmed.match(RE_TOGGLE_TOOL_FOR);
+          if (mToggleToolE) {
+            return raw.replace(
+              trimmed,
+              () => '为 ' + mToggleToolE[3].trim() + ' 启用 ' + mToggleToolE[2].trim() + ' 工具'
+            );
+          }
         }
         if (firstUpper === 'R') {
           if (RE_RESUME_COMMENT_DRAFTS.test(trimmed)) {
             return raw.replace(RE_RESUME_COMMENT_DRAFTS, '恢复 $1 条评论草稿');
+          }
+          const mRetryUp = trimmed.match(RE_RETRY_UPLOADING);
+          if (mRetryUp) {
+            return raw.replace(trimmed, () => '重新上传 ' + mRetryUp[1].trim());
           }
           const mResets = trimmed.match(RE_RESETS_IN);
           if (mResets) {
@@ -5517,9 +5590,24 @@
         if (mDismiss) {
           return raw.replace(trimmed, () => (mDismiss[1] ? '已忽略：' : '忽略：') + mDismiss[2].trim());
         }
+        const mToggleToolD = trimmed.match(RE_TOGGLE_TOOL_FOR);
+        if (mToggleToolD) {
+          return raw.replace(
+            trimmed,
+            () => '为 ' + mToggleToolD[3].trim() + ' 禁用 ' + mToggleToolD[2].trim() + ' 工具'
+          );
+        }
       } else if (firstUpper === 'U') {
         if (RE_USING_BROWSER_SEC.test(trimmed)) {
           return raw.replace(RE_USING_BROWSER_SEC, '正在操作浏览器（$1 秒）');
+        }
+        const mUpFile = trimmed.match(RE_UPLOADING_FILE);
+        if (mUpFile) {
+          return raw.replace(trimmed, () => '正在上传 ' + mUpFile[1].trim() + '…');
+        }
+        const mUpFail = trimmed.match(RE_UPLOAD_FAILED_FOR);
+        if (mUpFail) {
+          return raw.replace(trimmed, () => mUpFail[1].trim() + ' 上传失败');
         }
         if (RE_UP_NEXT_COUNT.test(trimmed)) {
           return raw.replace(RE_UP_NEXT_COUNT, '接下来 · $1');
@@ -5555,6 +5643,10 @@
           );
           return raw.replace(trimmed, () => (isActionBtn ? '新建' : '新'));
         }
+        const mNoPlug = trimmed.match(RE_NO_PLUGINS_FOUND);
+        if (mNoPlug) return raw.replace(trimmed, () => '未找到与“' + mNoPlug[1] + '”相关的插件。');
+        const mNoApp = trimmed.match(RE_NO_APPS_FOUND);
+        if (mNoApp) return raw.replace(trimmed, () => '未找到与“' + mNoApp[1] + '”相关的应用。');
       } else if (firstUpper === 'O') {
         if (RE_ORCHESTRATOR_MODEL.test(trimmed)) {
           return raw.replace(RE_ORCHESTRATOR_MODEL, '编排器 ($1)');
@@ -5699,6 +5791,10 @@
         if (mAvailCred) {
           return raw.replace(trimmed, () => '可用 AI 点数：' + mAvailCred[1].trim());
         }
+        const mAuthCode = trimmed.match(RE_AUTH_CODE_FOR);
+        if (mAuthCode) {
+          return raw.replace(trimmed, () => mAuthCode[1].trim() + ' 的授权码');
+        }
         if (trimmed.length <= 230) {
           const mAllowPlug = trimmed.match(RE_ALLOW_PLUGIN_TO);
           if (mAllowPlug) {
@@ -5734,6 +5830,12 @@
       }
 
       // 跨首字母动态模型提示与限额规则（长度与特征子串前置门控，防止长文本回溯与普通英语短语误伤）
+      if (trimmed.length < 180 && trimmed.includes('needs you to sign in before it can be used.')) {
+        const mNeedsSignIn = trimmed.match(RE_NEEDS_SIGNIN_BEFORE_USE);
+        if (mNeedsSignIn) {
+          return raw.replace(trimmed, () => '需要先登录 ' + mNeedsSignIn[1].trim() + ' 才能使用。');
+        }
+      }
       if (trimmed.length < 220 && trimmed.includes('offload routine steps')) {
         const mOffload = trimmed.match(RE_MODEL_OFFLOAD_DESC);
         if (mOffload) {
@@ -6022,6 +6124,23 @@
       if (mOpenPlugin) {
         return '打开 ' + mOpenPlugin[1].trim() + ' 插件';
       }
+      const mRetrySignIn = atrim.match(RE_ARIA_RETRY_SIGNIN);
+      if (mRetrySignIn) {
+        return '重试加载 ' + mRetrySignIn[1].trim() + ' 登录';
+      }
+      if (
+        el &&
+        ((el.getAttribute &&
+          (el.getAttribute('data-testid') === 'chat-composer-attachment-remove' ||
+            el.getAttribute('data-testid') === 'input-attachment-remove')) ||
+          (el.tagName === 'BUTTON' && el.closest && el.closest('[data-testid="aux-pane-floating-composer"]')))
+      ) {
+        const mRem = atrim.match(RE_ARIA_REMOVE_ITEM);
+        if (mRem) {
+          const item = mRem[1].trim();
+          return item === 'file' ? '移除文件' : '移除 ' + item;
+        }
+      }
       if (el && el.getAttribute && el.getAttribute('data-testid') === 'plugin-theme-apply') {
         const mPlugTheme = atrim.match(RE_ARIA_PLUGIN_THEME_APPLY);
         if (mPlugTheme) {
@@ -6101,10 +6220,10 @@
               const t = seg.trim();
               if (RE_SWARM_YOU_SUFFIX.test(t)) return t.replace(RE_SWARM_YOU_SUFFIX, '$1（您）');
               if (RE_POSTS_COUNT.test(t)) return t.replace(RE_POSTS_COUNT, '$1 条发言');
-              return SWARM_FRAME_ONLY_DICT[t] || t;
+              return dictLookup(t) || t;
             })
             .join(' · ');
-          const line2 = SWARM_FRAME_ONLY_DICT[mChipTip[2]] || mChipTip[2];
+          const line2 = dictLookup(mChipTip[2]) || mChipTip[2];
           return line1 + '\n' + line2;
         }
         if (el && el.classList && el.classList.contains('o2-tprog')) {
@@ -7549,6 +7668,7 @@
                   projectName: rootInfo.projectName,
                   source: rootInfo.source,
                   lastTs: rootInfo.lastTs || 0,
+                  isSideQuestionRoot: Boolean(rootInfo.isSideQuestion),
                   modelScores: new Map(),
                   scenarioScores: new Map(),
                   rolled: taMakeEmptyTotals(),
@@ -7563,10 +7683,12 @@
               } else {
                 let ch = g.childrenMap.get(f.cid);
                 if (!ch) {
+                  const isSideQ = Boolean(c.isSideQuestion);
                   ch = {
                     id: f.cid,
                     title: c.title,
-                    agentName: c.agentName || f.subagentType || 'subagent',
+                    isSideQuestion: isSideQ,
+                    agentName: isSideQ ? '/btw' : c.agentName || f.subagentType || 'subagent',
                     lastTs: c.lastTs || 0,
                     modelScores: new Map(),
                     ...taMakeEmptyTotals()
@@ -7669,10 +7791,20 @@
           const children = [...g.childrenMap.values()]
             .map((ch) => ({ ...ch, primaryModel: topKeyByScore(ch.modelScores), cacheRate: taCalcCacheRate(ch) }))
             .sort((a, b) => taGetMetricVal(b, metric) - taGetMetricVal(a, metric));
-          const _searchHay = `${g.title} ${g.projectName} ${g.id} ${primaryModel} ${children.map((c) => `${c.title} ${c.agentName} ${c.id} ${c.primaryModel}`).join(' ')}`.toLowerCase();
+          let subagentChildCount = 0;
+          let btwChildCount = 0;
+          for (const ch of children) {
+            if (ch.isSideQuestion) btwChildCount += 1;
+            else subagentChildCount += 1;
+          }
+          const displayTitle =
+            g.isSideQuestionRoot && !String(g.title || '').startsWith('[/btw]')
+              ? `[/btw] ${g.title}`
+              : g.title;
+          const _searchHay = `${displayTitle} ${g.projectName} ${g.id} ${primaryModel} ${children.map((c) => `${c.title} ${c.agentName} ${c.id} ${c.primaryModel}`).join(' ')}`.toLowerCase();
           return {
             id: g.id,
-            title: g.title,
+            title: displayTitle,
             projectKey: g.projectKey,
             projectName: g.projectName,
             source: g.source,
@@ -7682,6 +7814,8 @@
             ...g.rolled,
             cacheRate,
             lowCacheWarning: cacheRate !== null && cacheRate < 0.8 && g.rolled.inTok >= 200000,
+            subagentChildCount,
+            btwChildCount,
             children,
             _searchHay
           };
@@ -8575,13 +8709,27 @@
               const cP = (s.cacheRead / tot) * 100;
               const oP = Math.max(0, 100 - inP - cP);
               const rateText = s.cacheRate !== null ? `${(s.cacheRate * 100).toFixed(1)}%` : '--';
+              const subCnt = s.subagentChildCount ?? s.children.filter((x) => !x.isSideQuestion).length;
+              const btwCnt = s.btwChildCount ?? s.children.filter((x) => x.isSideQuestion).length;
+              let kidsBadgeText = '';
+              if (subCnt > 0 && btwCnt > 0) {
+                kidsBadgeText = en
+                  ? `+${subCnt} subagent${subCnt > 1 ? 's' : ''} · ${btwCnt} /btw`
+                  : `含 ${subCnt} 个子 Agent · ${btwCnt} 条支线`;
+              } else if (subCnt > 0) {
+                kidsBadgeText = en
+                  ? `+${subCnt} subagent${subCnt > 1 ? 's' : ''}`
+                  : `含 ${subCnt} 个子 Agent`;
+              } else if (btwCnt > 0) {
+                kidsBadgeText = en ? `+${btwCnt} /btw` : `含 ${btwCnt} 条支线 (/btw)`;
+              }
               rowsHtml.push(
                 `<tr><td class="ag-ta-sess-td"><div class="ag-ta-sess-cell">` +
                   (hasKids ? `<button type="button" class="ag-ta-exp-btn" data-toggle-sub="${esc(s.id)}">${isExp ? '▾' : '▸'}</button>` : `<span class="ag-ta-exp-pad"></span>`) +
                   `<div style="min-width:0;flex:1 1 auto;"><div class="ag-ta-sess-title" title="${esc(s.title)}">${esc(s.title)}</div><div class="ag-ta-sess-tags">` +
                   `<span class="ag-ta-badge ag-ta-mono" title="${esc(s.projectName)}">${esc(s.projectName)}</span>` +
                   (s.source === 'cli' ? `<span class="ag-ta-badge ag-ta-mono">CLI</span>` : '') +
-                  (hasKids ? `<span class="ag-ta-sub-badge">${en ? `+${s.children.length} subagent${s.children.length > 1 ? 's' : ''}` : `含 ${s.children.length} 个子 Agent`}</span>` : '') +
+                  (kidsBadgeText ? `<span class="ag-ta-sub-badge">${kidsBadgeText}</span>` : '') +
                   `<span class="ag-ta-mono" style="color:var(--ag-ta-muted);font-size:11px;">${esc(s.id.slice(0, 8))}</span></div></div></div></td>` +
                   `<td class="ag-ta-model-td"><div class="ag-ta-model-cell" title="${esc(s.primaryModel || '--')}">${esc(s.primaryModel || '--')}</div><div style="color:var(--ag-ta-muted);font-size:11px;margin-top:2px;">${esc(taGetScenarioLabel(s.primaryScenario))}</div></td>` +
                   `<td class="ag-ta-num ag-ta-num-font">${s.calls}</td>` +
@@ -8592,13 +8740,20 @@
               );
               if (hasKids && isExp) {
                 for (const c of s.children) {
+                  const rowKindLabel = c.isSideQuestion
+                    ? en
+                      ? 'Side Question'
+                      : '支线提问'
+                    : en
+                      ? 'Subagent'
+                      : '子轨迹';
                   rowsHtml.push(
-                    `<tr class="ag-ta-subrow"><td class="ag-ta-sess-td" style="padding-left:24px;"><div style="display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;"><span style="color:var(--ag-ta-muted);">↳</span><span class="ag-ta-badge ag-ta-mono">${esc(c.agentName)}</span><span style="color:var(--ag-ta-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(c.title)}">${esc(c.title)}</span></div></td>` +
+                    `<tr class="ag-ta-subrow"><td class="ag-ta-sess-td" style="padding-left:24px;"><div style="display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;"><span style="color:var(--ag-ta-muted);">↳</span><span class="ag-ta-badge ag-ta-mono">${esc(c.isSideQuestion ? '/btw' : c.agentName)}</span><span style="color:var(--ag-ta-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(c.title)}">${esc(c.title)}</span></div></td>` +
                       `<td class="ag-ta-model-td" style="color:var(--ag-ta-muted);"><div class="ag-ta-model-cell" title="${esc(c.primaryModel || '--')}">${esc(c.primaryModel || '--')}</div></td>` +
                       `<td class="ag-ta-num ag-ta-num-font" style="color:var(--ag-ta-muted);">${c.calls}</td>` +
                       `<td class="ag-ta-num ag-ta-num-font" style="color:var(--ag-ta-muted);">${esc(taFormatMetricVal(c, uiState.metric))}</td>` +
                       `<td class="ag-ta-num ag-ta-num-font" style="color:var(--ag-ta-muted);">${c.cacheRate !== null ? `${(c.cacheRate * 100).toFixed(1)}%` : '--'}</td>` +
-                      `<td class="ag-ta-num ag-ta-num-font" style="color:var(--ag-ta-muted);">${en ? 'Subagent' : '子轨迹'}</td></tr>`
+                      `<td class="ag-ta-num ag-ta-num-font" style="color:var(--ag-ta-muted);">${rowKindLabel}</td></tr>`
                   );
                 }
               }
@@ -10255,20 +10410,28 @@
             label: t.openInAmark,
             icon: 'amark',
             onSelect: () => {
+              const urlCidMatch = String((window.location && window.location.pathname) || '').match(
+                /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
+              );
               const curCid =
+                (urlCidMatch ? urlCidMatch[1] : '') ||
                 window.__ag_watched_cascade_id ||
                 (typeof extractFocusedOrPrimaryCascadeId === 'function' ? extractFocusedOrPrimaryCascadeId() : '') ||
                 '';
               if (typeof window.__agOpenInAmark === 'function') {
                 window.__agOpenInAmark(JSON.stringify({ fileUrl: file.cleanFileUrl, conversationId: curCid }));
               }
-              if (isNativeMdClaimed && typeof file.clickableEl?.click === 'function') {
+              if (typeof window.__ag_ensure_amark_aux_pane === 'function') {
+                setTimeout(() => {
+                  window.__ag_ensure_amark_aux_pane?.({ waitForConversationRoute: false });
+                }, 25);
+              } else if (isNativeMdClaimed && typeof file.clickableEl?.click === 'function') {
                 file.clickableEl.click();
               }
             }
           });
         }
-        if (typeof file.clickableEl?.click === 'function' && !(isAmarkDoc && isNativeMdClaimed)) {
+        if (typeof file.clickableEl?.click === 'function') {
           items.push({ label: isHtml ? t.openPreview : t.openInEditor, icon: 'fileOpen', onSelect: () => file.clickableEl.click() });
         }
         if (!isSsh && isBrowserPreviewable && typeof window.__agOpenInBrowser === 'function') {
@@ -10479,6 +10642,251 @@
   // 4.9 Amark 反向激活对话零点击路由跳转桥（未装 Amark 时零全局属性、零 message 监听）
   // ============================================================================
   if (!IS_SWARM_PLUGIN_FRAME && boot.amarkInstalled) {
+    let amarkAuxOpenTimer = 0;
+    let amarkCarryoverTimer = 0;
+    const clearAmarkAuxTimers = () => {
+      if (amarkAuxOpenTimer) {
+        clearTimeout(amarkAuxOpenTimer);
+        amarkAuxOpenTimer = 0;
+      }
+      if (amarkCarryoverTimer) {
+        clearInterval(amarkCarryoverTimer);
+        amarkCarryoverTimer = 0;
+      }
+    };
+
+    const isVisibleAmarkUiEl = (el) => {
+      if (!el || !el.isConnected) return false;
+      const rect = el.getBoundingClientRect?.();
+      if (!rect || rect.width < 4 || rect.height < 4) return false;
+      const style = window.getComputedStyle?.(el);
+      return !style || (style.display !== 'none' && style.visibility !== 'hidden');
+    };
+
+    const findMainComposerEditorEl = () => {
+      const candidates = [
+        '.agy-home [data-lexical-editor="true"]',
+        '.agy-home [contenteditable="true"]',
+        '.agy-home textarea',
+        '#antigravity\\.agentSidePanelInputBox [data-lexical-editor="true"]',
+        '[id="antigravity.agentSidePanelInputBox"] [data-lexical-editor="true"]',
+        '.surface-composer [data-lexical-editor="true"]',
+        '.surface-composer [contenteditable="true"]',
+        '[data-lexical-editor="true"]'
+      ];
+      for (const sel of candidates) {
+        const list = document.querySelectorAll(sel);
+        for (let i = 0; i < list.length; i++) {
+          const el = list[i];
+          if (!isVisibleAmarkUiEl(el)) continue;
+          if (
+            el.closest(
+              '[data-testid="side-question-tab-composer"], [data-side-panel-composer], [data-testid="subagent-tab-conversation"], [data-testid="aux-pane-floating-composer"]'
+            )
+          ) {
+            continue;
+          }
+          return el;
+        }
+      }
+      return null;
+    };
+
+    const ensureAmarkOpenInAuxPane = (auxOpts) => {
+      const waitConvoRoute = Boolean(auxOpts && auxOpts.waitForConversationRoute);
+      const excludeOldConvoPath = String((auxOpts && auxOpts.excludeConvoPath) || '');
+      const restoreComposerFocus = Boolean(auxOpts && auxOpts.restoreComposerFocus);
+      const armHomeToConvoCarryover = Boolean(auxOpts && auxOpts.armHomeToConvoCarryover);
+      if (amarkAuxOpenTimer) {
+        clearTimeout(amarkAuxOpenTimer);
+        amarkAuxOpenTimer = 0;
+      }
+
+      const startedAt = Date.now();
+      let ticks = 0;
+      let toggledSidebarAt = 0;
+      let clickedNewTabAt = 0;
+      let typedSearchAt = 0;
+      let clickedExtMenuAt = 0;
+
+      const finishAuxOpen = () => {
+        if (restoreComposerFocus) {
+          setTimeout(() => {
+            try {
+              findMainComposerEditorEl()?.focus();
+            } catch (e) {}
+          }, 70);
+        }
+        if (armHomeToConvoCarryover) {
+          if (amarkCarryoverTimer) clearInterval(amarkCarryoverTimer);
+          const carryStart = Date.now();
+          amarkCarryoverTimer = setInterval(() => {
+            const p = String((window.location && window.location.pathname) || '');
+            if (/^\/c\//.test(p) && p !== excludeOldConvoPath) {
+              clearInterval(amarkCarryoverTimer);
+              amarkCarryoverTimer = 0;
+              ensureAmarkOpenInAuxPane({
+                waitForConversationRoute: false,
+                restoreComposerFocus: false,
+                armHomeToConvoCarryover: false
+              });
+              return;
+            }
+            if (Date.now() - carryStart > 90000) {
+              clearInterval(amarkCarryoverTimer);
+              amarkCarryoverTimer = 0;
+            }
+          }, 220);
+        }
+      };
+
+      const stepAuxOpen = () => {
+        amarkAuxOpenTimer = 0;
+        ticks += 1;
+        const now = Date.now();
+        const pathname = String((window.location && window.location.pathname) || '');
+
+        if (/^\/views(?:\/|$)/.test(pathname)) {
+          if (ticks < 45) {
+            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
+          }
+          return;
+        }
+
+        if (waitConvoRoute && now - startedAt < 2100) {
+          const onNewConvo = /^\/c\//.test(pathname) && pathname !== excludeOldConvoPath;
+          if (!onNewConvo) {
+            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 90);
+            return;
+          }
+        }
+
+        const toggleBtn =
+          document.querySelector('button[data-testid="toggle-aux-sidebar"]') ||
+          document.querySelector('button[data-testid="mobile-toggle-aux-sidebar"]');
+        const strip = document.querySelector('[data-side-panel-strip]');
+        const searchInput = document.querySelector('input[data-testid="new-tab-search-input"]');
+        const panelOpen = Boolean(
+          (toggleBtn && toggleBtn.getAttribute('aria-expanded') === 'true') ||
+            isVisibleAmarkUiEl(strip) ||
+            isVisibleAmarkUiEl(searchInput)
+        );
+
+        if (panelOpen && strip && isVisibleAmarkUiEl(strip)) {
+          const activeTabId = String(strip.getAttribute('data-active-tab-id') || '').toLowerCase();
+          if (activeTabId.includes('amark')) {
+            finishAuxOpen();
+            return;
+          }
+          const tabNodes = strip.querySelectorAll('[data-tab-id]');
+          for (let i = 0; i < tabNodes.length; i++) {
+            const tabEl = tabNodes[i];
+            if (!isVisibleAmarkUiEl(tabEl)) continue;
+            const tid = String(tabEl.getAttribute('data-tab-id') || '').toLowerCase();
+            const label = String(tabEl.textContent || '').trim().toLowerCase();
+            if (tid.includes('amark') || label === 'amark') {
+              const clickTarget = tabEl.closest('button, [role="tab"]') || tabEl;
+              clickTarget.click();
+              finishAuxOpen();
+              return;
+            }
+          }
+        }
+
+        if (!panelOpen) {
+          if (toggleBtn && isVisibleAmarkUiEl(toggleBtn) && now - toggledSidebarAt > 650) {
+            toggledSidebarAt = now;
+            toggleBtn.click();
+          }
+          if (ticks < 45) {
+            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
+          }
+          return;
+        }
+
+        if (searchInput && isVisibleAmarkUiEl(searchInput)) {
+          const resultBtns = document.querySelectorAll(
+            'button[data-testid^="new-tab-result-"], [role="listbox"] button[role="option"]'
+          );
+          for (let i = 0; i < resultBtns.length; i++) {
+            const opt = resultBtns[i];
+            if (!isVisibleAmarkUiEl(opt)) continue;
+            const dtid = String(opt.getAttribute('data-testid') || '').toLowerCase();
+            const txt = String(opt.textContent || '').trim().toLowerCase();
+            if (dtid.includes('amark') || txt === 'amark' || txt.startsWith('amark')) {
+              opt.click();
+              finishAuxOpen();
+              return;
+            }
+          }
+
+          if (now - typedSearchAt > 550) {
+            typedSearchAt = now;
+            try {
+              const prevVal = searchInput.value;
+              const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+              if (setter) setter.call(searchInput, 'amark');
+              else searchInput.value = 'amark';
+              if (searchInput._valueTracker && typeof searchInput._valueTracker.setValue === 'function') {
+                searchInput._valueTracker.setValue(prevVal);
+              }
+              searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+            } catch (e) {}
+          }
+          if (ticks < 45) {
+            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 75);
+          }
+          return;
+        }
+
+        const mcpMenuItems = document.querySelectorAll('[data-testid="plugins-submenu-mcp-app-item"]');
+        for (let i = 0; i < mcpMenuItems.length; i++) {
+          const item = mcpMenuItems[i];
+          if (!isVisibleAmarkUiEl(item)) continue;
+          if (String(item.textContent || '').trim().toLowerCase().includes('amark')) {
+            item.click();
+            finishAuxOpen();
+            return;
+          }
+        }
+
+        const newTabBtn = document.querySelector('button[data-testid="side-panel-new-tab-button"]');
+        if (newTabBtn && isVisibleAmarkUiEl(newTabBtn) && now - clickedNewTabAt > 650) {
+          clickedNewTabAt = now;
+          newTabBtn.click();
+          if (ticks < 45) {
+            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 85);
+          }
+          return;
+        }
+
+        const extSubTrigger =
+          document.querySelector('[data-testid="plugins-submenu-trigger"]') ||
+          document.querySelector('button[data-testid="new-tab-card-extensions"]');
+        if (extSubTrigger && isVisibleAmarkUiEl(extSubTrigger) && now - clickedExtMenuAt > 550) {
+          clickedExtMenuAt = now;
+          extSubTrigger.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+          extSubTrigger.click();
+          if (ticks < 45) {
+            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 85);
+          }
+          return;
+        }
+
+        const plusDropdown = document.querySelector('[data-testid="aux-panel-plus-dropdown-trigger"]');
+        if (plusDropdown && isVisibleAmarkUiEl(plusDropdown) && now - clickedNewTabAt > 650) {
+          clickedNewTabAt = now;
+          plusDropdown.click();
+        }
+
+        if (ticks < 45) {
+          amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
+        }
+      };
+
+      amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
+    };
+
     let lastAmarkNavCid = '';
     let lastAmarkNavAt = 0;
     const navigateToConversation = (rawCid, opts) => {
@@ -10497,8 +10905,14 @@
       if (cid === lastAmarkNavCid && now - lastAmarkNavAt < 2500) return true;
       lastAmarkNavCid = cid;
       lastAmarkNavAt = now;
+      const shouldOpenAux = Boolean(opts && opts.openAuxPane);
       const targetPath = `/c/${cid}`;
-      if (window.location && window.location.pathname === targetPath) return true;
+      if (window.location && window.location.pathname === targetPath) {
+        if (shouldOpenAux) {
+          ensureAmarkOpenInAuxPane({ waitForConversationRoute: false });
+        }
+        return true;
+      }
 
       const clickSidebarRowIfPresent = () => {
         try {
@@ -10517,7 +10931,12 @@
         return false;
       };
 
-      if (clickSidebarRowIfPresent()) return true;
+      if (clickSidebarRowIfPresent()) {
+        if (shouldOpenAux) {
+          ensureAmarkOpenInAuxPane({ waitForConversationRoute: true });
+        }
+        return true;
+      }
 
       try {
         window.history.pushState({}, '', targetPath);
@@ -10533,10 +10952,285 @@
           }
         }, delay);
       }
+      if (shouldOpenAux) {
+        ensureAmarkOpenInAuxPane({ waitForConversationRoute: true });
+      }
       return true;
     };
 
     window.__ag_navigate_to_conversation = navigateToConversation;
+
+    let lastAmarkCreateReqKey = '';
+    let lastAmarkCreateReqAt = 0;
+    const createConversationFromAmark = (payload, opts) => {
+      if (!payload || typeof payload !== 'object') return false;
+      const wsName = String((opts && opts.workspaceName) || payload.workspaceName || '').trim();
+      if (opts && opts.multiWindow && !opts.fromFrame) {
+        const hasFocus = typeof document.hasFocus === 'function' && document.hasFocus();
+        const wsLower = wsName.toLowerCase();
+        const titleMatches =
+          wsLower.length > 0 &&
+          typeof document.title === 'string' &&
+          document.title.toLowerCase().includes(wsLower);
+        if (!hasFocus && !titleMatches) return false;
+      }
+      const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
+      const autoSubmit = payload.autoSubmit !== false;
+      const shouldOpenAux = payload.openAuxPane !== false;
+      const reqKey = String(payload.requestId || '').trim() || `${wsName}|${prompt.slice(0, 120)}`;
+      const now = Date.now();
+      if (reqKey === lastAmarkCreateReqKey && now - lastAmarkCreateReqAt < 3000) return true;
+      lastAmarkCreateReqKey = reqKey;
+      lastAmarkCreateReqAt = now;
+
+      const initialPathname = String((window.location && window.location.pathname) || '');
+      const initialConvoPath = /^\/c\//.test(initialPathname) ? initialPathname : '';
+      const isVisibleEl = isVisibleAmarkUiEl;
+
+      const isNewChatLabel = (str) => {
+        const s = String(str || '').trim().toLowerCase();
+        if (!s) return false;
+        return (
+          s === 'new conversation' ||
+          s === 'new chat' ||
+          s === '新建对话' ||
+          s === '新对话' ||
+          s.includes('new conversation') ||
+          s.includes('新建对话') ||
+          s.includes('opens the new conversation') ||
+          s.includes('打开此项目的新建对话')
+        );
+      };
+
+      const triggerNewConversationView = () => {
+        if (wsName) {
+          const wsLower = wsName.toLowerCase();
+          const headers = document.querySelectorAll('[data-testid="project-header"]');
+          for (let i = 0; i < headers.length; i++) {
+            const hdr = headers[i];
+            const hdrText = String(hdr.textContent || '').trim().toLowerCase();
+            if (!hdrText.includes(wsLower)) continue;
+            const row = hdr.parentElement || hdr;
+            const btns = row.querySelectorAll('button, a');
+            for (let j = 0; j < btns.length; j++) {
+              const btn = btns[j];
+              if (btn === hdr || !isVisibleEl(btn)) continue;
+              const meta = [
+                btn.getAttribute('aria-label'),
+                btn.getAttribute('title'),
+                btn.getAttribute('data-testid'),
+                btn.textContent
+              ].join(' ');
+              if (isNewChatLabel(meta) || btn.querySelector('svg')) {
+                btn.click();
+                return true;
+              }
+            }
+          }
+        }
+
+        const directSelectors = [
+          'button[data-testid="app-icon-new-conversation-button"]',
+          'a[href="/"]',
+          'a[href="/new"]',
+          'button[data-testid*="new-conversation"]',
+          'button[data-testid*="new-chat"]',
+          'a[data-testid*="new-conversation"]'
+        ];
+        for (const sel of directSelectors) {
+          const el = document.querySelector(sel);
+          if (el && isVisibleEl(el) && typeof el.click === 'function') {
+            el.click();
+            return true;
+          }
+        }
+
+        const allClickable = document.querySelectorAll('button, a');
+        for (let i = 0; i < allClickable.length; i++) {
+          const el = allClickable[i];
+          if (!isVisibleEl(el)) continue;
+          const label = el.getAttribute('aria-label') || el.getAttribute('title') || (el.textContent || '').trim();
+          if (isNewChatLabel(label)) {
+            el.click();
+            return true;
+          }
+        }
+
+        try {
+          if (window.location && window.location.pathname !== '/') {
+            window.history.pushState({}, '', '/');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      };
+
+      const findMainNewChatEditor = findMainComposerEditorEl;
+
+      const injectTextIntoEditable = (editable, text) => {
+        try {
+          editable.focus();
+        } catch (e) {}
+
+        if (editable.tagName === 'TEXTAREA' || editable.tagName === 'INPUT') {
+          try {
+            const prev = editable.value;
+            const proto =
+              editable.tagName === 'TEXTAREA'
+                ? window.HTMLTextAreaElement.prototype
+                : window.HTMLInputElement.prototype;
+            const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+            if (setter) setter.call(editable, text);
+            else editable.value = text;
+            if (editable._valueTracker && typeof editable._valueTracker.setValue === 'function') {
+              editable._valueTracker.setValue(prev);
+            }
+            editable.dispatchEvent(new Event('input', { bubbles: true }));
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        try {
+          if (!document.execCommand || !document.execCommand('selectAll')) {
+            const sel = window.getSelection?.();
+            const range = document.createRange();
+            range.selectNodeContents(editable);
+            sel?.removeAllRanges();
+            sel?.addRange(range);
+          }
+        } catch (e) {}
+
+        let handled = false;
+        try {
+          const dt = new DataTransfer();
+          dt.setData('text/plain', text);
+          const pasteEv = new ClipboardEvent('paste', {
+            clipboardData: dt,
+            bubbles: true,
+            cancelable: true
+          });
+          handled = !editable.dispatchEvent(pasteEv) || pasteEv.defaultPrevented;
+        } catch (e) {}
+
+        if (!handled) {
+          try {
+            const biEv = new InputEvent('beforeinput', {
+              inputType: 'insertText',
+              data: text,
+              bubbles: true,
+              cancelable: true
+            });
+            handled = !editable.dispatchEvent(biEv) || biEv.defaultPrevented;
+          } catch (e) {}
+        }
+
+        if (!handled) {
+          try {
+            document.execCommand?.('insertText', false, text);
+          } catch (e) {}
+        }
+        return true;
+      };
+
+      const clickSendOrPressEnter = (editable, onSent) => {
+        let attempts = 0;
+        const trySend = () => {
+          attempts += 1;
+          const scope =
+            editable.closest('.agy-home, .surface-composer, [id="antigravity.agentSidePanelInputBox"]') || document;
+          const sendBtn =
+            scope.querySelector('button[data-testid="send-button"]') ||
+            document.querySelector('button[data-testid="send-button"]');
+          if (
+            sendBtn &&
+            isVisibleEl(sendBtn) &&
+            !sendBtn.disabled &&
+            sendBtn.getAttribute('aria-disabled') !== 'true'
+          ) {
+            sendBtn.click();
+            if (typeof onSent === 'function') onSent();
+            return;
+          }
+          if (attempts < 12) {
+            setTimeout(trySend, 85);
+            return;
+          }
+          try {
+            editable.focus();
+            editable.dispatchEvent(
+              new KeyboardEvent('keydown', {
+                key: 'Enter',
+                code: 'Enter',
+                keyCode: 13,
+                which: 13,
+                bubbles: true,
+                cancelable: true
+              })
+            );
+          } catch (e) {}
+          if (typeof onSent === 'function') onSent();
+        };
+        setTimeout(trySend, 110);
+      };
+
+      triggerNewConversationView();
+
+      let pollCount = 0;
+      const pollForFreshComposer = () => {
+        pollCount += 1;
+        const pathname = String((window.location && window.location.pathname) || '');
+        const onOldConversation =
+          Boolean(initialConvoPath && pathname === initialConvoPath) && !document.querySelector('.agy-home');
+        const editable = onOldConversation ? null : findMainNewChatEditor();
+        if (editable) {
+          try {
+            editable.focus();
+          } catch (e) {}
+          if (prompt) {
+            injectTextIntoEditable(editable, prompt);
+            if (autoSubmit) {
+              clickSendOrPressEnter(editable, () => {
+                if (shouldOpenAux) {
+                  ensureAmarkOpenInAuxPane({
+                    waitForConversationRoute: true,
+                    excludeConvoPath: initialConvoPath,
+                    restoreComposerFocus: false,
+                    armHomeToConvoCarryover: false
+                  });
+                }
+              });
+            } else if (shouldOpenAux) {
+              ensureAmarkOpenInAuxPane({
+                waitForConversationRoute: false,
+                excludeConvoPath: initialConvoPath,
+                restoreComposerFocus: true,
+                armHomeToConvoCarryover: true
+              });
+            }
+          } else if (shouldOpenAux) {
+            ensureAmarkOpenInAuxPane({
+              waitForConversationRoute: false,
+              excludeConvoPath: initialConvoPath,
+              restoreComposerFocus: true,
+              armHomeToConvoCarryover: true
+            });
+          }
+          return;
+        }
+        if (pollCount < 32) {
+          setTimeout(pollForFreshComposer, 80);
+        }
+      };
+
+      setTimeout(pollForFreshComposer, 90);
+      return true;
+    };
+
+    window.__ag_amark_create_conversation = createConversationFromAmark;
+    window.__ag_ensure_amark_aux_pane = ensureAmarkOpenInAuxPane;
 
     const isChildIframeSource = (src) => {
       if (!src) return false;
@@ -10560,17 +11254,30 @@
 
     const onAmarkPostMessage = (e) => {
       const d = e && e.data;
-      if (!d || typeof d !== 'object' || d.type !== 'amark:activated-conversation') return;
-      if (!isChildIframeSource(e.source)) return;
-      navigateToConversation(d.conversationId, { fromFrame: true });
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'amark:activated-conversation') {
+        if (!isChildIframeSource(e.source)) return;
+        navigateToConversation(d.conversationId, {
+          fromFrame: true,
+          openAuxPane: d.openAuxPane !== false
+        });
+      } else if (d.type === 'amark:create-conversation') {
+        if (!isChildIframeSource(e.source)) return;
+        createConversationFromAmark(d, { fromFrame: true });
+      }
     };
     window.addEventListener('message', onAmarkPostMessage);
     window.__ag_cleanup_fns.push(() => {
+      clearAmarkAuxTimers();
       window.removeEventListener('message', onAmarkPostMessage);
       try {
         delete window.__ag_navigate_to_conversation;
+        delete window.__ag_amark_create_conversation;
+        delete window.__ag_ensure_amark_aux_pane;
       } catch (e) {
         window.__ag_navigate_to_conversation = undefined;
+        window.__ag_amark_create_conversation = undefined;
+        window.__ag_ensure_amark_aux_pane = undefined;
       }
     });
   }

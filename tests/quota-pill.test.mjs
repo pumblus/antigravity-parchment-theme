@@ -94,7 +94,8 @@ test('quota parser and renderers handle protobuf timestamps, warning tones, full
   assert.equal(snap.claude.weekly.pct, 9);
 
   assert.equal(getQuotaTone(79), 'ok');
-  assert.equal(getQuotaTone(25), 'warn');
+  assert.equal(getQuotaTone(21), 'ok');
+  assert.equal(getQuotaTone(20), 'warn');
   assert.equal(getQuotaTone(10), 'crit');
   assert.equal(getQuotaTone(0), 'crit');
 

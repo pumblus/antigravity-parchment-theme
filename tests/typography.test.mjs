@@ -18,7 +18,7 @@ const contexts = [
   ['pre', 'pre', '', 'mono'],
   ['samp', 'samp', '', 'mono'],
   ['kbd', 'kbd', '', 'sans'],
-  ['language', 'div', 'class="language-js"', 'mono'],
+  ['language', 'code', 'class="language-js"', 'mono'],
   ...['monaco-editor', 'xterm', 'file-title', 'file-path'].map(c => [c, 'div', `class="${c}"`, 'mono']),
   ...['data-path', 'data-file-path'].map(c => [c, 'div', `${c}="test.js"`, 'mono']),
   ['markdown-root', 'div', 'data-markdown-root', 'serif'],
@@ -393,7 +393,7 @@ test('typography computed v530 PDF scope, ligatures, plugin headings and neutral
   assert.equal(await get('ag-live-metrics-tooltip','position'), 'fixed');
   assert.equal(await get('ag-live-metrics-tooltip','box-shadow'), 'none');
   await page.locator('body').evaluate(el => el.classList.add('dark'));
-  assert.equal(await get('badge','background-color'), 'rgb(43, 42, 39)');
+  assert.equal(await get('badge','background-color'), 'rgb(42, 41, 38)');
   assert.equal(await get('code-heading','font-variation-settings'), 'normal');
   await page.locator('body').evaluate(el => el.removeAttribute('data-agy-font'));
   assert.equal(await get('pdf','--sdk-font-family'), 'Arial', 'SDK variables are not global when patch font scope is absent');

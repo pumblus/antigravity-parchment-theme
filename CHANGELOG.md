@@ -2,6 +2,21 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.1.7-eric.1（2026-12-02 · macOS 专用）
+
+- **选择性融合上游 `v6.1.5..v6.1.7`（`42d7c06..17cbe58`）全部 macOS 适用修复（严守零 `:has()`、零 `box-shadow` 与零非 macOS 边界）**：
+  - **Issue `#57` `/btw` 支线快照 Token 去重与标题解析（`TA_CACHE_SCHEMA_REV = 7`，`core/daemon.mjs` / `core/runtime.js`）**：单库解析期剔除 `cascade_id !== dbId` 克隆历史记录，聚合期按「主会话 → 子 Agent → `/btw` 支线」优先级全局按 `request_id` 去重，倒序解析 `parent_references` 归属父主会话并提取分叉后首条用户提问摘要，会话表区分展示 `/btw` 支线徽标与「支线提问 / Side Question」子行；
+  - **Sidecar 冷启动 / 更新后双态冷却守卫修复（`core/daemon.mjs` / `install.mjs`）**：基于 `.cache/cdp-relaunch-guard.json` 实现按通道隔离与双态冷却（主窗 CDP 连通确认后冷却由 `60s` 降至 `8s` + `3s` 稳定期、未确认维持 `60s`、5 分钟最多 3 次熔断、窗口内暂缓不误拉黑新 PID），解决客户端更新后短时间二次重启撞上冷却锁导致主题掉线；
+  - **可选 `Amark` v2 零耦合桥接与产物右键修复（`core/daemon.mjs` / `core/runtime.js`）**：维护 `focus/_theme_bridge_caps.json` 能力信标与 `_create_chat_request.json` 监听、同步 `ClipboardEvent('paste')` 根治 Lexical 提示词双次粘贴、右键「用 Amark 打开」直呼右侧 `aux_pane` 并恢复 `.md`「在编辑器中打开」共存项（未装 Amark 零开销）；
+  - **输入框语音录制红标豁免与副栏悬浮框底部避让（`core/theme.css`）**：为 `.border-b` / 底栏 `span`/`svg` 补齐 `:not(.text-red-500)` 保留录音红标原色，并将 `.agy-floating-composer-host` 上抬至 `bottom: 36px`（跳过上游 `:has()` 与 `box-shadow` 规则）。
+- **Antigravity `2.37.0` 汉化全面升级与运行时适配（`core/i18n.json` / `core/runtime.js`）**：
+  - 静态词典扩充并精修至 **`2,474` 条**（新增 `81` 条 2.37.0 缺失文案、精修 `95` 条 P0/P1/P2 错译与术语不统一、清理 `4` 条旧版高误伤碎片，零重复与零碰撞；统一 `Settings → 设置`、`Side Panel → 侧面板`、`Folders → 文件夹`、`Sidecar` 保留英文与配额用尽文案）；
+  - 清理 `SWARM_FRAME_ONLY_DICT` 全部 `30` 个与主词典重复的键，并新增 `17` 条 2.37.0 动态规则（含 `Retry loading sign-in for <name>`、市场/MCP/语音/上传/滚动像素/倒计时，及严格按 `data-testid` 作用域限定的附件 `Remove <item>` 与 `[data-testid="voice-error-tip"]` 内 `to use Voice.`）；
+  - 底部模型配额琥珀预警阈值由 `<= 25%` 对齐至 Antigravity `2.37.0` 原生 `View Usage` 标准的 `<= 20%`。
+- **AGY 官方 Plugin Themes Day-0 预适配与无主题模式加固（`scripts/build-themes.mjs` / `themes/*.json` / `core/theme.css` / `core/daemon.mjs` / `install.mjs`）**：
+  - 新增 `scripts/build-themes.mjs`（支持 `--check`）与确定性原生主题资产 `themes/parchment-{light,dark}.json`（18 `seeds` + 18 `syntax`，通过 `agy plugin validate --strict`），Sidecar 安装/升级自动同步至 `<pluginDir>/themes/` 并由 `doctor` 汇报状态；
+  - 彻底清零 `modules.theme: false` 下 `9` 处控件 CSS 孤儿 `--ag-*` 变量与 `2` 处死变量，修正 `stripThemeCssIfDisabled` 先于 Blink 优化器的顺序，并新增 Zero-CDP Idle Gate（全部注入模块关闭且无自定义资产时跳过 `cdpAutoRelaunch`）。详见 [FORK.md](FORK.md)。
+
 ## 6.1.4-eric.1（2026-12-01 · macOS 专用）
 
 - **选择性融合上游 `v6.1.4`（`42d7c06`）**：

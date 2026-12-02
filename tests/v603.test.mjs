@@ -213,7 +213,7 @@ test('v603 daemon supports compact SVG ring, Claude merged-thinking, wake-turn S
 });
 
 test('v603 i18n covers 2.35.1 dynamic rules, breadcrumb protection, subagent plural guard, and colon/ellipsis fallbacks', () => {
-  assert.equal(Object.keys(dict).length, 2397);
+  assert.equal(Object.keys(dict).length, 2474);
   const lookupCode =
     sliceBetween(runtimeSrc, '  const SWARM_FRAME_ONLY_DICT =', '  let scanBodyFn = null;') +
     '\n' +
@@ -245,7 +245,7 @@ test('v603 i18n covers 2.35.1 dynamic rules, breadcrumb protection, subagent plu
   const swarmApi = makeApi(true);
 
   // Trailing colon & bare ellipsis fallbacks
-  assert.equal(mainApi.dictLookup('Settings:'), '系统设置：');
+  assert.equal(mainApi.dictLookup('Settings:'), '设置：');
   assert.equal(mainApi.dictLookup('Thinking\u2026'), '正在思考…');
 
   // 2.35.1 dynamic templates

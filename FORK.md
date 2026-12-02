@@ -3,8 +3,8 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 版本：`6.1.4-eric.1`（macOS 专用）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简融合至 `v6.1.4` / `42d7c06`（跳过 `v6.1.0` 莫兰迪皮肤与全部非 macOS 逻辑），并非完整镜像。
+- 版本：`6.1.7-eric.1`（macOS 专用）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简融合至 `v6.1.7` / `17cbe58`（跳过 `v6.1.0` 莫兰迪皮肤、`box-shadow` 悬浮阴影、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
@@ -17,6 +17,37 @@
    - **UI 色彩、表面层级与扁平同心几何**：白天模式全面对齐官方暖羊皮纸色阶（`#F0EEE6` Ivory Medium 侧栏与托盘、`#FAF9F5` Ivory Light 主阅读区与卡片、`#E3DACC` Oat Warm 选中态、`#141413` Slate Dark 主文字、`1px solid #CCCBC8` Stone 细线分割，严守零 `#FFFFFF` 纯冷白）；移除输入框 `1.5px` 暗红蜡封外框与全部悬浮 `box-shadow` 投影，改用扁平纸张层叠与 `1px` 石色/暖墨细边三态过渡；收敛 `#D97757`（悬停 `#C6613F`）陶土色仅作用于发送主按钮，移除工具栏悬停与搜索框聚焦的陶土色装饰；Markdown 正文链接补齐常驻 `1px` 细下划线；圆角体系对齐 macOS HIG 同心梯度与超椭圆连续曲率（`corner-shape: superellipse(1.5)`：主画布/弹窗 `12px`、输入框外框 `12px` → 内卡片 `11px`、气泡/代码块/菜单外框 `10px` → 菜单高亮项 `6px`、侧栏行与搜索框 `6px`、行内代码 `4px`，同时保留底栏 `rounded-full` 胶囊与圆形主按钮纯正弧度）；黑夜模式由冷调碳黑+谷歌蓝重构为 Anthropic/Claude 暖墨黑反色体系（`#141413` Slate Dark 背景、`#191917` 侧栏、`#1F1E1C` 卡片、`1px solid #3D3D3A` 暖墨细边、`#FAF9F5` 暖象牙文字与 `#D97757` 陶土主按钮）。
 4. 保留上游全部 1740 个词条，词典扩至 1756 条（忽略大小写及弯直单引号也无重复）。选择性合入 PR 的自然文案与常用操作，保留 `Thinking → 正在思考`、更自然的反馈按钮以及新版本“取消生成”标签。`Turbo` / `Turbo mode` 统一为“完全模式（Turbo）”，避免被理解为单纯加速；工作区外访问警告明确保留凭证、密钥与提示注入风险。 `New` 使用上游新增的上下文规则：操作按钮为“新建”，模型徽标为“新”；不再用静态词条抢先覆盖。
 5. 不移植 `--sync-user`。保留已有 `user/` 文件；没有显式配置变更时，`config.json` 的内容与格式均不重写。不再因默认 `inputBoxId` 而删除整组自定义 selectors；上游运行时兼容处理仍在内存中进行。
+
+## 6.1.7-eric.1 选择性融合上游 `v6.1.5..v6.1.7` 与 Antigravity `2.37.0` 适配（2026-12-02）
+
+- **选择性移植上游 `v6.1.5..v6.1.7`（`42d7c06..17cbe58`）中全部 macOS 适用修复与改进**：
+  1. **Issue `#57`（`v6.1.7`）：`/btw` 支线提问快照库（`trajectory_type = 22`）Token 去重与标题解析（`core/daemon.mjs` / `core/runtime.js`）**：
+     - `TA_CACHE_SCHEMA_REV` 升至 `7`（触发冷热分层缓存安全重建）；`taParseGenMetadataRowToCall()` 在单库解析期拦截 `kv.cascade_id !== dbId` 的克隆父会话记录并回传 `reqId`；
+     - `taParseConversationDetailDb()` 读取 `trajectory_meta.trajectory_type` 与倒序 `parent_references`（提取 `forkParentId` / `forkStepIdx`）及分叉后首条 `step_type = 14` 用户提示词摘要（`taExtractUserStepPromptSnippet`）；
+     - `queryTokenAnalytics()` 按「主会话 → 子 Agent → `/btw` 支线」优先级维护全局 `seenRequestIds` 去重集，将 `/btw` 正确折叠归属至父主会话且不污染「子 Agent」KPI；前端会话表区分显示子 Agent 与 `/btw` 支线徽标（`含 N 条支线 (/btw)`）及 `支线提问` / `Side Question` 子行标签。
+  2. **Sidecar 冷启动 / 升级后双态冷却守卫修复（`v6.1.7` M2 适配至 macOS Sidecar，`core/daemon.mjs` / `install.mjs`）**：
+     - 保留 `.cache/cdp-relaunch-guard.json` 隔离存储边界，新增按通道隔离（`byChannel`）与双态冷却：`promoteToHost()` 确认非 iframe 主窗 CDP 连通后写入 `cdpConfirmedAtMs`，已确认接力的防抖冷却由 `60s` 降至 `8s`（且确认后至少 `3s` 稳定期），未确认仍严格维持 `60s`，并增设单通道 5 分钟最多 3 次硬熔断与冷启动窗口内暂缓（`defer`，不永久拉黑新 PID）；
+     - `install.mjs` `runRelaunch()` 同步写入按通道隔离的 `manual-cli-relaunch` 冷却记录，与 Sidecar 自动接力共享状态。
+  3. **可选 `Amark` 插件 v2 零耦合桥接与产物右键修复（`v6.1.5` `a030488` / `v6.1.6` `a76455e` / `v6.1.7` `17cbe58`，`core/daemon.mjs` / `core/runtime.js`）**：
+     - 复用既有 `amarkFocusWatchers` 维护 `focus/_theme_bridge_caps.json` 实时能力信标（`version: 2`，支持 `user/config.json` `enabled: false` 与守护进程退出时自动清理）并监听 `_create_chat_request.json`；
+     - 前端（仅在 `boot.amarkInstalled` 时挂载，未安装仍零监听、零全局变量）补齐 `ensureAmarkOpenInAuxPane` 与 `createConversationFromAmark`，采用同步 `ClipboardEvent('paste')` + `ev.defaultPrevented` 根治 Lexical 提示词双次粘贴；
+     - 修复文件胶囊右键「用 Amark 打开」：优先从 `/c/<uuid>` 提取主会话 ID、改用 `window.__ag_ensure_amark_aux_pane` 避免被宿主 `brain/` 产物预览截胡，并恢复 `.md` 文件的「在编辑器中打开」共存菜单项。
+  4. **语音录制条红标豁免与最大化副栏悬浮框底部避让（`v6.1.5` `a231ebd`，`core/theme.css`）**：
+     - 为输入框底栏 / `.border-b` 规则中的 `span`/`svg` 补齐 `:not(.text-red-500)`，保留语音录制红标原色；
+     - 将 `.agy-floating-composer-host` 统一上抬至 `bottom: 36px !important`，避让副栏插件底部状态栏。
+- **跳过（未带入）的上游变更**：
+  - 跳过 `v6.1.5` `a231ebd` 中的全部 `:not(:has(> .agy-floating-composer-shelf-wrap:not([data-open="true"])))` 规则（本分支已于 `6.0.6-eric.1` 通过零 `:has()` 方案根治展开态悬浮框顶部圆角）、全部 `.agy-floating-composer-*` `box-shadow` 立体阴影规则及 `21px` 圆角覆盖（严守 Anthropic 暖纸零 `:has()`、零 `box-shadow` 与 `12px/11px` 同心圆角规范）；
+  - 跳过上游 `/tmp/ag-cdp-relaunch-guard.json` 路径及全部 Windows/WSL/Linux 相关逻辑。
+- **Antigravity `2.37.0` 全量汉化升级、术语统一与动态规则补齐（`core/i18n.json` / `core/runtime.js`）**：
+  - 词典由 `2,397` 条更新至 **`2,474` 条**（新增 `81` 条 2.37.0 静态文案、移除 `4` 条旧版高误伤碎片词条 `when working in this project.` / `to have the agent generate a plan.` / `to be installed.` 等，精修 `95` 条 P0/P1/P2 译文；零重复键、零大小写与弯直引号碰撞）；
+  - 按审阅口径统一核心术语：`Settings → 设置`（避免与 macOS 系统设置撞名）、`Side Panel → 侧面板`、`Folders → 文件夹`、`Conversation → 对话`、`Credentials → 凭据`、`Mention → 提及`、`Sidecar` 保留英文（`Sidecar 视图` / `Sidecar 已禁用` / `与蜂群 Sidecar 断开连接，正在重试`）、两条模型配额用尽提示统一为 `该模型的配额已用尽。`；
+  - 清理 `SWARM_FRAME_ONLY_DICT` 中与主词典重复的 `30` 个键，将统一译文（如 `Blocked → 受阻`、`Not started → 未开始`）收拢进 `core/i18n.json` 并让 `RE_SWARM_CHIP_TIP` 走统一 `dictLookup()`；
+  - 新增 `17` 条 2.37.0 动态规则（覆盖插件市场搜索、插件/应用空结果、`Retry loading sign-in for <name>`、`N tools · sign in for more`、`Sign in to <name>`、MCP 工具开关与鉴权提示、浏览器滚动像素增量、`Nd Nh Nm Ns left` 倒计时、语音麦克风提示、附件上传/重试，及严格按 2.37.0 `data-testid` 作用域限定的附件 `Remove <item>` 与 `[data-testid="voice-error-tip"]` 内拆分子节点 `to use Voice.`）。
+- **Antigravity `2.37.0` 底部配额阈值对齐与官方 Plugin Themes Day-0 预适配（`scripts/build-themes.mjs` / `themes/*.json` / `core/theme.css` / `core/daemon.mjs` / `install.mjs`）**：
+  - 底部配额胶囊琥珀预警阈值由 `<= 25%` 调整为 `<= 20%`，与 Antigravity `2.37.0` 原生 `View Usage`（`<= 20%`）一致；
+  - 新增零依赖生成器 `scripts/build-themes.mjs`（支持 `--check` 漂移检测），基于 `anthropic-design/tokens.json` 确定性生成 `themes/parchment-light.json`（`Anthropic Parchment`）与 `themes/parchment-dark.json`（`Anthropic Slate`），包含完整 18 个 `seeds` 与 18 个 `syntax` 键并通过 `agy plugin validate --strict` 校验；
+  - `install.mjs` 在注册 Sidecar 插件时同步落盘 `<pluginDir>/themes/*.json`（保持 `plugin.json` 无多余 `themes` 字段，卸载时干净移除），`pack` 确定性打入 `themes/` 与 `scripts/build-themes.mjs`，`doctor` 输出 `hosting.sidecarPlugin.themes` 状态；
+  - 修复 `modules.theme: false` 下 `9` 处控件 CSS 孤儿 `--ag-*` 变量泄漏并清理 `2` 处死变量，调整 `core/daemon.mjs` 为先裁剪 `stripThemeCssIfDisabled` 再运行 `optimizeCssForBlinkBuckets()`，并新增 **Zero-CDP Idle Gate**（全部注入模块关闭且无有效 `user/custom.{css,js}` 时抑制 `cdpAutoRelaunch`，为官方放开 Plugin Themes 门控后的无感减熵做好准备）。
 
 ## 6.1.4-eric.1 选择性融合上游 `v6.1.4` 与 `model-dispatch` 外部 CLI 状态只读联动（2026-12-01）
 

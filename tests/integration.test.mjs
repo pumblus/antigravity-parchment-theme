@@ -33,7 +33,7 @@ async function fixture(t, html) {
 }
 test('core manifest matches every shipped byte', () => {
   const manifest = JSON.parse(read('core/manifest.json'));
-  assert.equal(manifest.version, '6.1.4-eric.1');
+  assert.equal(manifest.version, '6.1.7-eric.1');
   for (const [name, meta] of Object.entries(manifest.files)) {
     const bytes = fs.readFileSync(path.join(root, 'core', name));
     assert.equal(bytes.length, meta.bytes, name);
@@ -41,7 +41,7 @@ test('core manifest matches every shipped byte', () => {
   }
 });
 test('dictionary keeps upstream coverage and clear permission labels without case duplicates', () => {
-  assert.equal(Object.keys(dict).length, 2397);
+  assert.equal(Object.keys(dict).length, 2474);
   const keys = [...read('core/i18n.json').matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map(m => JSON.parse(m[1]));
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(keys.map(k => k.toLowerCase().replace(/[‘’]/g, "'"))).size, keys.length);
@@ -51,7 +51,7 @@ test('dictionary keeps upstream coverage and clear permission labels without cas
   assert.equal(Object.hasOwn(dict, 'New'), false, 'New must reach contextual translation');
   assert.equal(dict['Good Response'], '回答不错');
   assert.equal(dict['Running command >'], '正在执行命令 >');
-  assert.equal(dict['Mark Unread'], '标记为未读');
+  assert.equal(dict['Mark Unread'], '标为未读');
   assert.equal(dict['Cancel (⌃C)'], '取消生成 (⌃C)');
   assert.equal(dict['Enable Sandbox Mode'], '启用沙盒模式');
   const warning = dict[Object.keys(dict).find(key => key.startsWith('Allow the agent to automatically view'))];
@@ -85,7 +85,7 @@ test('translation units resolve exact, dynamic and permission labels safely', ()
 test('translation units preserve Turbo risk semantics and support 2.32.0 templates', () => {
   const { api } = translationUnit();
   for (const [input, expected] of [
-    ['Local Checkout', '本地'],
+    ['Local Checkout', '本地检出'],
     ['2 MCP servers failed to start', '2 个 MCP 服务器启动失败'],
     ['Uses your local clone, example', '使用本地克隆：example'],
     ['Hey Eric, what should we build today?', '嗨，Eric，今天想做点什么？'],
@@ -181,7 +181,7 @@ test('runtime translates UI while isolating user content', async t => {
   assert.equal(await page.locator('#input').inputValue(), 'Turbo');
   assert.equal(await page.locator('#input').getAttribute('placeholder'), '正在思考');
   await page.locator('#new').evaluate(el => el.textContent = 'Mark Unread');
-  await page.waitForFunction(() => document.querySelector('#new').textContent === '标记为未读');
+  await page.waitForFunction(() => document.querySelector('#new').textContent === '标为未读');
 });
 test('runtime 2.31.2 attributes and New labels preserve editable and user content', async t => {
   const page = await fixture(t, `<button class="rounded-full" id="new-action">New</button>
@@ -255,9 +255,9 @@ test('translation review audits all 32 divergent and 16 supplemental entries', (
  const review=JSON.parse(read('translation-review.json'));
  assert.equal(review.sameKeyDifferences,32);assert.equal(review.additionalKeys,16);assert.equal(review.entries.length,48);
  for(const item of review.entries)assert.equal(dict[item.key],item.chosen,item.key);
- assert.equal(Object.keys(dict).length,2397);
+ assert.equal(Object.keys(dict).length,2474);
  for(const key of ['Notice','Display'])assert.equal(dict[key],key==='Notice'?'提示':'显示');
- assert.equal(dict['At mention code block'],'引用代码块（@）');
+ assert.equal(dict['At mention code block'],'提及代码块（@）');
  assert.equal(dict['Agent response'],'Agent 回复');
  assert.equal(Object.values(dict).some(v=>v.includes('智能体')),false);
  const warning=dict[Object.keys(dict).find(k=>k.startsWith('Allow the agent to automatically view'))];
@@ -273,7 +273,7 @@ test('translation review permission presets agree across static and dynamic acce
  const exact='Agent permissions preset selector, current: Auto';
  assert.equal(translationUnit({...dict,[exact]:'私人标签'}).api.resolveAttrTranslation(exact),'私人标签');
  assert.equal(api.computeTextTranslation('Every command requires approval.',null),'每条命令都需您批准。');
- assert.equal(api.computeTextTranslation('Ask before sensitive operations.',null),'执行敏感操作前先征求您的确认。');
+ assert.equal(api.computeTextTranslation('Ask before sensitive operations.',null),'敏感操作前先征得您确认。');
  assert.equal(api.computeTextTranslation('Run all commands without restrictions.',null),'不受限制地执行所有命令。');
 });
 test('translation review distinguishes active elapsed states and queue timing', () => {

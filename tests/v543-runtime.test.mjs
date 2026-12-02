@@ -30,7 +30,7 @@ test('v543 runtime two panes receive separate payloads, one primary ID, own tool
  assert.equal(await page.locator('#ag-live-metrics-pill').getAttribute('data-ag-cascade-id'),B);
  for(const [name,label] of [['one','Alpha'],['two','Beta']]){await page.locator(`[data-pane-id="${name}"] ${pill}`).hover();await page.waitForFunction(exp=>document.getElementById('ag-live-metrics-tooltip')?.getAttribute('data-visible')==='1'&&document.getElementById('ag-live-metrics-tooltip')?.textContent===exp,label+' detail');}
  const styles=await page.locator('[data-pane-id="one"] '+pill).evaluate(el=>({font:getComputedStyle(el).fontFamily,badge:getComputedStyle(el.querySelector('.ag-sub-badge')).color}));
- assert.match(styles.font,/Anthropic Sans/);assert.equal(styles.badge,'rgb(86, 85, 79)');
+ assert.match(styles.font,/Anthropic Sans/);assert.equal(styles.badge,'rgb(61, 61, 58)');
 });
 test('v543 runtime auxiliary pane scope supports btw/subagent but never borrows another pane or user data',async t=>{
  const aux=(name,id,kind)=>`<section data-pane-id="${name}"><div data-active-tab-id="${kind}__${id}"></div><div data-testid="side-question-tab-content"><div data-testid="${kind==='subagent_convo'?'subagent':'side-question'}-tab-conversation" data-cascade-id="${id}"></div>${box()}</div></section>`;

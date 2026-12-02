@@ -2,7 +2,7 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（融合版 v6.1.4-eric.1 · macOS 专用 · AGY Plugin Sidecar 托管）：
+ * 架构特性（融合版 v6.1.7-eric.1 · macOS 专用 · AGY Plugin Sidecar 托管）：
  * 1. 动态 Node 分级：
  *    - Node >= 22.0：完整启用昼夜双模式独立主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、仿 Claude 右键浮窗卡片与 macOS 外部 IDE / 本地浏览器白名单安全桥接、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与实验性冷启动普通重载（默认关闭）及 curtainView/Swarm 适配。
  *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁底部实时会话指标胶囊（O(1) 增量尾行解析）与设置弹窗「Token 统计」增量归因分析；低版本优雅降级绝不崩溃。
@@ -159,7 +159,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261201-v6.1.4-eric.1';
+const BASE_VERSION = '20261202-v6.1.7-eric.1';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -416,7 +416,7 @@ let updateCheckState = {
 function getProcessBaseVersion() {
   const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
   const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
-  return m ? m[1] : '6.1.4-eric.1';
+  return m ? m[1] : '6.1.7-eric.1';
 }
 
 function getInstalledCurrentVersion() {
@@ -1496,10 +1496,72 @@ function readHostThemeMode() {
 // ============================================================================
 let cachedAmarkPluginState = { sig: '', installed: false, pluginDataDirs: [] };
 const amarkFocusWatchers = new Map();
+const amarkThemeBridgeCapsDirs = new Set();
 let lastDispatchedAmarkCid = '';
 let lastDispatchedAmarkAt = 0;
+let lastDispatchedCreateReqId = '';
+let lastDispatchedCreateReqAt = 0;
 
-function broadcastAmarkConversationNav(conversationId, workspaceRoot = '') {
+function writeAmarkThemeBridgeCaps(focusDir) {
+  const capsPath = path.join(focusDir, '_theme_bridge_caps.json');
+  const payload = JSON.stringify(
+    {
+      bridge: 'chuanban-antigravity-theme',
+      version: 2,
+      createConversation: true,
+      navigateConversation: true,
+      openAuxPane: true,
+      pid: process.pid,
+      updatedAt: new Date().toISOString()
+    },
+    null,
+    2
+  );
+  const tmpPath = `${capsPath}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, payload, 'utf8');
+    try {
+      fs.renameSync(tmpPath, capsPath);
+    } catch {
+      fs.writeFileSync(capsPath, payload, 'utf8');
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {}
+    }
+    amarkThemeBridgeCapsDirs.add(focusDir);
+  } catch {
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
+  }
+}
+
+function removeAmarkThemeBridgeCaps(focusDir) {
+  amarkThemeBridgeCapsDirs.delete(focusDir);
+  const capsPath = path.join(focusDir, '_theme_bridge_caps.json');
+  try {
+    if (fs.existsSync(capsPath)) {
+      fs.unlinkSync(capsPath);
+    }
+  } catch {}
+}
+
+function getCandidateAmarkFocusDirs() {
+  const home = os.homedir();
+  return [
+    path.join(home, '.gemini', 'antigravity', 'plugin_data', 'amark', 'focus'),
+    path.join(home, '.gemini', 'antigravity-insiders', 'plugin_data', 'amark', 'focus')
+  ];
+}
+
+function clearAllAmarkThemeBridgeCaps() {
+  const dirs = new Set([...amarkThemeBridgeCapsDirs, ...getCandidateAmarkFocusDirs()]);
+  for (const fDir of dirs) {
+    removeAmarkThemeBridgeCaps(fDir);
+  }
+}
+
+function broadcastAmarkConversationNav(conversationId, workspaceRoot = '', openAuxPane = false) {
   const cid = String(conversationId || '').trim();
   if (!/^[A-Za-z0-9._-]{6,128}$/.test(cid)) return;
   const now = Date.now();
@@ -1518,9 +1580,52 @@ function broadcastAmarkConversationNav(conversationId, workspaceRoot = '') {
   if (pageEntries.length === 0) return;
   const navOpts = JSON.stringify({
     workspaceName: wsName,
-    multiWindow: pageEntries.length > 1
+    multiWindow: pageEntries.length > 1,
+    openAuxPane: Boolean(openAuxPane)
   });
   const expr = `if (typeof window.__ag_navigate_to_conversation === 'function') { window.__ag_navigate_to_conversation(${JSON.stringify(cid)}, ${navOpts}); }`;
+  const tasks = pageEntries.map((entry) =>
+    entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {})
+  );
+  void Promise.allSettled(tasks);
+}
+
+function broadcastAmarkCreateConversation(req) {
+  if (!req || typeof req !== 'object') return;
+  const requestId = String(req.requestId || '').trim() || `req-${Date.now()}`;
+  const now = Date.now();
+  if (requestId === lastDispatchedCreateReqId && now - lastDispatchedCreateReqAt < 3000) return;
+  lastDispatchedCreateReqId = requestId;
+  lastDispatchedCreateReqAt = now;
+
+  const workspaceRoot = String(req.workspaceRoot || '').trim();
+  const wsName =
+    String(req.workspaceName || '').trim() ||
+    (workspaceRoot ? path.basename(workspaceRoot.replace(/[\\/]+$/, '')) : '');
+  const prompt = typeof req.prompt === 'string' ? req.prompt.slice(0, 32000) : '';
+  const autoSubmit = req.autoSubmit !== false;
+  const openAuxPane = req.openAuxPane !== false;
+
+  const pageEntries = [];
+  for (const [, entry] of attachedTargets.entries()) {
+    if (entry?.hostConfirmed && entry.type === 'page' && entry.send) {
+      pageEntries.push(entry);
+    }
+  }
+  if (pageEntries.length === 0) return;
+
+  const payloadJson = JSON.stringify({
+    requestId,
+    workspaceName: wsName,
+    prompt,
+    autoSubmit,
+    openAuxPane
+  });
+  const optsJson = JSON.stringify({
+    workspaceName: wsName,
+    multiWindow: pageEntries.length > 1
+  });
+  const expr = `if (typeof window.__ag_amark_create_conversation === 'function') { window.__ag_amark_create_conversation(${payloadJson}, ${optsJson}); }`;
   const tasks = pageEntries.map((entry) =>
     entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {})
   );
@@ -1539,7 +1644,28 @@ function consumeAmarkActivatedChatSignal(focusDir) {
     if (!rec || typeof rec !== 'object') return;
     const ageMs = rec.createdAt ? Date.now() - Date.parse(rec.createdAt) : Infinity;
     if (ageMs >= -2000 && ageMs <= 12000 && rec.conversationId) {
-      broadcastAmarkConversationNav(rec.conversationId, rec.workspaceRoot || '');
+      broadcastAmarkConversationNav(
+        rec.conversationId,
+        rec.workspaceRoot || '',
+        Boolean(rec.openAuxPane)
+      );
+    }
+  } catch {}
+}
+
+function consumeAmarkCreateChatSignal(focusDir) {
+  const sigPath = path.join(focusDir, '_create_chat_request.json');
+  try {
+    if (!fs.existsSync(sigPath)) return;
+    const raw = fs.readFileSync(sigPath, 'utf8');
+    try {
+      fs.unlinkSync(sigPath);
+    } catch {}
+    const rec = raw ? JSON.parse(raw) : null;
+    if (!rec || typeof rec !== 'object') return;
+    const ageMs = rec.createdAt ? Date.now() - Date.parse(rec.createdAt) : Infinity;
+    if (ageMs >= -2000 && ageMs <= 15000) {
+      broadcastAmarkCreateConversation(rec);
     }
   } catch {}
 }
@@ -1560,15 +1686,28 @@ function syncAmarkFocusWatchers(pluginDataDirs) {
         watcher.close();
       } catch {}
       amarkFocusWatchers.delete(fDir);
+      removeAmarkThemeBridgeCaps(fDir);
+    }
+  }
+  for (const fDir of Array.from(amarkThemeBridgeCapsDirs)) {
+    if (!desiredFocusDirs.has(fDir)) {
+      removeAmarkThemeBridgeCaps(fDir);
     }
   }
   for (const fDir of desiredFocusDirs) {
+    if (!amarkThemeBridgeCapsDirs.has(fDir)) {
+      writeAmarkThemeBridgeCaps(fDir);
+    }
     consumeAmarkActivatedChatSignal(fDir);
+    consumeAmarkCreateChatSignal(fDir);
     if (amarkFocusWatchers.has(fDir)) continue;
     try {
       const w = fs.watch(fDir, (_evt, fname) => {
         if (!fname || fname === '_activated_chat.json') {
           consumeAmarkActivatedChatSignal(fDir);
+        }
+        if (!fname || fname === '_create_chat_request.json') {
+          consumeAmarkCreateChatSignal(fDir);
         }
       });
       w.on?.('error', () => {
@@ -1586,24 +1725,34 @@ function syncAmarkFocusWatchers(pluginDataDirs) {
 function getAmarkPluginBundleState() {
   const home = os.homedir();
   const pluginManifest = path.join(home, '.gemini', 'config', 'plugins', 'amark', 'plugin.json');
+  const userCfgPath = path.join(USER_DIR, 'config.json');
   const mSig = getFileMtimeSig(pluginManifest);
   const cSig = getFileMtimeSig(HOST_CONFIG_PATH);
-  const sig = `${mSig}|${cSig}`;
+  const uSig = getFileMtimeSig(userCfgPath);
+  const cleanupFlag = typeof FORCE_CLEANUP !== 'undefined' && FORCE_CLEANUP ? '1' : '0';
+  const sig = `${mSig}|${cSig}|${uSig}|${cleanupFlag}`;
   if (sig === cachedAmarkPluginState.sig) {
     if (!RUN_ONCE && !SAFE_MODE && cachedAmarkPluginState.installed) {
       syncAmarkFocusWatchers(cachedAmarkPluginState.pluginDataDirs);
     }
     return cachedAmarkPluginState;
   }
-  if (mSig === '0:0') {
+  if (cleanupFlag === '1' || mSig === '0:0') {
     cachedAmarkPluginState = { sig, installed: false, pluginDataDirs: [] };
     syncAmarkFocusWatchers([]);
+    if (!SAFE_MODE) {
+      clearAllAmarkThemeBridgeCaps();
+    }
     return cachedAmarkPluginState;
   }
   let enabled = true;
   try {
     const hostCfg = readJsonSafe(HOST_CONFIG_PATH, {});
     if (hostCfg?.plugins?.amark?.enabled === false) {
+      enabled = false;
+    }
+    const userCfg = readJsonSafe(userCfgPath, {});
+    if (userCfg?.enabled === false) {
       enabled = false;
     }
   } catch {}
@@ -1614,7 +1763,10 @@ function getAmarkPluginBundleState() {
       ]
     : [];
   cachedAmarkPluginState = { sig, installed: enabled, pluginDataDirs };
-  if (!RUN_ONCE && !SAFE_MODE) {
+  if (!enabled && !SAFE_MODE) {
+    syncAmarkFocusWatchers([]);
+    clearAllAmarkThemeBridgeCaps();
+  } else if (!RUN_ONCE && !SAFE_MODE) {
     syncAmarkFocusWatchers(pluginDataDirs);
   }
   return cachedAmarkPluginState;
@@ -2543,6 +2695,23 @@ function rebuildBundleIfNeeded(opts = {}) {
       : Object.assign({}, readJsonSafe(path.join(CORE_DIR, 'i18n.json'), {}), userOverrideDict);
 
   const customJs = !SAFE_MODE && modules.customJs ? readTextSafe(path.join(USER_DIR, 'custom.js'), '') : '';
+  const hasCustomCssContent = Boolean(String(customCss || '').replace(/\/\*[\s\S]*?\*\//g, '').trim());
+  const hasCustomJsContent = Boolean(
+    String(customJs || '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .trim()
+  );
+  const hasCustomAssets = hasCustomCssContent || hasCustomJsContent;
+  const allInjectionModulesOff =
+    modules.theme === false &&
+    modules.i18n === false &&
+    modules.metrics === false &&
+    modules.contextMenu === false &&
+    modules.tokenAnalytics === false &&
+    modules.externalCliStatus === false;
+  activeConfig.hasCustomAssets = hasCustomAssets;
+  activeConfig.zeroCdpIdle = !FORCE_CLEANUP && enabled && allInjectionModulesOff && !hasCustomAssets;
   const runtimeTemplate = readTextSafe(path.join(CORE_DIR, 'runtime.js'), '');
   const installedEditors = modules.contextMenu !== false ? externalEditorsState.publicList : [];
 
@@ -2591,19 +2760,22 @@ function rebuildBundleIfNeeded(opts = {}) {
     /\/\* __AG_PERF_SHIELD_CONTAIN_START__ \*\/[\s\S]*?\/\* __AG_PERF_SHIELD_CONTAIN_END__ \*\//g;
   const WIDGETS_CSS_MARKER = '/* __AG_WIDGETS_CSS_START__ */';
 
-  let cssPrePerf = modules.perfShield === false ? baseCss.replace(RE_STRIP_PERF_SHIELD_CSS, '') : baseCss;
-  if (modules.perfShield === false || modules.perfShieldContain !== true) {
-    cssPrePerf = cssPrePerf.replace(RE_STRIP_PERF_SHIELD_CONTAIN_CSS, '');
-  }
-  const optimizedBaseCss = optimizeCssForBlinkBuckets(cssPrePerf);
-
   const stripThemeCssIfDisabled = (rawCss) => {
     if (modules.theme !== false) return rawCss;
     const wIdx = rawCss.indexOf(WIDGETS_CSS_MARKER);
     return wIdx >= 0 ? rawCss.slice(wIdx) : '';
   };
 
-  let pageCss = stripThemeCssIfDisabled(optimizedBaseCss);
+  let cssPreOpt = stripThemeCssIfDisabled(baseCss);
+  if (cssPreOpt) {
+    if (modules.perfShield === false) cssPreOpt = cssPreOpt.replace(RE_STRIP_PERF_SHIELD_CSS, '');
+    if (modules.perfShield === false || modules.perfShieldContain !== true) {
+      cssPreOpt = cssPreOpt.replace(RE_STRIP_PERF_SHIELD_CONTAIN_CSS, '');
+    }
+  }
+  const optimizedBaseCss = cssPreOpt && cssPreOpt.trim() ? optimizeCssForBlinkBuckets(cssPreOpt) : '';
+
+  let pageCss = optimizedBaseCss;
   if (!modules.tokenAnalytics) pageCss = pageCss.replace(RE_STRIP_TA_CSS, '');
   let pageRuntime = modules.tokenAnalytics
     ? runtimeTemplate
@@ -2654,7 +2826,7 @@ function rebuildBundleIfNeeded(opts = {}) {
   // Swarm 子 iframe 不承载设置弹窗与自定义右键浮窗，固定裁剪对应 CSS+JS 且保持同一 version 哈希
   const iframeModules = Object.assign({}, modules, { tokenAnalytics: false, quota: false, externalCliStatus: false, contextMenu: false, updateCheck: false });
   const iframePayload = Object.assign({}, bootPayload, {
-    cssText: stripThemeCssIfDisabled(optimizedBaseCss).replace(RE_STRIP_TA_CSS, '').replace(RE_STRIP_CM_CSS, ''),
+    cssText: optimizedBaseCss ? optimizedBaseCss.replace(RE_STRIP_TA_CSS, '').replace(RE_STRIP_CM_CSS, '') : '',
     modules: iframeModules,
     installedEditors: [],
     amarkInstalled: false,
@@ -2704,6 +2876,9 @@ if (!RUN_ONCE) {
     fs.writeFileSync(PID_FILE, String(process.pid), 'utf8');
     const cleanPid = () => {
       try {
+        clearAllAmarkThemeBridgeCaps();
+      } catch {}
+      try {
         if (fs.existsSync(PID_FILE) && fs.readFileSync(PID_FILE, 'utf8').trim() === String(process.pid)) {
           fs.unlinkSync(PID_FILE);
         }
@@ -2712,12 +2887,16 @@ if (!RUN_ONCE) {
     process.on('exit', cleanPid);
     process.on('SIGINT', () => {
       daemonExiting = true;
+      clearAllAmarkThemeBridgeCaps();
+      syncAmarkFocusWatchers([]);
       closeAllBrowserWatchers();
       cleanPid();
       process.exit(0);
     });
     process.on('SIGTERM', () => {
       daemonExiting = true;
+      clearAllAmarkThemeBridgeCaps();
+      syncAmarkFocusWatchers([]);
       closeAllBrowserWatchers();
       cleanPid();
       process.exit(0);
@@ -4042,7 +4221,7 @@ const TA_SLUG_LABELS = {
   'gpt-oss-20b-maas': 'GPT-OSS 20B'
 };
 
-const TA_CACHE_SCHEMA_REV = 6;
+const TA_CACHE_SCHEMA_REV = 7;
 const TA_HOT_WINDOW_MS = 7 * 86400 * 1000;
 const TA_CACHE_HOT_FILE = path.join(CACHE_DIR, 'token-analytics-hot.json');
 const TA_CACHE_COLD_FILE = path.join(CACHE_DIR, 'token-analytics-cold.json');
@@ -4354,7 +4533,23 @@ function taLoadSummariesCached(summariesDbPath, force) {
   }
 }
 
-function taParseGenMetadataRowToCall(row, { lookupTs, lookupPlanState, stepByIdx, compactionStepIndices, trajParentId, state }) {
+function taExtractUserStepPromptSnippet(payloadBuf, maxChars = 40) {
+  if (!payloadBuf) return '';
+  try {
+    const top = taParseProtoAll(payloadBuf);
+    for (const f19 of taGetAllFields(top, 19)) {
+      if (!f19?.buf) continue;
+      const sub = taParseProtoAll(f19.buf);
+      const txt = taFieldToStr(taGetField(sub, 2)).replace(/\s+/g, ' ').trim();
+      if (txt) {
+        return txt.length > maxChars ? `${txt.slice(0, maxChars - 1)}…` : txt;
+      }
+    }
+  } catch {}
+  return '';
+}
+
+function taParseGenMetadataRowToCall(row, { dbId = '', isSideQuestion = false, lookupTs, lookupPlanState, stepByIdx, compactionStepIndices, trajParentId, state }) {
   const top = taParseProtoAll(row.data);
   const chatField = taGetField(top, 1);
   if (!chatField?.buf) return null;
@@ -4368,6 +4563,13 @@ function taParseGenMetadataRowToCall(row, { lookupTs, lookupPlanState, stepByIdx
     const pair = taParseProtoAll(entry.buf);
     const k = taFieldToStr(taGetField(pair, 1));
     if (k) kv[k] = taFieldToStr(taGetField(pair, 2));
+  }
+
+  const cascadeId = String(kv.cascade_id || '').trim();
+  const reqId = String(kv.request_id || '').trim();
+  if (cascadeId && dbId && cascadeId !== dbId) {
+    if (!state.firstForeignCascadeId) state.firstForeignCascadeId = cascadeId;
+    return null;
   }
 
   const stepIndicesField = taGetField(top, 2);
@@ -4456,12 +4658,13 @@ function taParseGenMetadataRowToCall(row, { lookupTs, lookupPlanState, stepByIdx
   if (!state.firstSubagentType && subagentType) state.firstSubagentType = subagentType;
   if (inTok === 0 && cacheRead === 0 && outTok === 0) return null;
 
-  const isSubagentCall = Boolean(trajParentId || state.firstParentCascadeId || subagentType);
+  const isSubagentCall = !isSideQuestion && Boolean(trajParentId || state.firstParentCascadeId || subagentType);
   const finalModelLabel =
     isOrchestratorPlanning && !isSubagentCall ? taFormatOrchestratorModelLabel(baseLabel) : baseLabel;
 
   return {
     gIdx: row.idx,
+    reqId,
     ts,
     model: finalModelLabel,
     pool,
@@ -4537,6 +4740,32 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
         }
       } catch {}
 
+      let trajectoryType = 0;
+      try {
+        const tmRow = db.prepare('SELECT trajectory_type FROM trajectory_meta LIMIT 1').get();
+        if (tmRow && tmRow.trajectory_type != null) {
+          trajectoryType = Number(tmRow.trajectory_type) || 0;
+        }
+      } catch {}
+
+      let forkParentId = '';
+      let forkStepIdx = -1;
+      try {
+        const prefRows = db.prepare('SELECT idx, data FROM parent_references ORDER BY idx DESC').all();
+        for (const pr of prefRows) {
+          if (!pr?.data) continue;
+          const pf = taParseProtoAll(pr.data);
+          const pCid = taFieldToStr(taGetField(pf, 6)).trim();
+          if (pCid && pCid !== dbId) {
+            forkParentId = pCid;
+            forkStepIdx = Number(taGetField(pf, 2)?.v ?? -1);
+            break;
+          }
+        }
+      } catch {}
+
+      const isSideQuestion = trajectoryType === 22;
+
       const gmStat = db.prepare('SELECT COUNT(*) AS cnt, COALESCE(MAX(idx), -1) AS maxIdx FROM gen_metadata').get();
       const genCount = Number(gmStat?.cnt || 0);
       const maxGenIdx = Number(gmStat?.maxIdx ?? -1);
@@ -4546,6 +4775,10 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
           dbId,
           mtimeSec: fallbackSec,
           trajMeta: {
+            trajectoryType,
+            forkParentId,
+            firstForeignCascadeId: '',
+            sideQuestionTitle: '',
             parentId: trajParentId,
             rootId: trajRootId,
             subagentType: '',
@@ -4613,18 +4846,25 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
                 }
               : { orchestrator: false, plannerEnum: 0, execEnum: 0, inPlanPhase: false }
           };
+          let sideQuestionTitle = prevInc.sideQuestionTitle || prevParsed?.trajMeta?.sideQuestionTitle || '';
           for (const row of deltaSteps) {
             taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTimeline, planCursor);
+            if (isSideQuestion && !sideQuestionTitle && row.step_type === 14 && row.idx > forkStepIdx && row.step_payload) {
+              sideQuestionTitle = taExtractUserStepPromptSnippet(row.step_payload);
+            }
           }
           const lookupTs = taResolveStepLookup(stepTs, fallbackSec);
           const lookupPlanState = taResolvePlanStateLookup(planTimeline);
           const lineageState = {
             firstParentCascadeId: prevInc.firstParentCascadeId || '',
             firstRootCascadeId: prevInc.firstRootCascadeId || '',
-            firstSubagentType: prevInc.firstSubagentType || ''
+            firstSubagentType: prevInc.firstSubagentType || '',
+            firstForeignCascadeId: prevInc.firstForeignCascadeId || ''
           };
           for (const row of deltaGenRows) {
             const c = taParseGenMetadataRowToCall(row, {
+              dbId,
+              isSideQuestion,
               lookupTs,
               lookupPlanState,
               stepByIdx,
@@ -4650,6 +4890,10 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
             dbId,
             mtimeSec: fallbackSec,
             trajMeta: {
+              trajectoryType,
+              forkParentId,
+              firstForeignCascadeId: lineageState.firstForeignCascadeId,
+              sideQuestionTitle,
               parentId: trajParentId || lineageState.firstParentCascadeId,
               rootId: trajRootId || lineageState.firstRootCascadeId,
               subagentType: lineageState.firstSubagentType,
@@ -4670,9 +4914,11 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
               stepByIdx,
               compactionStepIndices,
               planTimeline,
+              sideQuestionTitle,
               firstParentCascadeId: lineageState.firstParentCascadeId,
               firstRootCascadeId: lineageState.firstRootCascadeId,
-              firstSubagentType: lineageState.firstSubagentType
+              firstSubagentType: lineageState.firstSubagentType,
+              firstForeignCascadeId: lineageState.firstForeignCascadeId
             }
           };
         }
@@ -4683,18 +4929,24 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
       const compactionStepIndices = new Set();
       const planTimeline = [];
       const planCursor = { cur: { orchestrator: false, plannerEnum: 0, execEnum: 0, inPlanPhase: false } };
+      let sideQuestionTitle = '';
 
       for (const row of db.prepare(`${TA_STEPS_SELECT_BASE} ORDER BY idx ASC`).all()) {
         taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTimeline, planCursor);
+        if (isSideQuestion && !sideQuestionTitle && row.step_type === 14 && row.idx > forkStepIdx && row.step_payload) {
+          sideQuestionTitle = taExtractUserStepPromptSnippet(row.step_payload);
+        }
       }
       const lookupTs = taResolveStepLookup(stepTs, fallbackSec);
       const lookupPlanState = taResolvePlanStateLookup(planTimeline);
 
       const calls = [];
-      const lineageState = { firstParentCascadeId: '', firstRootCascadeId: '', firstSubagentType: '' };
+      const lineageState = { firstParentCascadeId: '', firstRootCascadeId: '', firstSubagentType: '', firstForeignCascadeId: '' };
       const allGenRows = db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx ASC').all();
       for (const row of allGenRows) {
         const c = taParseGenMetadataRowToCall(row, {
+          dbId,
+          isSideQuestion,
           lookupTs,
           lookupPlanState,
           stepByIdx,
@@ -4725,6 +4977,10 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
         dbId,
         mtimeSec: fallbackSec,
         trajMeta: {
+          trajectoryType,
+          forkParentId,
+          firstForeignCascadeId: lineageState.firstForeignCascadeId,
+          sideQuestionTitle,
           parentId: trajParentId || lineageState.firstParentCascadeId,
           rootId: trajRootId || lineageState.firstRootCascadeId,
           subagentType: lineageState.firstSubagentType,
@@ -4745,9 +5001,11 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
           stepByIdx,
           compactionStepIndices,
           planTimeline,
+          sideQuestionTitle,
           firstParentCascadeId: lineageState.firstParentCascadeId,
           firstRootCascadeId: lineageState.firstRootCascadeId,
-          firstSubagentType: lineageState.firstSubagentType
+          firstSubagentType: lineageState.firstSubagentType,
+          firstForeignCascadeId: lineageState.firstForeignCascadeId
         }
       };
     });
@@ -5016,20 +5274,26 @@ async function queryTokenAnalytics(
   for (const parsed of parsedDbs) {
     const id = parsed.dbId;
     const sum = summaries.get(id);
-    const parentId = sum?.parentId || parsed.trajMeta.parentId || '';
+    const trajectoryType = Number(parsed.trajMeta.trajectoryType || 0);
+    const isSideQuestion = trajectoryType === 22;
+    const forkParentId = parsed.trajMeta.forkParentId || parsed.trajMeta.firstForeignCascadeId || '';
+    const baseParentId = sum?.parentId || parsed.trajMeta.parentId || '';
+    const parentId = baseParentId || (isSideQuestion ? forkParentId : '');
     const rawRoot = parsed.trajMeta.rootId || '';
     const agentName = sum?.agentName || parsed.trajMeta.subagentType || '';
-    const isSubagent = Boolean(
-      (sum && sum.nestingDepth > 0) || parentId || agentName || (rawRoot && rawRoot !== id)
-    );
+    const isSubagent =
+      !isSideQuestion &&
+      Boolean((sum && sum.nestingDepth > 0) || baseParentId || agentName || (rawRoot && rawRoot !== id));
     rawMetaById.set(id, {
       id,
       title: sum?.title || '',
+      sideQuestionTitle: parsed.trajMeta.sideQuestionTitle || '',
       source: sum?.source || 'desktop',
       agentName,
       parentId,
       rawRoot,
       isSubagent,
+      isSideQuestion,
       proj: taNormalizeProjectInfo(
         sum?.workspaceUris || parsed.trajMeta.workspaceUri || '',
         sum?.projectId || parsed.trajMeta.projectId || ''
@@ -5072,14 +5336,23 @@ async function queryTokenAnalytics(
     reg.votes.set(proj.rawBasename, (reg.votes.get(proj.rawBasename) || 0) + 1);
     if (!reg.path && proj.path) reg.path = proj.path;
 
+    let fallbackTitle = `会话 ${id.slice(0, 8)}`;
+    if (m.isSideQuestion) {
+      const sqText = m.sideQuestionTitle || `支线提问 (${id.slice(0, 8)})`;
+      fallbackTitle = rootId === id ? `[/btw] ${sqText}` : sqText;
+    } else if (m.isSubagent) {
+      fallbackTitle = `${m.agentName || 'subagent'} 子任务 (${id.slice(0, 8)})`;
+    }
+
     resolvedMetaById.set(id, {
       id,
-      title: m.title || (m.isSubagent ? `${m.agentName || 'subagent'} 子任务 (${id.slice(0, 8)})` : `会话 ${id.slice(0, 8)}`),
+      title: m.title || fallbackTitle,
       source: m.source,
       agentName: m.agentName,
-      parentId: m.parentId || (m.isSubagent && rootId !== id ? rootId : ''),
+      parentId: m.parentId || ((m.isSubagent || m.isSideQuestion) && rootId !== id ? rootId : ''),
       rootId,
       isSubagent: m.isSubagent,
+      isSideQuestion: m.isSideQuestion,
       projectKey: proj.key,
       parsed: m.parsed
     });
@@ -5104,10 +5377,23 @@ async function queryTokenAnalytics(
   const factsMap = new Map();
   const conversations = {};
   const dailyMap = new Map();
+  const seenRequestIds = new Set();
+  const metaPriority = (m) => (m.isSideQuestion ? 2 : m.isSubagent ? 1 : 0);
+  const orderedMetas = [...resolvedMetaById.values()].sort(
+    (a, b) => metaPriority(a) - metaPriority(b) || a.id.localeCompare(b.id)
+  );
   let totalCalls = 0;
 
-  for (const meta of resolvedMetaById.values()) {
-    const windowCalls = cutoffSec > 0 ? meta.parsed.calls.filter((c) => c.ts >= cutoffSec) : meta.parsed.calls;
+  for (const meta of orderedMetas) {
+    const windowCalls = [];
+    for (const c of meta.parsed.calls) {
+      if (c.reqId) {
+        if (seenRequestIds.has(c.reqId)) continue;
+        seenRequestIds.add(c.reqId);
+      }
+      if (cutoffSec > 0 && c.ts < cutoffSec) continue;
+      windowCalls.push(c);
+    }
     if (windowCalls.length === 0) continue;
 
     let lastTs = 0;
@@ -5117,7 +5403,7 @@ async function queryTokenAnalytics(
       if (c.ts > lastTs) lastTs = c.ts;
       modelSet.add(c.model);
 
-      const callIsSubagent = meta.isSubagent || Boolean(c.subagentType);
+      const callIsSubagent = !meta.isSideQuestion && (meta.isSubagent || Boolean(c.subagentType));
       const rawSubType =
         c.subagentType === 'worker' && meta.agentName ? meta.agentName : c.subagentType || meta.agentName;
       const subagentType = callIsSubagent ? rawSubType || 'subagent' : '';
@@ -5176,6 +5462,7 @@ async function queryTokenAnalytics(
       projectName: projNameByKey.get(meta.projectKey) || '未绑定项目',
       source: meta.source,
       isSubagent: meta.isSubagent,
+      isSideQuestion: meta.isSideQuestion,
       agentName: meta.agentName,
       parentId: meta.parentId,
       rootId: meta.rootId,
@@ -6809,6 +7096,9 @@ function attachTarget(target, endpoint) {
         if (entry && entry.ws === ws) {
           entry.hostConfirmed = true;
         }
+        if (target.type !== 'iframe' && typeof markChannelRelaunchCdpConfirmed === 'function') {
+          markChannelRelaunchCdpConfirmed(endpoint.channel);
+        }
         if (target.type === 'iframe') {
           const gate = shouldLogIframeTargetLifecycle(cachedPatchVersion);
           if (gate.log) {
@@ -7524,8 +7814,128 @@ async function sync() {
 function getCdpRelaunchGuardFile() {
   return path.join(CACHE_DIR, 'cdp-relaunch-guard.json');
 }
+const CDP_RELAUNCH_UNCONFIRMED_COOLDOWN_MS = 60000;
+const CDP_RELAUNCH_CONFIRMED_COOLDOWN_MS = 8000;
+const CDP_RELAUNCH_POST_CONFIRM_SETTLE_MS = 3000;
+const CDP_RELAUNCH_BURST_WINDOW_MS = 300000;
+const CDP_RELAUNCH_MAX_PER_BURST_WINDOW = 3;
 const ignoredUnflaggedHostPids = new Set();
+const deferredGuardLoggedPids = new Set();
+const confirmedGuardRelaunchAtByChannel = new Map();
 let isCdpRelaunching = false;
+
+function normalizeChannelGuardState(guard, channel) {
+  const byCh = guard && typeof guard.byChannel === 'object' && !Array.isArray(guard.byChannel) ? guard.byChannel : {};
+  const entry = byCh[channel] && typeof byCh[channel] === 'object' ? byCh[channel] : {};
+  const topChannel = String(guard?.lastChannel || '').trim().toLowerCase();
+  const topApplies = !topChannel || topChannel === 'auto' || topChannel === 'both' || topChannel === channel;
+  const topLastAt = topApplies ? Number(guard?.lastRelaunchAtMs) || 0 : 0;
+  const entryLastAt = Number(entry.lastRelaunchAtMs) || 0;
+  const lastRelaunchAtMs = Math.max(entryLastAt, topLastAt);
+  const cdpConfirmedAtMs = Number(entry.cdpConfirmedAtMs) || 0;
+  const recentRelaunchTimestamps = Array.isArray(entry.recentRelaunchTimestamps)
+    ? entry.recentRelaunchTimestamps.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0)
+    : [];
+  return {
+    lastRelaunchAtMs,
+    cdpConfirmedAtMs,
+    recentRelaunchTimestamps
+  };
+}
+
+function markChannelRelaunchCdpConfirmed(channel) {
+  if (!channel || RUN_ONCE || typeof CACHE_DIR === 'undefined') return;
+  const guardFile = getCdpRelaunchGuardFile();
+  const guard = readJsonSafe(guardFile, null);
+  if (!guard || typeof guard !== 'object') return;
+  const chState = normalizeChannelGuardState(guard, channel);
+  if (!chState.lastRelaunchAtMs || chState.cdpConfirmedAtMs > chState.lastRelaunchAtMs) {
+    confirmedGuardRelaunchAtByChannel.set(channel, chState.lastRelaunchAtMs);
+    return;
+  }
+  if (confirmedGuardRelaunchAtByChannel.get(channel) === chState.lastRelaunchAtMs) {
+    return;
+  }
+  const nowMs = Date.now();
+  const confirmedAtMs = Math.max(nowMs, chState.lastRelaunchAtMs + 1);
+  const byChannel =
+    guard.byChannel && typeof guard.byChannel === 'object' && !Array.isArray(guard.byChannel)
+      ? { ...guard.byChannel }
+      : {};
+  const prevEntry = byChannel[channel] && typeof byChannel[channel] === 'object' ? byChannel[channel] : {};
+  byChannel[channel] = {
+    ...prevEntry,
+    lastRelaunchAtMs: chState.lastRelaunchAtMs,
+    cdpConfirmedAtMs: confirmedAtMs,
+    recentRelaunchTimestamps: chState.recentRelaunchTimestamps.filter(
+      (ts) => ts <= nowMs + 5000 && nowMs - ts < CDP_RELAUNCH_BURST_WINDOW_MS
+    )
+  };
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    fs.writeFileSync(guardFile, `${JSON.stringify({ ...guard, byChannel }, null, 2)}\n`, 'utf8');
+    confirmedGuardRelaunchAtByChannel.set(channel, chState.lastRelaunchAtMs);
+  } catch {}
+}
+
+function evaluateCdpRelaunchGuard(guard, channel, pid, nowMs, remainingWindowMs) {
+  const handledPids = Array.isArray(guard?.handledPids)
+    ? guard.handledPids.map((n) => Number(n)).filter(Boolean)
+    : [];
+  if (handledPids.includes(pid)) {
+    return {
+      action: 'exempt',
+      reason: 'handled-pid',
+      remainingCooldownMs: 0,
+      detail: `handledPids contains PID ${pid}`
+    };
+  }
+
+  const chState = normalizeChannelGuardState(guard, channel);
+  const recentBurst = chState.recentRelaunchTimestamps.filter(
+    (ts) => ts <= nowMs + 5000 && nowMs - ts < CDP_RELAUNCH_BURST_WINDOW_MS
+  );
+  if (recentBurst.length >= CDP_RELAUNCH_MAX_PER_BURST_WINDOW) {
+    return {
+      action: 'exempt',
+      reason: 'burst-limit',
+      remainingCooldownMs: CDP_RELAUNCH_BURST_WINDOW_MS,
+      detail: `recentRelaunchesIn5m=${recentBurst.length}/${CDP_RELAUNCH_MAX_PER_BURST_WINDOW}`
+    };
+  }
+
+  if (chState.lastRelaunchAtMs > 0) {
+    const deltaMs = nowMs - chState.lastRelaunchAtMs;
+    const confirmedAfterLast = chState.cdpConfirmedAtMs > chState.lastRelaunchAtMs;
+    let remainingCooldownMs = 0;
+    if (confirmedAfterLast) {
+      const remSinceRelaunch = CDP_RELAUNCH_CONFIRMED_COOLDOWN_MS - deltaMs;
+      const remSinceConfirm = CDP_RELAUNCH_POST_CONFIRM_SETTLE_MS - (nowMs - chState.cdpConfirmedAtMs);
+      remainingCooldownMs = Math.max(remSinceRelaunch, remSinceConfirm);
+    } else {
+      remainingCooldownMs = CDP_RELAUNCH_UNCONFIRMED_COOLDOWN_MS - deltaMs;
+    }
+
+    if (remainingCooldownMs > 0) {
+      if (Number.isFinite(remainingWindowMs) && remainingCooldownMs + 500 < remainingWindowMs) {
+        return {
+          action: 'defer',
+          reason: confirmedAfterLast ? 'confirmed-cooldown-defer' : 'unconfirmed-cooldown-defer',
+          remainingCooldownMs,
+          detail: `lastRelaunchDeltaMs=${deltaMs}, confirmed=${confirmedAfterLast}, remainingCooldownMs=${remainingCooldownMs}`
+        };
+      }
+      return {
+        action: 'exempt',
+        reason: confirmedAfterLast ? 'confirmed-cooldown' : 'unconfirmed-cooldown',
+        remainingCooldownMs,
+        detail: `lastRelaunchDeltaMs=${deltaMs}, confirmed=${confirmedAfterLast}, remainingCooldownMs=${remainingCooldownMs}`
+      };
+    }
+  }
+
+  return { action: 'allow', reason: 'ok', remainingCooldownMs: 0, detail: '' };
+}
 
 function parseMacPsEtimeSec(raw) {
   const s = String(raw || '').trim();
@@ -7642,6 +8052,22 @@ async function probeRunningMacHostProcessesAsync(channelMode = 'auto') {
   });
 }
 
+function isZeroCdpIdleGateActive(cfg = activeConfig) {
+  if (!cfg || !cfg.enabled) return false;
+  if (typeof FORCE_CLEANUP !== 'undefined' && FORCE_CLEANUP) return false;
+  if (cfg.zeroCdpIdle === true) return true;
+  const m = cfg.modules || {};
+  const allInjectionModulesOff =
+    m.theme === false &&
+    m.i18n === false &&
+    m.metrics === false &&
+    m.contextMenu === false &&
+    m.tokenAnalytics === false &&
+    m.externalCliStatus === false;
+  if (!allInjectionModulesOff) return false;
+  return cfg.hasCustomAssets !== true;
+}
+
 async function maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels = null, opts = {}) {
   if (
     SAFE_MODE ||
@@ -7650,6 +8076,7 @@ async function maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels = nul
     isCdpRelaunching ||
     !activeConfig.enabled ||
     activeConfig.modules?.cdpAutoRelaunch === false ||
+    isZeroCdpIdleGateActive(activeConfig) ||
     typeof spawn !== 'function' ||
     typeof path === 'undefined' ||
     typeof ROOT_DIR === 'undefined' ||
@@ -7692,11 +8119,23 @@ async function maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels = nul
 
     const guard = readJsonSafe(getCdpRelaunchGuardFile(), {});
     const handledPids = Array.isArray(guard.handledPids) ? guard.handledPids.map((n) => Number(n)).filter(Boolean) : [];
-    const lastAt = Number(guard.lastRelaunchAtMs) || 0;
-    if (handledPids.includes(proc.pid) || Date.now() - lastAt < 60000) {
+    const nowMs = Date.now();
+    const remainingWindowMs = Math.max(0, (maxWindowSec - proc.elapsedSec) * 1000);
+    const guardEval = evaluateCdpRelaunchGuard(guard, proc.channel, proc.pid, nowMs, remainingWindowMs);
+    if (guardEval.action === 'defer') {
+      if (!deferredGuardLoggedPids.has(proc.pid)) {
+        deferredGuardLoggedPids.add(proc.pid);
+        console.log(
+          `[Antigravity Daemon] Deferring cold-start CDP handoff for ${proc.channel} PID ${proc.pid}: ${guardEval.reason} (${guardEval.detail})`
+        );
+      }
+      continue;
+    }
+    if (guardEval.action === 'exempt') {
       ignoredUnflaggedHostPids.add(proc.pid);
+      deferredGuardLoggedPids.delete(proc.pid);
       console.log(
-        `[Antigravity Daemon] Cold-start CDP handoff skipped for ${proc.channel} PID ${proc.pid}: cooldown (${Math.round((Date.now() - lastAt) / 1000)}s)`
+        `[Antigravity Daemon] Cold-start CDP handoff skipped for ${proc.channel} PID ${proc.pid}: guard ${guardEval.reason} (${guardEval.detail}). Run \`node ${installScript} relaunch\` when idle.`
       );
       continue;
     }
@@ -7704,14 +8143,35 @@ async function maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels = nul
     isCdpRelaunching = true;
     try {
       ignoredUnflaggedHostPids.add(proc.pid);
+      deferredGuardLoggedPids.delete(proc.pid);
+      confirmedGuardRelaunchAtByChannel.delete(proc.channel);
       fs.mkdirSync(CACHE_DIR, { recursive: true });
+      const relaunchNowMs = Date.now();
+      const reason = proc.hasUpdatedFlag ? 'cold-start-post-update' : 'cold-start-unflagged';
+      const prevByChannel =
+        guard && typeof guard.byChannel === 'object' && !Array.isArray(guard.byChannel) ? { ...guard.byChannel } : {};
+      const prevChState = normalizeChannelGuardState(guard, proc.channel);
+      const nextRecent = [
+        ...prevChState.recentRelaunchTimestamps.filter(
+          (ts) => ts <= relaunchNowMs + 5000 && relaunchNowMs - ts < CDP_RELAUNCH_BURST_WINDOW_MS
+        ),
+        relaunchNowMs
+      ];
+      prevByChannel[proc.channel] = {
+        lastRelaunchAtMs: relaunchNowMs,
+        lastOldPid: proc.pid,
+        cdpConfirmedAtMs: 0,
+        reason,
+        recentRelaunchTimestamps: nextRecent
+      };
       const nextGuard = {
-        lastRelaunchAtMs: Date.now(),
+        lastRelaunchAtMs: relaunchNowMs,
         lastChannel: proc.channel,
         lastOldPid: proc.pid,
-        reason: proc.hasUpdatedFlag ? 'cold-start-post-update' : 'cold-start-unflagged',
+        reason,
         walNote: walCheck.reason,
-        handledPids: Array.from(new Set([...handledPids.slice(-15), proc.pid]))
+        handledPids: Array.from(new Set([...handledPids.slice(-15), proc.pid])),
+        byChannel: prevByChannel
       };
       try {
         fs.writeFileSync(getCdpRelaunchGuardFile(), `${JSON.stringify(nextGuard, null, 2)}\n`, 'utf8');
