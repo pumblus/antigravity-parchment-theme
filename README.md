@@ -57,7 +57,7 @@
   - 正常点击官方图标启动或 AGY 自动更新重启后，若未带本地 CDP 端口且处于安全空闲冷启动窗口（4 重守卫 + 双态冷却），自动接力补齐 `--remote-debugging-port=0` 续接换肤（可随时通过 `modules.cdpAutoRelaunch: false` 关闭）。
 - **独立官方标准 MCP App（Token Analytics & Usage，零 CDP DOM 侵入）**：
   - 完整从主窗口 CDP 层剥离约 4,100 行注入代码，改以独立 MCP Server + 自包含 `app.html` 提供多维 Token 统计、`/btw` 支线去重折叠、冷热双层 SQLite 缓存（存至 `${PLUGIN_DATA}`）、离线 API 估价（支持 `user/config.json` `tokenPricing`）与 `model-dispatch` 外部 CLI 状态面板；
-  - 暴露 `open_token_analytics` 工具并挂载 Antigravity 原生 `global`（侧栏/全局）与 `aux_pane`（右侧分栏）双入口，无须侵入设置弹窗 DOM。
+  - 暴露 `open_usage` 工具并挂载 Antigravity 原生 `global`（侧栏/全局）与 `aux_pane`（右侧分栏）双入口，无须侵入设置弹窗 DOM。
 - **昼夜暖调双模式 + `themeColors`/`editorialCss` 细粒度拆层**：
   - **白天模式**：单一精调 Anthropic 官方标准暖羊皮纸配色（侧栏 `#F0EEE6` / 阅读区 `#FAF9F5` / 选中 `#E3DACC` / 暖墨字 `#141413` / `1px` 石色细边 `#CCCBC8`），零 `#FFFFFF`、零投影，支持 `themeVars` 与 `user/custom.css` 微调。
   - **黑夜模式**：随客户端深色模式切换为暖墨黑反色配色（主背景 `#141413` / 侧栏 `#191917` / 卡片 `#1F1E1C` / 细边 `#3D3D3A` / 文字 `#FAF9F5`）。

@@ -667,12 +667,20 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   const toolsRes = await client.request('tools/list');
   const byName = new Map(toolsRes.tools.map((tool) => [tool.name, tool]));
   assert.deepEqual([...byName.keys()].sort(), [
-    'get_external_cli_status',
-    'open_token_analytics',
-    'query_token_analytics'
+    'cli_status',
+    'open_usage',
+    'query_usage'
   ]);
+  for (const tool of toolsRes.tools) {
+    const qualified = `mcp_antigravity-parchment-theme_ta_${tool.name}`;
+    assert.match(
+      qualified,
+      /^[a-zA-Z0-9_-]{1,64}$/,
+      `Qualified MCP tool name "${qualified}" (${qualified.length} chars) must stay <= 64 chars`
+    );
+  }
 
-  const openTool = byName.get('open_token_analytics');
+  const openTool = byName.get('open_usage');
   assert.equal(openTool._meta?.ui?.resourceUri, 'ui://token-analytics/app.html');
   const entrypoints = openTool._meta?.['com.google.antigravity/ui']?.entrypoints || [];
   assert.deepEqual(entrypoints, [
@@ -681,18 +689,18 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   ]);
   assert.ok(!openTool.inputSchema.required || openTool.inputSchema.required.length === 0);
 
-  assert.deepEqual(byName.get('query_token_analytics')._meta?.ui?.visibility, ['app']);
-  assert.deepEqual(byName.get('get_external_cli_status')._meta?.ui?.visibility, ['app']);
+  assert.deepEqual(byName.get('query_usage')._meta?.ui?.visibility, ['app']);
+  assert.deepEqual(byName.get('cli_status')._meta?.ui?.visibility, ['app']);
 
-  // 4. tools/call open_token_analytics with empty {} (entrypoint launch contract)
+  // 4. tools/call open_usage with empty {} (entrypoint launch contract)
   const openRes = await client.request('tools/call', {
-    name: 'open_token_analytics',
+    name: 'open_usage',
     arguments: {}
   });
   assert.ok(!openRes.isError);
   assert.match(openRes.content[0].text, /Token Analytics \(30d\):/);
   const openPayloadBytes = Buffer.byteLength(JSON.stringify(openRes), 'utf8');
-  assert.ok(openPayloadBytes < 64 * 1024, `open_token_analytics result (${openPayloadBytes}B) must stay compact << 1 MiB`);
+  assert.ok(openPayloadBytes < 64 * 1024, `open_usage result (${openPayloadBytes}B) must stay compact << 1 MiB`);
   assert.equal(openRes.structuredContent.stats.totalCalls, 4, 'must count 2 parent + 1 /btw + 1 cold = 4 unique calls');
   assert.equal(openRes.structuredContent.hasCustomPricing, true);
 
@@ -706,9 +714,9 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   assert.equal(Object.keys(hotObj.entries).length, 2, 'hot tier holds parent + /btw DBs');
   assert.equal(Object.keys(coldObj.entries).length, 1, 'cold tier holds >7d DB');
 
-  // 5. tools/call query_token_analytics (warm cache hit!)
+  // 5. tools/call query_usage (warm cache hit!)
   const queryWarm = await client.request('tools/call', {
-    name: 'query_token_analytics',
+    name: 'query_usage',
     arguments: { days: 365, force: false }
   });
   assert.ok(!queryWarm.isError);
@@ -745,18 +753,18 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   assert.equal(coldFact.pool, 'Claude', 'GPT-OSS 120B must classify into Claude & GPT pool');
   assert.ok(Math.abs(coldFact.costUsd - 1.6) < 1e-6, `expected $1.60 custom API cost, got ${coldFact.costUsd}`);
 
-  // 6. tools/call query_token_analytics with force: 'hard' bypasses cache
+  // 6. tools/call query_usage with force: 'hard' bypasses cache
   const queryHard = await client.request('tools/call', {
-    name: 'query_token_analytics',
+    name: 'query_usage',
     arguments: { days: 365, force: 'hard' }
   });
   assert.equal(queryHard.structuredContent.stats.cacheHits, 0);
   assert.equal(queryHard.structuredContent.stats.cacheMisses, 3);
   assert.equal(queryHard.structuredContent.stats.totalCalls, 4);
 
-  // 7. tools/call get_external_cli_status
+  // 7. tools/call cli_status
   const extRes = await client.request('tools/call', {
-    name: 'get_external_cli_status',
+    name: 'cli_status',
     arguments: {}
   });
   assert.ok(!extRes.isError);

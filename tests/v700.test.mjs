@@ -114,7 +114,9 @@ globalThis.api = {
   buildDistZip,
   sha256File,
   assertTargetContained,
-  resolveMcpAppNodeCommand
+  resolveMcpAppNodeCommand,
+  isThemeStyleExpected,
+  evaluateLiveInjectionOk
 };
 `;
   vm.runInContext(code, ctx);
@@ -467,14 +469,14 @@ test('v700 unified plugin: Sidecar registration stages themes + MCP App + mcp_co
   }
 
   const mcpCfg = JSON.parse(fs.readFileSync(res.mcpConfigPath, 'utf8'));
-  const srv = mcpCfg.mcpServers['token-analytics'];
+  const srv = mcpCfg.mcpServers.ta;
   assert.ok(srv && typeof srv.command === 'string' && srv.command.length > 0);
   assert.deepEqual(srv.args, ['${PLUGIN_ROOT}/mcp/token-analytics/server.mjs', '--data-dir=${PLUGIN_DATA}']);
 
   // doctor / inspectHostingState reports hosting.sidecarPlugin.mcpApp
   const hosting = h.api.inspectHostingState(h.target, h.home);
   assert.equal(hosting.sidecarPlugin.mcpApp.ready, true);
-  assert.equal(hosting.sidecarPlugin.mcpApp.serverName, 'token-analytics');
+  assert.equal(hosting.sidecarPlugin.mcpApp.serverName, 'ta');
   assert.deepEqual([...hosting.sidecarPlugin.mcpApp.files], ['app.html', 'engine.mjs', 'server.mjs']);
 
   // Validate full unified plugin dir (plugin.json + themes/ + mcp_config.json + mcp/token-analytics/ + sidecars/) with agy CLI
@@ -596,5 +598,27 @@ test('v700 security & Insiders host: assertTargetContained rejects mcp/ symlink 
   const resolved2 = hInsiders.api.resolveMcpAppNodeCommand(h.home);
   assert.equal(resolved2.command, fakeSharedHelper);
   assert.deepEqual({ ...resolved2.env }, { ELECTRON_RUN_AS_NODE: '1' });
+
+  // 3) doctor/verify ok logic respects modules.theme: false & themeColors/editorialCss both false
+  const cfgDir = path.join(h.tmp, 'target-theme-off', 'user');
+  fs.mkdirSync(cfgDir, { recursive: true });
+  const cfgTarget = path.dirname(cfgDir);
+  assert.equal(h.api.isThemeStyleExpected(cfgTarget), true, 'missing config expects theme style');
+  fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify({ enabled: true, modules: { theme: false, i18n: true } }));
+  assert.equal(h.api.isThemeStyleExpected(cfgTarget), false, 'modules.theme: false does not expect #ag-custom-fonts');
+  assert.equal(
+    h.api.evaluateLiveInjectionOk({ reachable: true, state: { bodyReady: true, version: '20261202-v7.0.0-eric.1', hasStyle: false } }, false),
+    true,
+    'doctor/verify should report ok=true when theme is intentionally disabled and runtime is injected'
+  );
+  assert.equal(
+    h.api.evaluateLiveInjectionOk({ reachable: true, state: { bodyReady: true, version: '20261202-v7.0.0-eric.1', hasStyle: false } }, true),
+    false,
+    'doctor/verify must still require hasStyle when theme is expected'
+  );
+  fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify({ enabled: true, modules: { themeColors: false, editorialCss: true } }));
+  assert.equal(h.api.isThemeStyleExpected(cfgTarget), true, 'editorialCss=true still expects #ag-custom-fonts');
+  fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify({ enabled: true, modules: { themeColors: false, editorialCss: false } }));
+  assert.equal(h.api.isThemeStyleExpected(cfgTarget), false, 'both themeColors & editorialCss false does not expect #ag-custom-fonts');
 });
 

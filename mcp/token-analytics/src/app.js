@@ -1797,7 +1797,7 @@ function syncExtCliPollTimer() {
 async function fetchExtCliStatus() {
   if (!dataState.connected) return;
   try {
-    const res = await app.callServerTool({ name: 'get_external_cli_status', arguments: {} });
+    const res = await app.callServerTool({ name: 'cli_status', arguments: {} });
     const snap = res?.structuredContent;
     if (snap && typeof snap === 'object' && Array.isArray(snap.workers)) {
       dataState.extCli = snap;
@@ -1818,7 +1818,7 @@ async function fetchAnalytics(force = false) {
   renderPanel();
   try {
     const res = await app.callServerTool({
-      name: 'query_token_analytics',
+      name: 'query_usage',
       arguments: {
         days: 365,
         force,

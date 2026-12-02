@@ -172,7 +172,7 @@ async function main() {
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
       {
-        name: 'open_token_analytics',
+        name: 'open_usage',
         title: 'Token Analytics',
         description:
           'Open the Token Analytics & Usage dashboard (offline read-only local SQLite scan, API cost estimate, /btw side-question breakdown, and external CLI worker status). All arguments are optional.',
@@ -211,7 +211,7 @@ async function main() {
         }
       },
       {
-        name: 'query_token_analytics',
+        name: 'query_usage',
         title: 'Query Token Analytics',
         description: 'App-only tool returning the full offline Token Analytics dataset from local SQLite conversation DBs.',
         inputSchema: {
@@ -242,7 +242,7 @@ async function main() {
         }
       },
       {
-        name: 'get_external_cli_status',
+        name: 'cli_status',
         title: 'Get External CLI Status',
         description: 'App-only tool returning read-only model-dispatch external CLI worker status.',
         inputSchema: {
@@ -267,7 +267,7 @@ async function main() {
         : {};
 
     try {
-      if (name === 'open_token_analytics') {
+      if (name === 'open_usage') {
         const rangeDays = Number.isInteger(args.days) && args.days > 0 ? Math.min(365, args.days) : 30;
         const reqChannel = args.channel === 'insiders' ? 'insiders' : cli.channel;
         const payload = await engine.queryTokenAnalytics({
@@ -282,7 +282,7 @@ async function main() {
         };
       }
 
-      if (name === 'query_token_analytics') {
+      if (name === 'query_usage') {
         const maxDays = Number.isInteger(args.days) && args.days > 0 ? args.days : 365;
         const force = args.force === 'hard' ? 'hard' : Boolean(args.force);
         const reqChannel = args.channel === 'insiders' ? 'insiders' : cli.channel;
@@ -302,7 +302,7 @@ async function main() {
         };
       }
 
-      if (name === 'get_external_cli_status') {
+      if (name === 'cli_status') {
         const snap = engine.getExternalCliStatus();
         return {
           content: [

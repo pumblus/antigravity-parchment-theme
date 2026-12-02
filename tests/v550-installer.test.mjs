@@ -60,8 +60,9 @@ test('v550 daemon ignores malformed recorded ports rather than throwing HTTP ran
 });
 test('v550 doctor distinguishes source integrity from real injected-host readiness', () => {
  const doctor=source.slice(source.indexOf('async function runDoctor('),source.indexOf('function copyDirRecursive('));
- assert.match(doctor,/ok: Boolean\(env.nodeBasicOk && integrity.ok && live.state\?\.hasStyle && live.state\?\.bodyReady\)/);
- assert.match(doctor,/coreReady:/);assert.match(doctor,/injectionReady:/);
+ assert.match(doctor,/const injectionReady = evaluateLiveInjectionOk\(live, themeExpected\);/);
+ assert.match(doctor,/ok: Boolean\(env\.nodeBasicOk && integrity\.ok && injectionReady\)/);
+ assert.match(doctor,/coreReady:/);assert.match(doctor,/injectionReady/);
 });
 test('v550 auto diagnostics continue past unrelated first endpoint to verified host', async () => {
  const start=source.indexOf('async function inspectLiveWindow(');

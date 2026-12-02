@@ -660,6 +660,7 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
                   version: window.__ag_patch_version || null,
                   bodyReady: window.__ag_body_ready === true,
                   hasStyle: !!document.getElementById('ag-custom-fonts'),
+                  hasWidgetStyle: !!document.getElementById('ag-ui-widgets'),
                   hasUserStyle: !!document.getElementById('antigravity-user-custom-style'),
                   preset: document.documentElement ? document.documentElement.getAttribute('data-ag-preset') : null,
                   themeMode: document.documentElement ? document.documentElement.getAttribute('data-ag-theme-mode') : null,
@@ -706,7 +707,7 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
     const cleanState = { ...rawState };
     delete cleanState.__isHost;
     if (isHost) {
-      if (cleanState.hasStyle === true) {
+      if (cleanState.hasStyle === true || Boolean(cleanState.version)) {
         selected = { page: candidate, state: cleanState };
         break;
       }
@@ -814,6 +815,29 @@ function inspectSourceSync(sourceDir, targetDir) {
   }
 }
 
+function isThemeStyleExpected(targetDir) {
+  const userConfigPath = path.join(targetDir, 'user', 'config.json');
+  try {
+    if (!fs.existsSync(userConfigPath)) return true;
+    const cfg = JSON.parse(fs.readFileSync(userConfigPath, 'utf8'));
+    if (!cfg || typeof cfg !== 'object') return true;
+    if (cfg.enabled === false) return false;
+    const mods = cfg.modules && typeof cfg.modules === 'object' ? cfg.modules : {};
+    if (mods.theme === false) return false;
+    if (mods.themeColors === false && mods.editorialCss === false) return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function evaluateLiveInjectionOk(live, themeExpected = true) {
+  if (!live || !live.reachable || !live.state) return false;
+  if (live.state.bodyReady !== true || !live.state.version) return false;
+  if (themeExpected && live.state.hasStyle !== true) return false;
+  return true;
+}
+
 async function runDoctor() {
   const channel = getArg('--channel', 'auto');
   const targetDir = path.resolve(getArg('--target-dir', resolveDefaultTargetDir()));
@@ -821,11 +845,14 @@ async function runDoctor() {
   const integrity = verifyCoreIntegrity(targetDir);
   const sourceSync = inspectSourceSync(__dirname, targetDir);
   const live = await inspectLiveWindow(env);
+  const themeExpected = isThemeStyleExpected(targetDir);
+  const injectionReady = evaluateLiveInjectionOk(live, themeExpected);
 
   const report = {
-    ok: Boolean(env.nodeBasicOk && integrity.ok && live.state?.hasStyle && live.state?.bodyReady),
+    ok: Boolean(env.nodeBasicOk && integrity.ok && injectionReady),
     coreReady: Boolean(env.nodeBasicOk && integrity.ok),
-    injectionReady: Boolean(live.state?.hasStyle && live.state?.bodyReady),
+    injectionReady,
+    themeExpected,
     node: {
       version: env.nodeVer,
       execPath: process.execPath,
@@ -1153,7 +1180,7 @@ function inspectStagedMcpApp(mcpConfigPath, mcpTokenAnalyticsDir) {
   try {
     if (fs.existsSync(mcpConfigPath)) {
       const parsed = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
-      const srv = parsed?.mcpServers?.['token-analytics'];
+      const srv = parsed?.mcpServers?.ta;
       if (srv && typeof srv.command === 'string' && Array.isArray(srv.args)) {
         hasServerConfig = true;
         command = srv.command;
@@ -1170,7 +1197,7 @@ function inspectStagedMcpApp(mcpConfigPath, mcpTokenAnalyticsDir) {
   return {
     configPath: mcpConfigPath,
     dir: mcpTokenAnalyticsDir,
-    serverName: 'token-analytics',
+    serverName: 'ta',
     command,
     files,
     ready: hasServerConfig && files.length === MCP_TOKEN_ANALYTICS_RUNTIME_FILES.length
@@ -1310,7 +1337,7 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
       JSON.stringify(
         {
           mcpServers: {
-            'token-analytics': serverEntry
+            ta: serverEntry
           }
         },
         null,
@@ -1815,12 +1842,14 @@ async function runVerify() {
   spawnSync(process.execPath, daemonArgs, { stdio: 'inherit' });
   const env = await detectEnvironment(channel);
   const live = await inspectLiveWindow(env);
-  const ok = Boolean(live.reachable && live.state?.hasStyle && live.state?.bodyReady);
+  const themeExpected = isThemeStyleExpected(targetDir);
+  const ok = evaluateLiveInjectionOk(live, themeExpected);
   console.log(
     JSON.stringify(
       {
         ok,
         version: live.state?.version || null,
+        themeExpected,
         themeStyle: Boolean(live.state?.hasStyle),
         safeMode,
         channel,

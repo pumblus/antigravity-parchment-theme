@@ -40,6 +40,6 @@ test('v542 diagnostics URL gate rejects localhost-prefix spoofing and credential
   for(const url of ['http://localhost.evil.test/','http://127.0.0.10/','http://localhost@evil.test/','http://user@localhost/','file:///tmp/index.html','bad']) assert.equal(h.allowed(url),false,url);
 });
 test('v542 verify success requires actual injected host and body, not no-target result', () => {
-  assert.match(source,/const ok = Boolean\(live\.reachable && live\.state\?\.hasStyle && live\.state\?\.bodyReady\)/);
+  assert.match(source,/const ok = evaluateLiveInjectionOk\(live, themeExpected\);/);
   assert.doesNotMatch(fn('async function runVerify(', '\nasync function'),/live\.pages === 0/);
 });

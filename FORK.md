@@ -30,7 +30,7 @@
   - 彻底清除主窗口 CDP 层的设置弹窗 Token 统计 DOM 注入、SQLite 全量解析引擎、冷热磁盘缓存与 `__agRequestTokenAnalytics` 绑定（完整保留主窗口底部实时指标胶囊、模型配额斜杠与双列卡、`model-dispatch` 外部 CLI 状态徽标、设置外观 `[EN | 中文]` 切换与仿 Claude 紧凑右键浮窗）；
   - 新增零外部 `node_modules` 依赖的独立 MCP App 运行时产物（3 文件：`mcp/token-analytics/server.mjs` `276.1 KiB`、`engine.mjs` `72.0 KiB`、`app.html` `732.4 KiB`，由 `scripts/build-mcp-app.mjs` 确定性构建并支持 `--check` 漂移检测）：
     - 完整承接本机只读 `node:sqlite` 全量增量分析（`TA_CACHE_SCHEMA_REV = 7`、`/btw` `trajectory_type === 22` 去重与父会话折叠、热/冷两级缓存写入 `${PLUGIN_DATA}`、离线 API 费率估价 + 只读 `user/config.json` `tokenPricing` 覆盖、外部 `model-dispatch` CLI 只读探针）；
-    - 注册标准 MCP App 资源 `ui://token-analytics/app.html`（`text/html;profile=mcp-app`）、工具 `open_token_analytics`（挂载 AGY 原生 `global` 与 `aux_pane` 双入口）及前端专用工具 `query_token_analytics` / `get_external_cli_status`；UI 严守 Anthropic 暖羊皮纸 / Slate Dark 扁平无阴影零 `#FFFFFF` 规范并继承宿主主题变量。
+    - 注册标准 MCP App 资源 `ui://token-analytics/app.html`（`text/html;profile=mcp-app`）、工具 `open_usage`（挂载 AGY 原生 `global` 与 `aux_pane` 双入口）及前端专用工具 `query_usage` / `cli_status`；UI 严守 Anthropic 暖羊皮纸 / Slate Dark 扁平无阴影零 `#FFFFFF` 规范并继承宿主主题变量。
 - **2. 彻底移除应用内热更新抽屉与 OTA 状态机（回归 `git pull && node install.mjs install`）**：
   - 从 `core/theme.css`、`core/runtime.js`、`core/daemon.mjs` 与 `install.mjs` 完整删去设置外观更新行/更新抽屉/导航红点、`__agUpdateAction`、GitHub Releases 远程轮询、`upgrade.lock`、`Stage B` 竞态补丁与 `node install.mjs upgrade` 子命令；完整保留 `install`、`uninstall`、`rollback`、`doctor`、`verify`、`relaunch`、`relaunch-handoff`、`build-manifest`、`pack`。
 - **3. 主题层细粒度拆分：`modules.themeColors` 与 `modules.editorialCss`**：

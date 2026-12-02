@@ -9,7 +9,7 @@
   - 彻底移除应用内热更新抽屉、导航红点、GitHub Releases OTA 状态机、`upgrade.lock` 与 `node install.mjs upgrade` 子命令，升级统一回归 `git pull && node install.mjs install`（完整保留 `install` / `uninstall` / `rollback` / `doctor` / `verify` / `relaunch` / `build-manifest` / `pack`）。
 - **新增独立官方标准 MCP App：Token Analytics & Usage（`mcp/token-analytics/` + `mcp_config.json`）**：
   - 3 文件零 `node_modules` 独立运行时（`server.mjs` + `engine.mjs` + 自包含 `app.html`），由 `scripts/build-mcp-app.mjs` 确定性构建（支持 `--check`）；
-  - 通过标准 MCP App 协议暴露 `ui://token-analytics/app.html` 资源与 `open_token_analytics` 工具（原生支持 AGY `global` / `aux_pane` 双入口），完整继承只读 `node:sqlite` 增量索引、`/btw` 分叉去重、热/冷盘缓存（存储于 `${PLUGIN_DATA}`）、离线 API 估价（只读 `user/config.json` `tokenPricing`）、外部 CLI 只读状态与 Anthropic 暖纸/暖墨视觉规范；
+  - 通过标准 MCP App 协议暴露 `ui://token-analytics/app.html` 资源与 `open_usage` 工具（原生支持 AGY `global` / `aux_pane` 双入口），完整继承只读 `node:sqlite` 增量索引、`/btw` 分叉去重、热/冷盘缓存（存储于 `${PLUGIN_DATA}`）、离线 API 估价（只读 `user/config.json` `tokenPricing`）、外部 CLI 只读状态与 Anthropic 暖纸/暖墨视觉规范；
   - `install.mjs` 统一将 `themes/`、`mcp/token-analytics/`、`mcp_config.json` 与 `sidecars/theme-bridge/` 注册至同一插件目录，通过 `agy plugin validate --strict --json`（`mcpServers: 1, sidecars: 1`，0 error / 0 warning），`doctor` 新增汇报 `hosting.sidecarPlugin.mcpApp`。
 - **主题层细粒度拆分（`modules.themeColors` 与 `modules.editorialCss`）**：
   - 新增 `modules.themeColors`（默认 `true`，控制昼夜色阶与幕布底色同步）与 `modules.editorialCss`（默认 `true`，控制 Anthropic `@font-face`、排印字栈、扁平几何、同心圆角与 Clay 发送按钮），完全向后兼容 `modules.theme: false`；
