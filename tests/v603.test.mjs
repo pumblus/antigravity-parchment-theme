@@ -50,10 +50,8 @@ test('v603 CSS enforces single-layer composer, zero :has(), 3-way split markers,
   assert.ok(uncommented.includes('[data-testid="conversation-list-sidebar"]'));
   assert.ok(uncommented.includes('[data-ag-lang-toggle-group="1"]'));
   assert.ok(uncommented.includes('.ag-ctx-ring'));
-  assert.ok(uncommented.includes('.ag-ta-list--model'));
-  assert.ok(uncommented.includes('container-type: inline-size'));
 
-  // Widgets & Token Analytics CSS must remain flat (zero drop shadows)
+  // Widgets CSS must remain flat (zero drop shadows)
   const widgetsCss = cssSrc.slice(cssSrc.indexOf('/* __AG_WIDGETS_CSS_START__ */')).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/box-shadow\s*:\s*(?!\s*none\b)/i.test(widgetsCss), 'widgets CSS must have zero drop shadows');
 });

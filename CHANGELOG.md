@@ -2,6 +2,19 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 7.0.0-eric.1（2026-12-02 · macOS 专用 · 模块化减熵 + 独立 MCP App 架构）
+
+- **CDP 核心层与 CLI 大规模减熵（净删 `6,553` 行，`-26.2%`）**：
+  - 彻底移除主窗口 CDP 层的「Token 统计」设置弹窗注入、SQLite 全量引擎与冷热缓存（完整保留主窗口底部实时指标胶囊、模型配额斜杠与双列卡、`model-dispatch` 外部 CLI 状态徽标、设置外观 `[EN | 中文]` 切换与仿 Claude 紧凑右键浮窗）；
+  - 彻底移除应用内热更新抽屉、导航红点、GitHub Releases OTA 状态机、`upgrade.lock` 与 `node install.mjs upgrade` 子命令，升级统一回归 `git pull && node install.mjs install`（完整保留 `install` / `uninstall` / `rollback` / `doctor` / `verify` / `relaunch` / `build-manifest` / `pack`）。
+- **新增独立官方标准 MCP App：Token Analytics & Usage（`mcp/token-analytics/` + `mcp_config.json`）**：
+  - 3 文件零 `node_modules` 独立运行时（`server.mjs` + `engine.mjs` + 自包含 `app.html`），由 `scripts/build-mcp-app.mjs` 确定性构建（支持 `--check`）；
+  - 通过标准 MCP App 协议暴露 `ui://token-analytics/app.html` 资源与 `open_token_analytics` 工具（原生支持 AGY `global` / `aux_pane` 双入口），完整继承只读 `node:sqlite` 增量索引、`/btw` 分叉去重、热/冷盘缓存（存储于 `${PLUGIN_DATA}`）、离线 API 估价（只读 `user/config.json` `tokenPricing`）、外部 CLI 只读状态与 Anthropic 暖纸/暖墨视觉规范；
+  - `install.mjs` 统一将 `themes/`、`mcp/token-analytics/`、`mcp_config.json` 与 `sidecars/theme-bridge/` 注册至同一插件目录，通过 `agy plugin validate --strict --json`（`mcpServers: 1, sidecars: 1`，0 error / 0 warning），`doctor` 新增汇报 `hosting.sidecarPlugin.mcpApp`。
+- **主题层细粒度拆分（`modules.themeColors` 与 `modules.editorialCss`）**：
+  - 新增 `modules.themeColors`（默认 `true`，控制昼夜色阶与幕布底色同步）与 `modules.editorialCss`（默认 `true`，控制 Anthropic `@font-face`、排印字栈、扁平几何、同心圆角与 Clay 发送按钮），完全向后兼容 `modules.theme: false`；
+  - 支持搭配官方原生 Plugin Themes 使用 `"themeColors": false, "editorialCss": true` 混合模式（保留 Anthropic 排印与扁平几何，色阶 100% 交由原生主题），并同步更新 Blink 优化器前置裁剪与 Zero-CDP Idle Gate。详见 [FORK.md](FORK.md)。
+
 ## 6.1.7-eric.1（2026-12-02 · macOS 专用）
 
 - **选择性融合上游 `v6.1.5..v6.1.7`（`42d7c06..17cbe58`）全部 macOS 适用修复（严守零 `:has()`、零 `box-shadow` 与零非 macOS 边界）**：

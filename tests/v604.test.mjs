@@ -69,12 +69,6 @@ test('v604 CSS audit: zero :has(), zero dead/undefined --ag-* vars, zero #FFFFFF
   assert.match(langTtBlock, /transform:\s*translate\(-50%,\s*-100%\)/);
   assert.ok(cssSrc.includes('/* __AG_CONTEXT_MENU_CSS_START__ */'));
   assert.ok(cssSrc.includes('/* __AG_CONTEXT_MENU_CSS_END__ */'));
-
-  // Token Analytics UI chrome no longer misuses Clay (--ag-ta-primary) for nav icon, filter border, clear link, active row border, or checkbox accent
-  const taCss = sliceBetween(cssSrc, '/* __AG_TOKEN_ANALYTICS_CSS_START__ */', '/* __AG_TOKEN_ANALYTICS_CSS_END__ */');
-  assert.doesNotMatch(taCss, /color:\s*var\(--ag-ta-primary\)/);
-  assert.doesNotMatch(taCss, /border-color:\s*var\(--ag-ta-primary\)/);
-  assert.doesNotMatch(taCss, /accent-color:\s*var\(--ag-ta-primary\)/);
 });
 
 test('v604 2.35.2 RE_ARIA_MODEL parses period-appended runtime notes cleanly', () => {

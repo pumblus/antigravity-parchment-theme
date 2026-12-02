@@ -343,7 +343,10 @@ test('v552 runtime syncChuanbanPreset short-circuits redundant surface sync unti
     Storage,
     localStorage: {},
     boot: {},
-    MODULES: { theme: true },
+    MODULES: { theme: true, themeColors: true, editorialCss: true },
+    THEME_COLORS_ENABLED: true,
+    EDITORIAL_CSS_ENABLED: true,
+    ANY_THEME_CSS_ENABLED: true,
     IS_SWARM_PLUGIN_FRAME: false,
     computeColorLuminance: () => null,
     syncCurtainSurfaceColor: () => { curtainCalls += 1; }

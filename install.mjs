@@ -5,7 +5,6 @@
  *
  * 支持子命令：
  *   node install.mjs install       [--channel auto|stable|insiders] [--preset high-contrast] [--legacy-launchd] [--target-dir <dir>]
- *   node install.mjs upgrade       [--check] [--from-local <repo-dir>] [--manifest-url <url>] [--force] [--target-dir <dir>]
  *   node install.mjs relaunch      [--channel auto|stable|insiders] [--force]
  *   node install.mjs install-fonts --from <font-folder-path>
  *   node install.mjs doctor        [--channel auto|stable|insiders] [--target-dir <dir>]
@@ -38,9 +37,8 @@ process.emitWarning = function (warning, ...rest) {
 const GOOGLE_DRIVE_URL = 'https://drive.google.com/drive/folders/1NX92SgVUqtSjWg6bt6sIJXy-cn7J_boC';
 const UPSTREAM_REPO_URL = 'https://github.com/Anarcadia/chuanban-antigravity-theme-patch';
 const GITHUB_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
-const OFFICIAL_LATEST_JSON_URL = `${GITHUB_REPO_URL}/releases/latest/download/latest.json`;
 const MANIFEST_NAME = 'antigravity-parchment-theme';
-const PATCH_VERSION = '6.1.7-eric.1';
+const PATCH_VERSION = '7.0.0-eric.1';
 const MIN_ANTIGRAVITY_VERSION = '2.34.0';
 const ALLOWED_MANIFEST_NAMES = new Set([MANIFEST_NAME, 'chuanban-antigravity-theme-patch']);
 const DETERMINISTIC_ZIP_MTIME = new Date('2026-01-01T00:00:00Z');
@@ -235,7 +233,11 @@ function buildDistZip(baseDir = __dirname) {
     '.gitignore',
     'core',
     'themes',
+    'mcp/token-analytics/server.mjs',
+    'mcp/token-analytics/engine.mjs',
+    'mcp/token-analytics/app.html',
     'scripts/build-themes.mjs',
+    'scripts/build-mcp-app.mjs',
     'user',
     'assets'
   ].filter((item) => fs.existsSync(path.join(baseDir, item)));
@@ -264,7 +266,15 @@ function buildDistZip(baseDir = __dirname) {
 
   const fullEntries = collectEntriesFromList(includeItems);
   const coreEntries = collectEntriesFromList(
-    ['LICENSE', 'install.mjs', 'core', 'themes'].filter((item) => fs.existsSync(path.join(baseDir, item)))
+    [
+      'LICENSE',
+      'install.mjs',
+      'core',
+      'themes',
+      'mcp/token-analytics/server.mjs',
+      'mcp/token-analytics/engine.mjs',
+      'mcp/token-analytics/app.html'
+    ].filter((item) => fs.existsSync(path.join(baseDir, item)))
   );
 
   const fullPack = packAndVerifyDeterministicZip(baseDir, zipPath, fullEntries, manifest);
@@ -1061,17 +1071,109 @@ function registerSystemService(targetDir, wrapperDaemon) {
   return { platform: 'darwin', serviceFile: activePlist, label, nodeExec: serviceNodeExec, runningNow };
 }
 
+const MCP_TOKEN_ANALYTICS_RUNTIME_FILES = ['app.html', 'engine.mjs', 'server.mjs'];
+
 function resolveSidecarPluginPaths(home = os.homedir()) {
   const pluginDir = path.join(home, '.gemini', 'config', 'plugins', MANIFEST_NAME);
   const sidecarDir = path.join(pluginDir, 'sidecars', 'theme-bridge');
+  const mcpDir = path.join(pluginDir, 'mcp');
+  const mcpTokenAnalyticsDir = path.join(mcpDir, 'token-analytics');
   return {
     pluginDir,
     pluginJsonPath: path.join(pluginDir, 'plugin.json'),
     themesDir: path.join(pluginDir, 'themes'),
+    mcpConfigPath: path.join(pluginDir, 'mcp_config.json'),
+    mcpDir,
+    mcpTokenAnalyticsDir,
     sidecarDir,
     bridgeScriptPath: path.join(sidecarDir, 'bridge.mjs'),
     sidecarJsonPath: path.join(sidecarDir, 'sidecar.json'),
     sidecarDataDir: path.join(home, '.gemini', 'antigravity', 'sidecar_data', MANIFEST_NAME, 'theme-bridge')
+  };
+}
+
+function resolveMcpAppNodeCommand(home = os.homedir()) {
+  const helperCandidates = [
+    '/Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper',
+    path.join(home, 'Applications', 'Antigravity.app', 'Contents', 'Frameworks', 'Antigravity Helper.app', 'Contents', 'MacOS', 'Antigravity Helper'),
+    '/Applications/Antigravity - Insiders.app/Contents/Frameworks/Antigravity - Insiders Helper.app/Contents/MacOS/Antigravity - Insiders Helper',
+    '/Applications/Antigravity - Insiders.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper',
+    path.join(home, 'Applications', 'Antigravity - Insiders.app', 'Contents', 'Frameworks', 'Antigravity - Insiders Helper.app', 'Contents', 'MacOS', 'Antigravity - Insiders Helper'),
+    path.join(home, 'Applications', 'Antigravity - Insiders.app', 'Contents', 'Frameworks', 'Antigravity Helper.app', 'Contents', 'MacOS', 'Antigravity Helper')
+  ];
+  for (const helperPath of helperCandidates) {
+    try {
+      if (fs.existsSync(helperPath) && fs.statSync(helperPath).isFile()) {
+        return { command: helperPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
+      }
+    } catch {}
+  }
+  return { command: resolveStableNodeExecPath(process.execPath, process.platform, home), env: null };
+}
+
+function syncSidecarPluginMcpApp(targetDir, destMcpDir) {
+  const candidates = [
+    path.join(targetDir, 'mcp', 'token-analytics'),
+    path.join(__dirname, 'mcp', 'token-analytics')
+  ];
+  const srcMcpDir = candidates.find(
+    (dir) =>
+      fs.existsSync(dir) &&
+      fs.statSync(dir).isDirectory() &&
+      MCP_TOKEN_ANALYTICS_RUNTIME_FILES.every((f) => fs.existsSync(path.join(dir, f)))
+  );
+  if (!srcMcpDir) return [];
+  fs.mkdirSync(destMcpDir, { recursive: true });
+  const keepSet = new Set(MCP_TOKEN_ANALYTICS_RUNTIME_FILES);
+  for (const existing of fs.readdirSync(destMcpDir)) {
+    if (!keepSet.has(existing)) {
+      try {
+        fs.rmSync(path.join(destMcpDir, existing), { recursive: true, force: true });
+      } catch {}
+    }
+  }
+  const staged = [];
+  for (const file of MCP_TOKEN_ANALYTICS_RUNTIME_FILES) {
+    const srcPath = path.join(srcMcpDir, file);
+    const st = fs.statSync(srcPath, { throwIfNoEntry: false });
+    if (!st || !st.isFile()) continue;
+    const content = fs.readFileSync(srcPath);
+    const destPath = path.join(destMcpDir, file);
+    if (!fs.existsSync(destPath) || !fs.readFileSync(destPath).equals(content)) {
+      fs.writeFileSync(destPath, content);
+    }
+    staged.push(file);
+  }
+  return staged;
+}
+
+function inspectStagedMcpApp(mcpConfigPath, mcpTokenAnalyticsDir) {
+  let hasServerConfig = false;
+  let command = null;
+  try {
+    if (fs.existsSync(mcpConfigPath)) {
+      const parsed = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+      const srv = parsed?.mcpServers?.['token-analytics'];
+      if (srv && typeof srv.command === 'string' && Array.isArray(srv.args)) {
+        hasServerConfig = true;
+        command = srv.command;
+      }
+    }
+  } catch {}
+  const files = MCP_TOKEN_ANALYTICS_RUNTIME_FILES.filter((f) => {
+    try {
+      return fs.statSync(path.join(mcpTokenAnalyticsDir, f), { throwIfNoEntry: false })?.isFile();
+    } catch {
+      return false;
+    }
+  });
+  return {
+    configPath: mcpConfigPath,
+    dir: mcpTokenAnalyticsDir,
+    serverName: 'token-analytics',
+    command,
+    files,
+    ready: hasServerConfig && files.length === MCP_TOKEN_ANALYTICS_RUNTIME_FILES.length
   };
 }
 
@@ -1180,7 +1282,7 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
         name: MANIFEST_NAME,
         version: PATCH_VERSION,
         description:
-          'Warm Anthropic parchment theme, Chinese UI localization, live SQLite metrics, and in-app hot updater for Antigravity on macOS.',
+          'Warm Anthropic parchment theme, Chinese UI localization, live SQLite metrics, and Token Analytics MCP App for Antigravity on macOS.',
         repository: GITHUB_REPO_URL
       },
       null,
@@ -1192,6 +1294,32 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
 
   // Day-0 预适配：同步官方原生 Plugin Themes（themes/*.json 目录约定，不在 plugin.json 中写入 themes 字段）
   const stagedThemes = syncSidecarPluginThemes(targetDir, paths.themesDir);
+
+  // v7.0.0：同步独立 MCP App（Token Analytics & Usage）并写入 mcp_config.json（位于 sidecar.json 原子落盘之前）
+  const stagedMcpFiles = syncSidecarPluginMcpApp(targetDir, paths.mcpTokenAnalyticsDir);
+  if (stagedMcpFiles.length === MCP_TOKEN_ANALYTICS_RUNTIME_FILES.length) {
+    const mcpNode = resolveMcpAppNodeCommand(home);
+    const serverEntry = {
+      command: mcpNode.command,
+      args: ['${PLUGIN_ROOT}/mcp/token-analytics/server.mjs', '--data-dir=${PLUGIN_DATA}']
+    };
+    if (mcpNode.env) {
+      serverEntry.env = mcpNode.env;
+    }
+    const mcpConfigJson =
+      JSON.stringify(
+        {
+          mcpServers: {
+            'token-analytics': serverEntry
+          }
+        },
+        null,
+        2
+      ) + '\n';
+    if (!fs.existsSync(paths.mcpConfigPath) || fs.readFileSync(paths.mcpConfigPath, 'utf8') !== mcpConfigJson) {
+      fs.writeFileSync(paths.mcpConfigPath, mcpConfigJson, 'utf8');
+    }
+  }
 
   // 先落盘入口脚本 bridge.mjs，再原子写入 sidecar.json，防止 AGY 毫秒级热发现时入口文件尚未就绪
   const realDaemonUrl = pathToFileURL(realDaemon).href;
@@ -1205,7 +1333,7 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
       {
         display_name: 'Parchment Theme Bridge',
         description:
-          'Injects Anthropic parchment theme, Chinese UI i18n, live SQLite metrics, and in-app hot updates into Antigravity.',
+          'Injects Anthropic parchment theme, Chinese UI i18n, and live SQLite metrics into Antigravity.',
         command: 'node',
         args: ['bridge.mjs'],
         restart_policy: 'always'
@@ -1230,6 +1358,9 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
     pluginDir: paths.pluginDir,
     themesDir: paths.themesDir,
     stagedThemes,
+    mcpConfigPath: paths.mcpConfigPath,
+    mcpTokenAnalyticsDir: paths.mcpTokenAnalyticsDir,
+    stagedMcpFiles,
     sidecarJsonPath: paths.sidecarJsonPath,
     bridgeScriptPath: paths.bridgeScriptPath,
     sidecarLogPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log'),
@@ -1276,7 +1407,8 @@ function inspectHostingState(targetDir, home = os.homedir()) {
       sidecarJsonPath: paths.sidecarJsonPath,
       bridgeScriptPath: paths.bridgeScriptPath,
       logPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log'),
-      themes: inspectStagedNativeThemes(paths.themesDir)
+      themes: inspectStagedNativeThemes(paths.themesDir),
+      mcpApp: inspectStagedMcpApp(paths.mcpConfigPath, paths.mcpTokenAnalyticsDir)
     },
     legacyLaunchAgents,
     localSourceRepo
@@ -1304,611 +1436,6 @@ function resolvePreferredNodeExecForSubprocess() {
   }
   if (fs.existsSync(agyNode)) return agyNode;
   return process.execPath;
-}
-
-function parseFullSemver(verStr) {
-  const s = String(verStr || '').trim().replace(/^v/i, '');
-  const m = s.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
-  if (!m) return null;
-  const prerelease = m[4]
-    ? m[4]
-        .split('.')
-        .filter(Boolean)
-        .map((id) => (/^\d+$/.test(id) ? { num: true, v: Number(id) } : { num: false, v: id.toLowerCase() }))
-    : [];
-  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), prerelease };
-}
-
-function prereleaseLabelRank(str) {
-  if (str === 'alpha') return 1;
-  if (str === 'beta') return 2;
-  if (str === 'rc') return 3;
-  if (str === 'eric') return 10;
-  return 20;
-}
-
-function compareFullSemver(aStr, bStr) {
-  const a = parseFullSemver(aStr);
-  const b = parseFullSemver(bStr);
-  if (!a || !b) return 0;
-  if (a.major !== b.major) return a.major - b.major;
-  if (a.minor !== b.minor) return a.minor - b.minor;
-  if (a.patch !== b.patch) return a.patch - b.patch;
-  const ap = a.prerelease;
-  const bp = b.prerelease;
-  if (ap.length === 0 && bp.length === 0) return 0;
-  if (ap.length === 0) return 1;
-  if (bp.length === 0) return -1;
-  const len = Math.max(ap.length, bp.length);
-  for (let i = 0; i < len; i++) {
-    if (i >= ap.length) return -1;
-    if (i >= bp.length) return 1;
-    const x = ap[i];
-    const y = bp[i];
-    if (x.num && y.num) {
-      if (x.v !== y.v) return x.v - y.v;
-    } else if (x.num !== y.num) {
-      return x.num ? -1 : 1;
-    } else if (x.v !== y.v) {
-      const rx = prereleaseLabelRank(x.v);
-      const ry = prereleaseLabelRank(y.v);
-      if (rx !== ry) return rx - ry;
-      return x.v < y.v ? -1 : 1;
-    }
-  }
-  return 0;
-}
-
-function semverSatisfiesMin(actualVer, minVer) {
-  if (!minVer || !actualVer) return true;
-  const a = parseFullSemver(actualVer);
-  const b = parseFullSemver(minVer);
-  if (!a || !b) return true;
-  if (a.major !== b.major) return a.major > b.major;
-  if (a.minor !== b.minor) return a.minor > b.minor;
-  return a.patch >= b.patch;
-}
-
-function isAllowedRemoteUpdateUrl(urlStr, allowLoopbackOrigin = null) {
-  try {
-    const u = new URL(String(urlStr || '').trim());
-    if (allowLoopbackOrigin && u.origin === allowLoopbackOrigin && u.protocol === 'http:') return true;
-    return (
-      u.protocol === 'https:' &&
-      (u.hostname === 'github.com' ||
-        u.hostname === 'objects.githubusercontent.com' ||
-        u.hostname === 'release-assets.githubusercontent.com') &&
-      (u.hostname !== 'github.com' || u.pathname.startsWith('/pumblus/antigravity-parchment-theme/'))
-    );
-  } catch {
-    return false;
-  }
-}
-
-function withManifestCacheBust(urlStr) {
-  try {
-    const u = new URL(String(urlStr || '').trim());
-    if (u.protocol !== 'https:') return urlStr;
-    u.searchParams.set('_cb', String(Math.floor(Date.now() / 60000)));
-    return u.toString();
-  } catch {
-    return urlStr;
-  }
-}
-
-async function fetchRemoteBuffer(urlStr, { timeoutMs = 15000, maxBytes = 25 * 1024 * 1024, allowLoopbackOrigin = null } = {}) {
-  if (!isAllowedRemoteUpdateUrl(urlStr, allowLoopbackOrigin)) {
-    return { ok: false, error: `Disallowed update URL: ${urlStr}` };
-  }
-  if (typeof fetch === 'function') {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), timeoutMs);
-    try {
-      const res = await fetch(urlStr, {
-        method: 'GET',
-        redirect: 'follow',
-        signal: ac.signal,
-        headers: { 'User-Agent': `${MANIFEST_NAME}/${PATCH_VERSION}` }
-      });
-      if (res.ok && isAllowedRemoteUpdateUrl(res.url || urlStr, allowLoopbackOrigin)) {
-        const ab = await res.arrayBuffer();
-        const buf = Buffer.from(ab);
-        if (buf.length <= maxBytes) return { ok: true, buffer: buf, finalUrl: res.url || urlStr };
-        return { ok: false, error: `Response exceeds ${maxBytes} bytes` };
-      }
-    } catch {} finally {
-      clearTimeout(timer);
-    }
-  }
-  const tmpOut = path.join(os.tmpdir(), `ag-dl-${process.pid}-${Date.now()}.bin`);
-  try {
-    const r = spawnSync(
-      '/usr/bin/curl',
-      ['-fsSL', '--max-time', String(Math.max(5, Math.ceil(timeoutMs / 1000))), '--max-filesize', String(maxBytes), '-o', tmpOut, urlStr],
-      { stdio: 'pipe', timeout: timeoutMs + 2000 }
-    );
-    if (r.status === 0 && fs.existsSync(tmpOut)) {
-      const buf = fs.readFileSync(tmpOut);
-      if (buf.length <= maxBytes) return { ok: true, buffer: buf, finalUrl: urlStr };
-    }
-    return { ok: false, error: String(r.stderr || 'curl download failed').trim().slice(0, 160) };
-  } finally {
-    try {
-      if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
-    } catch {}
-  }
-}
-
-function safeUnzipBundleToDir(zipPath, destDir) {
-  const listRes = spawnSync('unzip', ['-Z', '-1', zipPath], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
-  if (listRes.status !== 0) throw new Error('Failed to inspect zip entries');
-  const entries = String(listRes.stdout || '')
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  for (const entry of entries) {
-    if (entry.startsWith('/') || entry.includes('\\') || entry.split('/').some((seg) => seg === '..')) {
-      throw new Error(`Unsafe path in update archive: ${entry}`);
-    }
-  }
-  const modeRes = spawnSync('unzip', ['-Z', zipPath], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
-  if (modeRes.status === 0) {
-    for (const line of String(modeRes.stdout || '').split(/\r?\n/)) {
-      if (/^l[rwxst-]{9}\s/i.test(line.trim())) {
-        throw new Error('Symlink entry rejected in update archive');
-      }
-    }
-  }
-  fs.mkdirSync(destDir, { recursive: true });
-  const exRes = spawnSync('unzip', ['-q', '-o', zipPath, '-d', destDir], { stdio: 'pipe', maxBuffer: 4 * 1024 * 1024 });
-  if (exRes.status !== 0) {
-    throw new Error(`Failed to extract update archive: ${String(exRes.stderr || '').trim().slice(0, 140)}`);
-  }
-  // 校验解压结果不含越界符号链接
-  const verifyNoSymlink = (dir) => {
-    for (const name of fs.readdirSync(dir)) {
-      const full = path.join(dir, name);
-      const st = fs.lstatSync(full);
-      if (st.isSymbolicLink()) throw new Error(`Symlink found after extract: ${name}`);
-      if (st.isDirectory()) verifyNoSymlink(full);
-    }
-  };
-  verifyNoSymlink(destDir);
-}
-
-function writeUpgradeResultFile(targetDir, payload) {
-  try {
-    const cacheDir = path.join(targetDir, '.cache');
-    fs.mkdirSync(cacheDir, { recursive: true });
-    const file = path.join(cacheDir, 'last-upgrade-result.json');
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(payload, null, 2) + '\n', 'utf8');
-    fs.renameSync(tmp, file);
-  } catch {}
-}
-
-function acquireUpgradeLock(targetDir) {
-  const cacheDir = path.join(targetDir, '.cache');
-  fs.mkdirSync(cacheDir, { recursive: true });
-  const lockFile = path.join(cacheDir, 'upgrade.lock');
-  if (fs.existsSync(lockFile)) {
-    try {
-      const prev = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
-      const pid = Number(prev?.pid || 0);
-      const startedAt = Number(prev?.startedAtMs || 0);
-      if (pid > 0 && pid !== process.pid && Date.now() - startedAt < 10 * 60 * 1000) {
-        if (checkDaemonPidState(pid) !== 'not_daemon') {
-          throw new Error(`Another upgrade is already running (PID ${pid})`);
-        }
-      }
-    } catch (err) {
-      if (String(err?.message || '').includes('Another upgrade')) throw err;
-    }
-  }
-  const startedAtMs = Date.now();
-  fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, startedAtMs, updatedAtMs: startedAtMs, phase: 'staging' }, null, 2) + '\n', 'utf8');
-  return {
-    lockFile,
-    startedAtMs,
-    setPhase(phase) {
-      try {
-        fs.writeFileSync(
-          lockFile,
-          JSON.stringify({ pid: process.pid, startedAtMs, updatedAtMs: Date.now(), phase }, null, 2) + '\n',
-          'utf8'
-        );
-      } catch {}
-    },
-    release() {
-      try {
-        if (fs.existsSync(lockFile)) fs.unlinkSync(lockFile);
-      } catch {}
-    }
-  };
-}
-
-function matchesExpectedLiveVersion(liveVersionStr, targetVer) {
-  const s = String(liveVersionStr || '').trim();
-  const escaped = String(targetVer || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`-v${escaped}-(?:stable|insiders)-[a-f0-9]{8}(?:-disabled)?$`).test(s);
-}
-
-async function runUpgrade() {
-  const checkOnly = hasFlag('--check') || hasFlag('--dry-run');
-  const force = hasFlag('--force');
-  const fromLocalRaw = getArg('--from-local', null);
-  const manifestUrlOverride = getArg('--manifest-url', null);
-  const defaultTarget = resolveGlobalInstallDir();
-  const targetDir = path.resolve(getArg('--target-dir', resolveDefaultTargetDir()));
-  const isCustomSandboxTarget = hasFlag('--target-dir') && !isSameTargetPath(targetDir, defaultTarget);
-
-  if (!isCustomSandboxTarget) {
-    assertMacOsHost('upgrade');
-  }
-  assertTargetContained(targetDir);
-
-  const targetCore = path.join(targetDir, 'core');
-  const currentManifestPath = path.join(targetCore, 'manifest.json');
-  if (!fs.existsSync(currentManifestPath)) {
-    console.error(`[ERROR] No valid installation found at ${targetDir} (missing core/manifest.json).`);
-    process.exit(1);
-  }
-  const currentManifest = JSON.parse(fs.readFileSync(currentManifestPath, 'utf8'));
-  const fromVersion = String(currentManifest.version || '');
-  const prevDaemonSha = fs.existsSync(path.join(targetCore, 'daemon.mjs')) ? sha256File(path.join(targetCore, 'daemon.mjs')) : '';
-
-  const stageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-upgrade-'));
-  let lock = null;
-  let sourceKind = fromLocalRaw ? 'local-repo' : 'github-release';
-  let toVersion = fromVersion;
-  let stagedCoreDir = null;
-  let stagedInstallerPath = null;
-  let stagedThemesDir = null;
-  let remoteMeta = null;
-
-  try {
-    if (fromLocalRaw) {
-      const localDir = canonicalPath(fromLocalRaw.startsWith('~/') ? path.join(os.homedir(), fromLocalRaw.slice(2)) : fromLocalRaw);
-      if (isSameTargetPath(localDir, targetDir)) {
-        throw new Error('Local source directory must differ from target install directory');
-      }
-      const reqFiles = ['daemon.mjs', 'runtime.js', 'theme.css', 'i18n.json'];
-      for (const f of reqFiles) {
-        if (!fs.existsSync(path.join(localDir, 'core', f))) {
-          throw new Error(`Missing core/${f} in local source repo: ${localDir}`);
-        }
-      }
-      stagedCoreDir = path.join(stageRoot, 'core');
-      fs.mkdirSync(stagedCoreDir, { recursive: true });
-      const entries = {};
-      for (const f of reqFiles) {
-        const s = path.join(localDir, 'core', f);
-        const d = path.join(stagedCoreDir, f);
-        fs.copyFileSync(s, d);
-        entries[f] = { sha256: sha256File(d), bytes: fs.statSync(d).size };
-      }
-      const srcManifest = fs.existsSync(path.join(localDir, 'core', 'manifest.json'))
-        ? JSON.parse(fs.readFileSync(path.join(localDir, 'core', 'manifest.json'), 'utf8'))
-        : {};
-      if (srcManifest.name && !ALLOWED_MANIFEST_NAMES.has(srcManifest.name)) {
-        throw new Error(`Local repo package name mismatch: ${srcManifest.name}`);
-      }
-      toVersion = String(srcManifest.version || fromVersion).replace(/^v/i, '');
-      const stagedManifest = {
-        name: MANIFEST_NAME,
-        version: toVersion,
-        minNodeVersion: srcManifest.minNodeVersion || '22.0.0',
-        minAntigravityVersion: srcManifest.minAntigravityVersion || MIN_ANTIGRAVITY_VERSION,
-        fullMetricsNodeVersion: srcManifest.fullMetricsNodeVersion || '22.13.0',
-        distribution: srcManifest.distribution || { githubRepo: GITHUB_REPO_URL, upstreamRepo: UPSTREAM_REPO_URL },
-        files: entries
-      };
-      fs.writeFileSync(path.join(stagedCoreDir, 'manifest.json'), JSON.stringify(stagedManifest, null, 2) + '\n', 'utf8');
-      if (fs.existsSync(path.join(localDir, 'install.mjs'))) {
-        stagedInstallerPath = path.join(stageRoot, 'install.mjs');
-        fs.copyFileSync(path.join(localDir, 'install.mjs'), stagedInstallerPath);
-      }
-      if (fs.existsSync(path.join(localDir, 'themes')) && fs.statSync(path.join(localDir, 'themes')).isDirectory()) {
-        stagedThemesDir = path.join(stageRoot, 'themes');
-        syncSidecarPluginThemes(localDir, stagedThemesDir);
-      }
-      const changedFiles = reqFiles.filter(
-        (f) => sha256File(path.join(stagedCoreDir, f)) !== (fs.existsSync(path.join(targetCore, f)) ? sha256File(path.join(targetCore, f)) : '')
-      );
-      if (
-        stagedInstallerPath &&
-        fs.existsSync(path.join(targetDir, 'install.mjs')) &&
-        sha256File(stagedInstallerPath) !== sha256File(path.join(targetDir, 'install.mjs'))
-      ) {
-        changedFiles.push('install.mjs');
-      }
-      if (checkOnly) {
-        console.log(
-          JSON.stringify(
-            {
-              ok: true,
-              source: sourceKind,
-              fromVersion,
-              toVersion,
-              updateAvailable: changedFiles.length > 0 || compareFullSemver(toVersion, fromVersion) > 0,
-              changedFiles
-            },
-            null,
-            2
-          )
-        );
-        return;
-      }
-      if (!force && changedFiles.length === 0 && compareFullSemver(toVersion, fromVersion) <= 0) {
-        console.log(JSON.stringify({ ok: true, skipped: true, reason: 'already_in_sync', currentVersion: fromVersion }, null, 2));
-        return;
-      }
-    } else {
-      let allowLoopbackOrigin = null;
-      const manifestUrl = manifestUrlOverride || OFFICIAL_LATEST_JSON_URL;
-      try {
-        const u = new URL(manifestUrl);
-        if (u.protocol === 'http:' && u.hostname === '127.0.0.1') allowLoopbackOrigin = u.origin;
-      } catch {}
-      const metaRes = await fetchRemoteBuffer(withManifestCacheBust(manifestUrl), {
-        timeoutMs: 8000,
-        maxBytes: 256 * 1024,
-        allowLoopbackOrigin
-      });
-      if (!metaRes.ok) {
-        throw new Error(`Failed to fetch update metadata: ${metaRes.error}`);
-      }
-      remoteMeta = JSON.parse(metaRes.buffer.toString('utf8').replace(/^\uFEFF/, ''));
-      if (!remoteMeta || typeof remoteMeta !== 'object' || typeof remoteMeta.version !== 'string') {
-        throw new Error('Malformed remote latest.json');
-      }
-      if (remoteMeta.name && String(remoteMeta.name).trim() !== MANIFEST_NAME) {
-        throw new Error(`Remote update package name mismatch: expected "${MANIFEST_NAME}", got "${remoteMeta.name}"`);
-      }
-      toVersion = remoteMeta.version.trim().replace(/^v/i, '');
-      const semverNewer = compareFullSemver(toVersion, fromVersion) > 0;
-      const hostEnv = isCustomSandboxTarget ? null : await detectEnvironment('auto');
-      const hostCompat = semverSatisfiesMin(hostEnv?.appVersion, remoteMeta.minAntigravityVersion);
-      const nodeCompat = semverSatisfiesMin(process.versions.node, remoteMeta.minNodeVersion || '22.0.0');
-      if (checkOnly) {
-        console.log(
-          JSON.stringify(
-            {
-              ok: true,
-              source: sourceKind,
-              fromVersion,
-              toVersion,
-              updateAvailable: Boolean(semverNewer && hostCompat && nodeCompat),
-              incompatibleHost: Boolean(semverNewer && !hostCompat),
-              incompatibleNode: Boolean(semverNewer && !nodeCompat),
-              changelog: remoteMeta.changelog || []
-            },
-            null,
-            2
-          )
-        );
-        return;
-      }
-      if (!force && !semverNewer) {
-        console.log(JSON.stringify({ ok: true, skipped: true, reason: 'up_to_date', currentVersion: fromVersion, latestVersion: toVersion }, null, 2));
-        return;
-      }
-      if (!force && !hostCompat) {
-        throw new Error(`Antigravity >= ${remoteMeta.minAntigravityVersion} required (current: ${hostEnv?.appVersion || 'unknown'})`);
-      }
-      if (!force && !nodeCompat) {
-        throw new Error(`Node.js >= ${remoteMeta.minNodeVersion} required (current: ${process.versions.node})`);
-      }
-
-      const bundleCandidates = [
-        remoteMeta.coreUpdateBundle ? { kind: 'coreUpdateBundle', ...remoteMeta.coreUpdateBundle } : null,
-        remoteMeta.fullBundle ? { kind: 'fullBundle', ...remoteMeta.fullBundle } : null
-      ].filter(Boolean);
-      if (bundleCandidates.length === 0) {
-        throw new Error('Remote latest.json has no downloadable bundle');
-      }
-
-      let lastBundleErr = null;
-      for (const cand of bundleCandidates) {
-        try {
-          const dl = await fetchRemoteBuffer(cand.url, { timeoutMs: 25000, maxBytes: 25 * 1024 * 1024, allowLoopbackOrigin });
-          if (!dl.ok) throw new Error(`${cand.kind} download failed: ${dl.error}`);
-          const actualSha = crypto.createHash('sha256').update(dl.buffer).digest('hex');
-          if (cand.sha256 && actualSha !== String(cand.sha256).toLowerCase()) {
-            throw new Error(`${cand.kind} sha256 mismatch: expected ${cand.sha256}, got ${actualSha}`);
-          }
-          if (Number.isFinite(Number(cand.bytes)) && Number(cand.bytes) > 0 && dl.buffer.length !== Number(cand.bytes)) {
-            throw new Error(`${cand.kind} size mismatch: expected ${cand.bytes}, got ${dl.buffer.length}`);
-          }
-          const zipFile = path.join(stageRoot, `${cand.kind}.zip`);
-          const extractDir = path.join(stageRoot, `extract-${cand.kind}`);
-          fs.writeFileSync(zipFile, dl.buffer);
-          safeUnzipBundleToDir(zipFile, extractDir);
-          const candidateCore = path.join(extractDir, 'core');
-          if (!isValidCoreBackup(candidateCore)) {
-            throw new Error(`${cand.kind} failed core integrity check after extract`);
-          }
-          const extractedManifest = JSON.parse(fs.readFileSync(path.join(candidateCore, 'manifest.json'), 'utf8'));
-          if (extractedManifest.name !== MANIFEST_NAME) {
-            throw new Error(`Extracted package name mismatch: ${extractedManifest.name}`);
-          }
-          stagedCoreDir = candidateCore;
-          if (fs.existsSync(path.join(extractDir, 'install.mjs'))) {
-            stagedInstallerPath = path.join(extractDir, 'install.mjs');
-          }
-          if (fs.existsSync(path.join(extractDir, 'themes')) && fs.statSync(path.join(extractDir, 'themes')).isDirectory()) {
-            stagedThemesDir = path.join(extractDir, 'themes');
-          }
-          lastBundleErr = null;
-          break;
-        } catch (err) {
-          lastBundleErr = err;
-        }
-      }
-      if (!stagedCoreDir || lastBundleErr) {
-        throw lastBundleErr || new Error('No valid update bundle could be verified');
-      }
-    }
-
-    if (!isValidCoreBackup(stagedCoreDir)) {
-      throw new Error('Staged core directory failed integrity verification');
-    }
-
-    lock = acquireUpgradeLock(targetDir);
-    lock.setPhase('stage-a-swap');
-
-    // Stage A: 备份当前 core -> backups/ & core.prev，原子替换 core/ 与 install.mjs
-    const targetPrev = path.join(targetDir, 'core.prev');
-    const backupsDir = path.join(targetDir, 'backups');
-    const validOldCore = isValidCoreBackup(targetCore);
-    if (fs.existsSync(targetCore)) {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      fs.mkdirSync(backupsDir, { recursive: true });
-      const snapContainer = fs.mkdtempSync(path.join(backupsDir, stamp + (validOldCore ? '-core-' : '-invalid-')));
-      const snapshot = path.join(snapContainer, 'snapshot');
-      fs.cpSync(targetCore, snapshot, { recursive: true, dereference: false, verbatimSymlinks: true });
-      if (validOldCore) {
-        fs.rmSync(targetPrev, { recursive: true, force: true });
-        copyDirRecursive(snapshot, targetPrev);
-        if (!isValidCoreBackup(targetPrev)) throw new Error('core.prev backup verification failed');
-      }
-    }
-
-    const swapTmpCore = path.join(targetDir, `.core-next-${process.pid}`);
-    const swapOldCore = path.join(targetDir, `.core-old-${process.pid}`);
-    fs.rmSync(swapTmpCore, { recursive: true, force: true });
-    fs.rmSync(swapOldCore, { recursive: true, force: true });
-    copyDirRecursive(stagedCoreDir, swapTmpCore);
-    if (!isValidCoreBackup(swapTmpCore)) throw new Error('Copied staged core failed integrity check');
-    if (fs.existsSync(targetCore)) fs.renameSync(targetCore, swapOldCore);
-    try {
-      fs.renameSync(swapTmpCore, targetCore);
-    } catch (swapErr) {
-      if (fs.existsSync(swapOldCore)) fs.renameSync(swapOldCore, targetCore);
-      throw swapErr;
-    }
-    fs.rmSync(swapOldCore, { recursive: true, force: true });
-
-    if (stagedInstallerPath && fs.existsSync(stagedInstallerPath)) {
-      const tmpInst = path.join(targetDir, `.install.mjs.${process.pid}.tmp`);
-      fs.copyFileSync(stagedInstallerPath, tmpInst);
-      fs.renameSync(tmpInst, path.join(targetDir, 'install.mjs'));
-    }
-
-    if (stagedThemesDir && fs.existsSync(stagedThemesDir)) {
-      syncSidecarPluginThemes(path.dirname(stagedThemesDir), path.join(targetDir, 'themes'));
-      if (!isCustomSandboxTarget) {
-        const hosting = inspectHostingState(targetDir);
-        if (hosting.sidecarPlugin.installed) {
-          syncSidecarPluginThemes(targetDir, resolveSidecarPluginPaths().themesDir);
-        }
-      }
-    }
-
-    // Stage B: 单次重注并强校验运行中窗口真实版本（若被旧常驻进程覆写则停旧进程并复验一次，仍失败则自动回滚）
-    lock.setPhase('stage-b-verify');
-    const lockStartedAtMs = lock.startedAtMs;
-    const realDaemon = path.join(targetCore, 'daemon.mjs');
-    const nodeBin = resolvePreferredNodeExecForSubprocess();
-    let liveVerify = { skipped: true, reason: 'custom-target-dir' };
-    if (!isCustomSandboxTarget) {
-      const runStageBOnceAndVerify = async () => {
-        const onceRes = spawnSync(nodeBin, ['--disable-warning=ExperimentalWarning', realDaemon, '--once'], {
-          stdio: 'pipe',
-          timeout: 25000
-        });
-        if (onceRes.status !== 0) {
-          throw new Error(`Stage A --once injection failed (exit ${onceRes.status}): ${String(onceRes.stderr || '').trim().slice(0, 140)}`);
-        }
-        const postEnv = await detectEnvironment('auto');
-        return inspectLiveWindow(postEnv);
-      };
-
-      liveVerify = await runStageBOnceAndVerify();
-      if (liveVerify.reachable) {
-        let liveVer = liveVerify.state?.version || '';
-        let verMatched = matchesExpectedLiveVersion(liveVer, toVersion);
-        if (!verMatched || !liveVerify.state?.bodyReady) {
-          // 兼容尚未带 upgrade.lock 守卫的旧版守护进程：停掉早于本次升级锁的旧进程后复验一次
-          stopRunningDaemonProcesses({ onlyOlderThanMs: lockStartedAtMs });
-          await new Promise((resolve) => setTimeout(resolve, 250));
-          liveVerify = await runStageBOnceAndVerify();
-          liveVer = liveVerify.state?.version || '';
-          verMatched = matchesExpectedLiveVersion(liveVer, toVersion);
-        }
-        if (liveVerify.reachable && (!verMatched || !liveVerify.state?.bodyReady)) {
-          throw new Error(`Stage B live window verification failed (expected v${toVersion}, observed "${liveVer}")`);
-        }
-      }
-    }
-
-    const nextDaemonSha = sha256File(realDaemon);
-    const daemonChanged = prevDaemonSha !== nextDaemonSha;
-
-    // Stage C: 验收通过后落盘结果并平滑交接（Sidecar 托管仅优雅停止早于本次升级的旧进程由 AGY 自动重拉）
-    lock.setPhase('stage-c-handoff');
-    const resultPayload = {
-      ok: true,
-      source: sourceKind,
-      fromVersion,
-      toVersion,
-      daemonChanged,
-      completedAt: new Date().toISOString(),
-      liveWindow: liveVerify
-    };
-    writeUpgradeResultFile(targetDir, resultPayload);
-    lock.release();
-    lock = null;
-
-    if (!isCustomSandboxTarget && daemonChanged) {
-      const hosting = inspectHostingState(targetDir);
-      if (hosting.mode === 'sidecar-plugin') {
-        stopRunningDaemonProcesses({ onlyOlderThanMs: lockStartedAtMs });
-      } else if (hosting.mode === 'launchd-legacy') {
-        const uid = process.getuid ? process.getuid() : 501;
-        try {
-          execSync(`launchctl kickstart -k gui/${uid}/com.antigravity.customfont 2>/dev/null || launchctl kickstart -k gui/${uid}/com.antigravity.theme 2>/dev/null || true`);
-        } catch {}
-      }
-    }
-
-    console.log(JSON.stringify(resultPayload, null, 2));
-  } catch (err) {
-    const errMsg = String(err?.message || err || 'Upgrade failed').slice(0, 200);
-    let rolledBack = false;
-    if (lock && isValidCoreBackup(path.join(targetDir, 'core.prev'))) {
-      try {
-        const rollbackArgs = [path.join(targetDir, 'install.mjs'), 'rollback', '--skip-service-restart', '--target-dir', targetDir];
-        const rbRes = spawnSync(resolvePreferredNodeExecForSubprocess(), rollbackArgs, { stdio: 'pipe', timeout: 25000 });
-        rolledBack = rbRes.status === 0;
-      } catch {}
-    }
-    writeUpgradeResultFile(targetDir, {
-      ok: false,
-      source: sourceKind,
-      fromVersion,
-      toVersion,
-      rolledBack,
-      error: errMsg,
-      failedAt: new Date().toISOString()
-    });
-    if (lock) lock.release();
-    if (rolledBack && !isCustomSandboxTarget) {
-      const hosting = inspectHostingState(targetDir);
-      if (hosting.mode === 'sidecar-plugin') {
-        stopRunningDaemonProcesses();
-      } else if (hosting.mode === 'launchd-legacy') {
-        const uid = process.getuid ? process.getuid() : 501;
-        try {
-          execSync(`launchctl kickstart -k gui/${uid}/com.antigravity.customfont 2>/dev/null || launchctl kickstart -k gui/${uid}/com.antigravity.theme 2>/dev/null || true`);
-        } catch {}
-      }
-    }
-    console.error(JSON.stringify({ ok: false, source: sourceKind, fromVersion, toVersion, rolledBack, error: errMsg }, null, 2));
-    process.exit(1);
-  } finally {
-    fs.rmSync(stageRoot, { recursive: true, force: true });
-  }
 }
 
 function isMacPidAlive(pid) {
@@ -2188,6 +1715,9 @@ async function runInstall() {
       syncSidecarPluginThemes(__dirname, path.join(targetDir, 'themes'));
     }
 
+    // 同步独立 MCP App 运行时产物（mcp/token-analytics/{app.html,engine.mjs,server.mjs}）
+    syncSidecarPluginMcpApp(__dirname, path.join(targetDir, 'mcp', 'token-analytics'));
+
     // 记录本地源码仓库路径，支持在 AGY 设置界面内一键热同步本地改动
     recordLocalSourceRepo(__dirname, targetDir);
   }
@@ -2342,7 +1872,7 @@ function isValidCoreBackup(dir) {
 // Reject nested links escaping the selected target before touching mutable directories.
 function assertTargetContained(targetDir) {
   const root = canonicalPath(targetDir);
-  for (const part of ['core', 'core.prev', 'backups', 'themes', 'user', 'user/config.json', 'user/custom.css', 'user/custom.js', 'user/i18n.override.json', 'install.mjs', 'SKILL.md', 'README.md', 'FORK.md', 'CHANGELOG.md']) {
+  for (const part of ['core', 'core.prev', 'backups', 'themes', 'mcp', 'mcp/token-analytics', 'user', 'user/config.json', 'user/custom.css', 'user/custom.js', 'user/i18n.override.json', 'install.mjs', 'SKILL.md', 'README.md', 'FORK.md', 'CHANGELOG.md']) {
     const rel = path.relative(root, canonicalPath(path.join(targetDir, part)));
     if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
       throw new Error(`Target path escapes selected directory: ${part}`);
@@ -2571,9 +2101,6 @@ switch (subcommand) {
   case 'install':
     await runInstall();
     break;
-  case 'upgrade':
-    await runUpgrade();
-    break;
   case 'relaunch':
     await runRelaunch();
     break;
@@ -2595,7 +2122,6 @@ switch (subcommand) {
   default:
     console.log(`Usage:
   node install.mjs install          [--channel auto|stable|insiders] [--preset high-contrast] [--legacy-launchd]
-  node install.mjs upgrade          [--check] [--from-local <repo-dir>] [--manifest-url <url>] [--force]
   node install.mjs relaunch         [--channel auto|stable|insiders] [--force]
   node install.mjs install-fonts    --from <font-folder-path>
   node install.mjs doctor           [--channel auto|stable|insiders]

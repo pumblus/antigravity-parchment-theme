@@ -3,8 +3,8 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 版本：`6.1.7-eric.1`（macOS 专用）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简融合至 `v6.1.7` / `17cbe58`（跳过 `v6.1.0` 莫兰迪皮肤、`box-shadow` 悬浮阴影、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
+- 版本：`7.0.0-eric.1`（macOS 专用 · 模块化减熵 + 官方 MCP App 架构）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.1.7` / `17cbe58` 后于 `7.0.0-eric.1` 彻底重构为「轻量 CDP 核 + 官方原生 Plugin Themes + 独立 MCP App」统一插件架构（跳过 `v6.1.0` 莫兰迪皮肤、`box-shadow` 悬浮阴影、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
@@ -17,6 +17,29 @@
    - **UI 色彩、表面层级与扁平同心几何**：白天模式全面对齐官方暖羊皮纸色阶（`#F0EEE6` Ivory Medium 侧栏与托盘、`#FAF9F5` Ivory Light 主阅读区与卡片、`#E3DACC` Oat Warm 选中态、`#141413` Slate Dark 主文字、`1px solid #CCCBC8` Stone 细线分割，严守零 `#FFFFFF` 纯冷白）；移除输入框 `1.5px` 暗红蜡封外框与全部悬浮 `box-shadow` 投影，改用扁平纸张层叠与 `1px` 石色/暖墨细边三态过渡；收敛 `#D97757`（悬停 `#C6613F`）陶土色仅作用于发送主按钮，移除工具栏悬停与搜索框聚焦的陶土色装饰；Markdown 正文链接补齐常驻 `1px` 细下划线；圆角体系对齐 macOS HIG 同心梯度与超椭圆连续曲率（`corner-shape: superellipse(1.5)`：主画布/弹窗 `12px`、输入框外框 `12px` → 内卡片 `11px`、气泡/代码块/菜单外框 `10px` → 菜单高亮项 `6px`、侧栏行与搜索框 `6px`、行内代码 `4px`，同时保留底栏 `rounded-full` 胶囊与圆形主按钮纯正弧度）；黑夜模式由冷调碳黑+谷歌蓝重构为 Anthropic/Claude 暖墨黑反色体系（`#141413` Slate Dark 背景、`#191917` 侧栏、`#1F1E1C` 卡片、`1px solid #3D3D3A` 暖墨细边、`#FAF9F5` 暖象牙文字与 `#D97757` 陶土主按钮）。
 4. 保留上游全部 1740 个词条，词典扩至 1756 条（忽略大小写及弯直单引号也无重复）。选择性合入 PR 的自然文案与常用操作，保留 `Thinking → 正在思考`、更自然的反馈按钮以及新版本“取消生成”标签。`Turbo` / `Turbo mode` 统一为“完全模式（Turbo）”，避免被理解为单纯加速；工作区外访问警告明确保留凭证、密钥与提示注入风险。 `New` 使用上游新增的上下文规则：操作按钮为“新建”，模型徽标为“新”；不再用静态词条抢先覆盖。
 5. 不移植 `--sync-user`。保留已有 `user/` 文件；没有显式配置变更时，`config.json` 的内容与格式均不重写。不再因默认 `inputBoxId` 而删除整组自定义 selectors；上游运行时兼容处理仍在内存中进行。
+
+## 7.0.0-eric.1 架构级减熵重构：CDP 瘦身、独立 MCP App 迁移与 `themeColors`/`editorialCss` 拆层（2026-12-02）
+
+- **核心减熵成果（以 `6.1.7-eric.1` `7d0773c` 为基线）**：
+  - `core/theme.css`：`2,879 → 2,053` 行（**-826 行，-28.7%**）
+  - `core/runtime.js`：`11,318 → 8,430` 行（**-2,888 行，-25.5%**）
+  - `core/daemon.mjs`：`8,241 → 5,876` 行（**-2,365 行，-28.7%**）
+  - `install.mjs`：`2,608 → 2,134` 行（**-474 行，-18.2%**；删 605 行 OTA 升级状态机 + 增 131 行统一 MCP App 注册/自检/打包）
+  - **CDP 核 + 生命周期 CLI 净删 `6,553` 行（`-26.2%`，`git diff --stat`：`+380 / -6,933`）**，所有主窗口 DOM/CDP 脆弱耦合大幅收窄。
+- **1. Token 统计从主窗口 CDP 层迁移至官方标准独立 MCP App（`mcp/token-analytics/` + `mcp_config.json`）**：
+  - 彻底清除主窗口 CDP 层的设置弹窗 Token 统计 DOM 注入、SQLite 全量解析引擎、冷热磁盘缓存与 `__agRequestTokenAnalytics` 绑定（完整保留主窗口底部实时指标胶囊、模型配额斜杠与双列卡、`model-dispatch` 外部 CLI 状态徽标、设置外观 `[EN | 中文]` 切换与仿 Claude 紧凑右键浮窗）；
+  - 新增零外部 `node_modules` 依赖的独立 MCP App 运行时产物（3 文件：`mcp/token-analytics/server.mjs` `276.1 KiB`、`engine.mjs` `72.0 KiB`、`app.html` `732.4 KiB`，由 `scripts/build-mcp-app.mjs` 确定性构建并支持 `--check` 漂移检测）：
+    - 完整承接本机只读 `node:sqlite` 全量增量分析（`TA_CACHE_SCHEMA_REV = 7`、`/btw` `trajectory_type === 22` 去重与父会话折叠、热/冷两级缓存写入 `${PLUGIN_DATA}`、离线 API 费率估价 + 只读 `user/config.json` `tokenPricing` 覆盖、外部 `model-dispatch` CLI 只读探针）；
+    - 注册标准 MCP App 资源 `ui://token-analytics/app.html`（`text/html;profile=mcp-app`）、工具 `open_token_analytics`（挂载 AGY 原生 `global` 与 `aux_pane` 双入口）及前端专用工具 `query_token_analytics` / `get_external_cli_status`；UI 严守 Anthropic 暖羊皮纸 / Slate Dark 扁平无阴影零 `#FFFFFF` 规范并继承宿主主题变量。
+- **2. 彻底移除应用内热更新抽屉与 OTA 状态机（回归 `git pull && node install.mjs install`）**：
+  - 从 `core/theme.css`、`core/runtime.js`、`core/daemon.mjs` 与 `install.mjs` 完整删去设置外观更新行/更新抽屉/导航红点、`__agUpdateAction`、GitHub Releases 远程轮询、`upgrade.lock`、`Stage B` 竞态补丁与 `node install.mjs upgrade` 子命令；完整保留 `install`、`uninstall`、`rollback`、`doctor`、`verify`、`relaunch`、`relaunch-handoff`、`build-manifest`、`pack`。
+- **3. 主题层细粒度拆分：`modules.themeColors` 与 `modules.editorialCss`**：
+  - 将原单一 `modules.theme` 拆分为 `modules.themeColors`（默认 `true`，控制 PART II/III 昼夜色阶与语法配色及 `syncCurtainSurfaceColor` 幕布同步）与 `modules.editorialCss`（默认 `true`，控制 PART 0–I Anthropic `@font-face`、Serif/Sans/Mono 字体栈、扁平零阴影几何、同心超椭圆圆角与唯一 Clay `#D97757` 发送按钮），完全向后兼容 `modules.theme: false`（同时关闭两者）；
+  - 当配合官方原生 Plugin Themes 使用 `"themeColors": false, "editorialCss": true` 混合模式时，`core/daemon.mjs` 在 `optimizeCssForBlinkBuckets()` 前精确剥离色阶块，`core/runtime.js` 仅挂载 `#ag-font-faces` 与 `#ag-custom-fonts`、不挂载黑夜色表且跳过 `syncCurtainSurfaceColor`；PART I 控件全部嵌套宿主原生 CSS 变量回退，昼夜无缝适配；
+  - Zero-CDP Idle Gate 同步更新为基于 `themeColors` / `editorialCss` 等判断（不再检查已移除的 `tokenAnalytics`）。
+- **4. 统一官方 Plugin 目录托管（`install.mjs`）**：
+  - `registerSidecarPlugin()` 在原子落盘 `sidecar.json` 之前同步落盘 `plugin.json`、`themes/*.json`、`mcp/token-analytics/{app.html,engine.mjs,server.mjs}` 与 `mcp_config.json`（优先使用 Antigravity Helper `ELECTRON_RUN_AS_NODE=1` 并传 `--data-dir=${PLUGIN_DATA}`，自动回退稳定 Node `>= 22.13`）；
+  - 统一插件目录通过 `agy plugin validate --strict --json`（0 error / 0 warning，识别 `mcpServers: 1, sidecars: 1`）；`doctor` 输出 `hosting.sidecarPlugin.mcpApp`，`uninstall` 干净移除，`pack` 确定性打包。
 
 ## 6.1.7-eric.1 选择性融合上游 `v6.1.5..v6.1.7` 与 Antigravity `2.37.0` 适配（2026-12-02）
 

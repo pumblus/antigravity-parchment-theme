@@ -111,8 +111,6 @@ globalThis.api = {
   recordLocalSourceRepo,
   buildDistZip,
   buildManifest,
-  compareFullSemver,
-  safeUnzipBundleToDir,
   runRelaunchHandoff,
   isValidCoreBackup,
   sha256File
@@ -194,7 +192,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
     spawnSync: (cmd, args, opts) => spawnSync(cmd, args, opts)
   });
   const repo = path.join(h.tmp, 'pack-repo');
-  createFakeCore(path.join(repo, 'core'), '6.1.7-eric.1', 'pack');
+  createFakeCore(path.join(repo, 'core'), '7.0.0-eric.1', 'pack');
   fs.mkdirSync(path.join(repo, 'user'), { recursive: true });
   for (const f of ['config.json', 'custom.css', 'custom.js', 'i18n.override.json']) {
     fs.writeFileSync(path.join(repo, 'user', f), '{}\n', 'utf8');
@@ -210,7 +208,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
 
   const latest1 = JSON.parse(fs.readFileSync(out1.latestJsonPath, 'utf8'));
   assert.equal(latest1.name, 'antigravity-parchment-theme');
-  assert.equal(latest1.version, '6.1.7-eric.1');
+  assert.equal(latest1.version, '7.0.0-eric.1');
   assert.equal(latest1.coreUpdateBundle.sha256, h.api.sha256File(out1.coreZipPath));
   assert.equal(latest1.fullBundle.sha256, h.api.sha256File(out1.zipPath));
   assert.equal(latest1.coreUpdateBundle.bytes, fs.statSync(out1.coreZipPath).size);
@@ -225,192 +223,6 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
   const latest2 = JSON.parse(fs.readFileSync(out2.latestJsonPath, 'utf8'));
   assert.equal(latest2.coreUpdateBundle.sha256, latest1.coreUpdateBundle.sha256, 'core-update zip must be deterministic across mtime/doc changes');
   assert.notEqual(latest2.fullBundle.sha256, latest1.fullBundle.sha256, 'full zip should reflect modified README.md');
-});
-
-test('v612 SemVer 2.0 comparator enforces alpha < beta < rc < eric < release in both daemon and installer', (t) => {
-  const daemonSemverCode = sliceBetween(daemonSrc, 'function parseUpdateFullSemver(', 'function readActiveUpgradeLock(');
-  const dCtx = vm.createContext({});
-  vm.runInContext(daemonSemverCode, dCtx);
-
-  const h = createInstallerVm(t);
-
-  const ordered = [
-    '6.0.6-eric.1',
-    '6.1.2-alpha.1',
-    '6.1.2-beta.1',
-    '6.1.2-rc.1',
-    '6.1.2-rc.2',
-    '6.1.2-rc.10',
-    '6.1.2-eric.1',
-    '6.1.2-eric.2',
-    '6.1.2-eric.10',
-    '6.1.2',
-    '6.1.3-eric.1'
-  ];
-
-  for (let i = 0; i < ordered.length; i++) {
-    assert.equal(dCtx.compareUpdateFullSemver(ordered[i], ordered[i]), 0);
-    assert.equal(h.api.compareFullSemver(ordered[i], ordered[i]), 0);
-    for (let j = i + 1; j < ordered.length; j++) {
-      assert.ok(dCtx.compareUpdateFullSemver(ordered[i], ordered[j]) < 0, `daemon: ${ordered[i]} < ${ordered[j]}`);
-      assert.ok(dCtx.compareUpdateFullSemver(ordered[j], ordered[i]) > 0, `daemon: ${ordered[j]} > ${ordered[i]}`);
-      assert.equal(dCtx.isPatchUpdateNewer(ordered[i], ordered[j]), true);
-      assert.equal(dCtx.isPatchUpdateNewer(ordered[j], ordered[i]), false);
-      assert.ok(h.api.compareFullSemver(ordered[i], ordered[j]) < 0, `installer: ${ordered[i]} < ${ordered[j]}`);
-    }
-  }
-  assert.equal(dCtx.compareUpdateFullSemver('v6.1.2-eric.1+build.42', '6.1.2-eric.1'), 0);
-  assert.equal(dCtx.semverSatisfiesMin('2.36.0', '2.34.0'), true);
-  assert.equal(dCtx.semverSatisfiesMin('2.33.9', '2.34.0'), false);
-});
-
-test('v612 transactional upgrade supports local repo hot-sync, loopback GitHub Releases + fullBundle fallback, and rejects spoofed/zip-slip bundles', async (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v612-upg-'));
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-
-  const targetDir = path.join(tmp, 'installed');
-  const localRepo = path.join(tmp, 'local-repo');
-  const releaseRepo = path.join(tmp, 'release-repo');
-
-  createFakeCore(path.join(targetDir, 'core'), '6.1.0-eric.1', 'old-610');
-  fs.mkdirSync(path.join(targetDir, 'user'), { recursive: true });
-  const sentinelConfig = '{\n  "enabled": true,\n  "customSentinel": "keep-exact-bytes"\n}\n';
-  fs.writeFileSync(path.join(targetDir, 'user/config.json'), sentinelConfig, 'utf8');
-  fs.copyFileSync(path.join(root, 'install.mjs'), path.join(targetDir, 'install.mjs'));
-
-  // 1) Local source repo hot-sync (--from-local)
-  createFakeCore(path.join(localRepo, 'core'), '6.1.2-eric.2', 'local-612-2');
-  fs.copyFileSync(path.join(root, 'install.mjs'), path.join(localRepo, 'install.mjs'));
-
-  const checkOut = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [path.join(root, 'install.mjs'), 'upgrade', '--from-local', localRepo, '--target-dir', targetDir, '--check'],
-      { encoding: 'utf8' }
-    )
-  );
-  assert.equal(checkOut.ok, true);
-  assert.equal(checkOut.source, 'local-repo');
-  assert.equal(checkOut.updateAvailable, true);
-  assert.ok(checkOut.changedFiles.includes('theme.css'));
-  assert.ok(checkOut.changedFiles.includes('daemon.mjs'));
-
-  const localRes = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [path.join(root, 'install.mjs'), 'upgrade', '--from-local', localRepo, '--target-dir', targetDir],
-      { encoding: 'utf8' }
-    )
-  );
-  assert.equal(localRes.ok, true);
-  assert.equal(localRes.source, 'local-repo');
-  assert.equal(localRes.toVersion, '6.1.2-eric.2');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(targetDir, 'core/manifest.json'), 'utf8')).version, '6.1.2-eric.2');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(targetDir, 'core.prev/manifest.json'), 'utf8')).version, '6.1.0-eric.1');
-  assert.equal(fs.readFileSync(path.join(targetDir, 'user/config.json'), 'utf8'), sentinelConfig, 'user/config.json must be preserved byte-for-byte');
-  const lastResult = JSON.parse(fs.readFileSync(path.join(targetDir, '.cache/last-upgrade-result.json'), 'utf8'));
-  assert.equal(lastResult.ok, true);
-  assert.equal(lastResult.toVersion, '6.1.2-eric.2');
-
-  // 2) Loopback HTTP GitHub Releases upgrade with corrupt coreUpdateBundle -> auto fallback to fullBundle
-  createFakeCore(path.join(releaseRepo, 'core'), '6.2.0-eric.1', 'remote-620');
-  fs.mkdirSync(path.join(releaseRepo, 'user'), { recursive: true });
-  fs.writeFileSync(path.join(releaseRepo, 'user/config.json'), '{}\n', 'utf8');
-  fs.copyFileSync(path.join(root, 'install.mjs'), path.join(releaseRepo, 'install.mjs'));
-  for (const doc of ['README.md', 'SKILL.md', 'FORK.md', 'CHANGELOG.md', 'LICENSE']) {
-    fs.writeFileSync(path.join(releaseRepo, doc), `rel ${doc}\n`, 'utf8');
-  }
-  const fullZipPath = path.join(tmp, 'full-620.zip');
-  execFileSync('zip', ['-q', '-r', '-X', fullZipPath, 'core', 'user', 'install.mjs', 'README.md'], { cwd: releaseRepo });
-  const fullBuf = fs.readFileSync(fullZipPath);
-  const fullSha = crypto.createHash('sha256').update(fullBuf).digest('hex');
-
-  let serveMode = 'fallback-full';
-  const server = http.createServer((req, res) => {
-    const u = new URL(req.url, 'http://127.0.0.1');
-    const origin = `http://127.0.0.1:${server.address().port}`;
-    if (u.pathname === '/latest.json') {
-      const payload =
-        serveMode === 'bad-name'
-          ? { name: 'evil-theme-package', version: '6.3.0-eric.1' }
-          : {
-              name: 'antigravity-parchment-theme',
-              version: '6.2.0-eric.1',
-              minNodeVersion: '22.0.0',
-              minAntigravityVersion: '2.34.0',
-              changelog: ['In-app hot update test'],
-              coreUpdateBundle: {
-                url: `${origin}/core-update-corrupt.zip`,
-                sha256: 'a'.repeat(64),
-                bytes: 999
-              },
-              fullBundle: {
-                url: `${origin}/full.zip`,
-                sha256: fullSha,
-                bytes: fullBuf.length
-              }
-            };
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(payload));
-      return;
-    }
-    if (u.pathname === '/core-update-corrupt.zip') {
-      res.writeHead(200, { 'Content-Type': 'application/zip' });
-      res.end(Buffer.from('corrupt-bytes'));
-      return;
-    }
-    if (u.pathname === '/full.zip') {
-      res.writeHead(200, { 'Content-Type': 'application/zip' });
-      res.end(fullBuf);
-      return;
-    }
-    res.writeHead(404);
-    res.end('not found');
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  const baseUrl = `http://127.0.0.1:${server.address().port}`;
-
-  const { stdout: remoteStdout } = await execFileAsync(
-    process.execPath,
-    [path.join(root, 'install.mjs'), 'upgrade', '--manifest-url', `${baseUrl}/latest.json`, '--target-dir', targetDir],
-    { encoding: 'utf8' }
-  );
-  const remoteRes = JSON.parse(remoteStdout);
-  assert.equal(remoteRes.ok, true);
-  assert.equal(remoteRes.toVersion, '6.2.0-eric.1');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(targetDir, 'core/manifest.json'), 'utf8')).version, '6.2.0-eric.1');
-  assert.equal(fs.readFileSync(path.join(targetDir, 'user/config.json'), 'utf8'), sentinelConfig);
-
-  // 3) Reject package name mismatch
-  serveMode = 'bad-name';
-  let badNameErr = null;
-  try {
-    await execFileAsync(
-      process.execPath,
-      [path.join(root, 'install.mjs'), 'upgrade', '--manifest-url', `${baseUrl}/latest.json`, '--target-dir', targetDir],
-      { encoding: 'utf8' }
-    );
-  } catch (err) {
-    badNameErr = err;
-  }
-  assert.ok(badNameErr && badNameErr.code !== 0, 'Spoofed package name must fail');
-  assert.match(String(badNameErr.stderr || ''), /package name mismatch/i);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(targetDir, 'core/manifest.json'), 'utf8')).version, '6.2.0-eric.1');
-
-  // 4) Reject zip-slip traversal entry inside safeUnzipBundleToDir
-  const h = createInstallerVm(t, {
-    spawnSync: (cmd, args) => {
-      if (cmd === 'unzip' && args[0] === '-Z' && args[1] === '-1') {
-        return { status: 0, stdout: 'core/manifest.json\n../escaped.txt\n', stderr: '' };
-      }
-      return { status: 0, stdout: '', stderr: '' };
-    }
-  });
-  assert.throws(
-    () => h.api.safeUnzipBundleToDir(path.join(tmp, 'evil.zip'), path.join(tmp, 'out')),
-    /Unsafe path in update archive/i
-  );
 });
 
 test('v612 macOS cold-start CDP auto-relaunch guards & handoff ELECTRON_RUN_AS_NODE cleanup', async (t) => {
@@ -687,7 +499,7 @@ after(async () => {
   await browser?.close();
 });
 
-test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update row/drawer/local-sync, Settings search exit, plugin-ui shield, and zero-residue teardown', async (t) => {
+test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, plugin-ui shield, and zero-residue teardown', async (t) => {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const execPath =
     process.env.CHROMIUM_PATH ||
@@ -723,11 +535,6 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
 
   <div class="settings-modal-container" id="settings-modal">
     <div data-testid="settings-sidebar">
-      <input data-testid="settings-search-input" type="text" value="theme" />
-      <button type="button" aria-label="Clear search" id="clear-search-btn">X</button>
-      <div data-testid="settings-search-results">
-        <div role="option" id="search-opt-1">Theme</div>
-      </div>
       <div class="overflow-y-auto">
         <div class="group/nav-item">
           <button type="button" data-testid="settings-nav-item-Appearance" class="bg-sidebar-secondary">Appearance</button>
@@ -755,10 +562,6 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
   await page.route('**/*', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   await page.addInitScript(() => {
     window.__APP_CONFIG__ = { productName: 'antigravity' };
-    window.__ag_sent_update_actions = [];
-    window.__agUpdateAction = (raw) => {
-      window.__ag_sent_update_actions.push(JSON.parse(raw));
-    };
   });
   await page.goto('http://fixture.invalid/');
 
@@ -767,34 +570,15 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
       runtimeSrc.replace('__AG_BOOT_PAYLOAD__', () =>
         JSON.stringify({
           platform: 'darwin',
-          version: '20261129-v6.1.2-eric.1',
+          version: '20261202-v7.0.0-eric.1',
           cssText: cssSrc,
           themeMode: 'auto',
           i18nDict,
           modules: {
             metrics: false,
             deadlockHealer: false,
-            coldBootHealer: false,
             zoomShortcuts: false,
-            perfShield: true,
-            updateCheck: true,
-            tokenAnalytics: true
-          },
-          updateStatus: {
-            enabled: true,
-            currentVersion: '6.1.2-eric.1',
-            latestVersion: '6.2.0-eric.1',
-            updateAvailable: true,
-            dismissed: false,
-            checking: false,
-            upgrading: false,
-            hostingMode: 'sidecar-plugin',
-            localSyncAvailable: true,
-            localChangedFiles: ['theme.css'],
-            localRepoVersion: '6.1.2-eric.2',
-            bundleBytes: 245760,
-            changelog: ['AGY native Sidecar hosting', 'In-app dual-source hot update'],
-            releaseUrl: 'https://github.com/pumblus/antigravity-parchment-theme/releases/latest'
+            perfShield: true
           },
           ...extra
         })
@@ -819,12 +603,10 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
     bubbleCodeBg: getComputedStyle(document.querySelector('[data-testid="agent-message-bubble"] code')).backgroundColor,
     pluginText: document.getElementById('plugin-text').textContent,
     regularText: document.querySelector('#regular-ui span').textContent,
-    hasUpdateRow: !!document.querySelector('[data-ag-patch-update-row="1"]'),
-    hasNavDot: !!document.querySelector('[data-testid="settings-nav-item-Appearance"] [data-ag-update-nav-dot="1"]'),
-    updateRowText: document.querySelector('[data-ag-patch-update-row="1"]')?.textContent || ''
+    hasLangRow: !!document.querySelector('[data-ag-lang-row="1"]')
   }));
 
-  assert.equal(state1.version, '20261129-v6.1.2-eric.1');
+  assert.equal(state1.version, '20261202-v7.0.0-eric.1');
   assert.equal(state1.perfAttr, 'on');
   for (const s of state1.sheets) assert.equal(s.exists, true, `Sheet missing: ${s.id}`);
   assert.equal(state1.sheets.find((s) => s.id === 'ag-custom-fonts-dark').disabled, true, 'Dark sheet disabled in light mode');
@@ -833,10 +615,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
   assert.notEqual(state1.bubbleCodeBg, 'rgb(255, 0, 255)', 'Parchment bubble code bg must beat @layer base rule');
   assert.equal(state1.pluginText, 'Appearance', '[data-ag-plugin-ui] must be shielded from i18n');
   assert.equal(state1.regularText, '外观界面', 'Regular UI text must translate');
-  assert.equal(state1.hasUpdateRow, true, 'Appearance Update Row must mount');
-  assert.equal(state1.hasNavDot, true, 'Appearance nav dot must mount');
-  assert.match(state1.updateRowText, /6\.2\.0-eric\.1/);
-  assert.match(state1.updateRowText, /Sidecar/);
+  assert.equal(state1.hasLangRow, true, 'Appearance Language toggle row must mount');
 
   // 2) Toggle dark mode via live host body.dark class -> MutationObserver flips #ag-custom-fonts-dark to enabled, and removing .dark disables it again
   await page.evaluate(() => document.body.classList.add('dark'));
@@ -846,63 +625,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate(() => document.getElementById('ag-custom-fonts-dark')?.disabled), true);
 
-  // 3) Expand Changelog Drawer + trigger upgrade & upgradeLocal buttons -> __agUpdateAction captures payloads
-  await page.evaluate(() => {
-    const btns = [...document.querySelectorAll('[data-ag-patch-update-row="1"] button')];
-    const clBtn = btns.find((b) => /更新内容|Changelog/.test(b.textContent));
-    clBtn?.click();
-  });
-  await page.waitForTimeout(80);
-  const drawerVisible = await page.evaluate(() => {
-    const d = document.querySelector('[data-ag-patch-update-drawer="1"]');
-    return Boolean(d && !d.hidden && d.textContent.includes('In-app dual-source hot update'));
-  });
-  assert.equal(drawerVisible, true, 'Changelog drawer must expand with items');
-
-  await page.evaluate(() => {
-    const btns = [...document.querySelectorAll('[data-ag-patch-update-row="1"] button')];
-    btns.find((b) => /立即热升级|Update now/.test(b.textContent))?.click();
-    btns.find((b) => /同步本地仓库|Sync local/.test(b.textContent))?.click();
-  });
-  const actions = await page.evaluate(() => window.__ag_sent_update_actions);
-  assert.ok(actions.some((a) => a.action === 'upgrade'), 'Primary CTA must send upgrade action');
-  assert.ok(actions.some((a) => a.action === 'upgradeLocal'), 'Local sync CTA must send upgradeLocal action');
-
-  // 4) Settings top search box exiting Token Analytics tab (while Clear search keeps it active)
-  await page.evaluate(() => window.__ag_open_token_analytics_tab?.());
-  await page.waitForTimeout(100);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    '1'
-  );
-  await page.click('#clear-search-btn');
-  await page.waitForTimeout(60);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    '1',
-    'Clear search button must NOT exit Token Analytics tab'
-  );
-  await page.click('#search-opt-1');
-  await page.waitForTimeout(60);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    null,
-    'Clicking settings search option must exit Token Analytics tab'
-  );
-
-  // Re-open Token Analytics and verify Enter key inside settings-search-input also exits cleanly
-  await page.evaluate(() => window.__ag_open_token_analytics_tab?.());
-  await page.waitForTimeout(80);
-  await page.focus('[data-testid="settings-search-input"]');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(60);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    null,
-    'Pressing Enter in settings search input must exit Token Analytics tab'
-  );
-
-  // 5) Closing settings modal disables #ag-ui-widgets-settings after 220ms delay
+  // 3) Closing settings modal disables #ag-ui-widgets-settings after 220ms delay
   await page.evaluate(() => document.getElementById('settings-modal')?.remove());
   await page.waitForTimeout(350);
   assert.equal(
@@ -911,7 +634,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
     'Settings style sheet must auto-disable when settings modal closes'
   );
 
-  // 6) enabled: false zero-residue teardown removes all 6 style tags and perfShield attr
+  // 4) enabled: false zero-residue teardown removes all 6 style tags and perfShield attr
   await inject({ enabled: false });
   await page.waitForTimeout(80);
   const afterTeardown = await page.evaluate(() => ({
@@ -924,9 +647,9 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
       'ag-ui-widgets-ctxmenu'
     ].filter((id) => !!document.getElementById(id)),
     perfAttr: document.documentElement.getAttribute('data-ag-perf-shield'),
-    updateRows: document.querySelectorAll('[data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"]').length
+    langRows: document.querySelectorAll('[data-ag-lang-row="1"]').length
   }));
   assert.deepEqual(afterTeardown.remainingStyleTags, []);
   assert.equal(afterTeardown.perfAttr, null);
-  assert.equal(afterTeardown.updateRows, 0);
+  assert.equal(afterTeardown.langRows, 0);
 });

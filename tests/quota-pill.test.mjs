@@ -134,7 +134,7 @@ test('quota CSS adheres strictly to Anthropic flat parchment/Slate Dark palette 
   const quotaCss = sliceBetween(
     cssSrc,
     '/* 底部常驻 Gemini 配额数字（极简斜杠）',
-    '/* __AG_TOKEN_ANALYTICS_CSS_START__ */'
+    '/* __AG_CONTEXT_MENU_CSS_START__ */'
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/#FFFFFF\b/i.test(quotaCss), 'quota CSS must not contain #FFFFFF');
   assert.ok(!/box-shadow\s*:/i.test(quotaCss), 'quota CSS must remain flat without box-shadow');

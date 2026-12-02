@@ -2,11 +2,19 @@
   "name": "antigravity-parchment-theme",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.0.0" },
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
-    "check": "node --check install.mjs && node --check core/daemon.mjs && node --check core/runtime.js",
+    "build:mcp-app": "node scripts/build-mcp-app.mjs",
+    "check": "node --check install.mjs && node --check core/daemon.mjs && node --check core/runtime.js && node --check scripts/build-mcp-app.mjs && node --check mcp/token-analytics/engine.mjs && node --check mcp/token-analytics/server.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:unit": "node --test --test-skip-pattern=\"runtime|typography computed\" tests/*.test.mjs"
   },
-  "devDependencies": { "playwright": "1.62.1" }
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "esbuild": "^0.28.2",
+    "playwright": "1.62.1"
+  }
 }
