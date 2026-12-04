@@ -323,18 +323,6 @@ body[data-agy-font] :where(.font-sans, .pdf-sdk-root) {
   --color-clay: #D97757;
   --color-clay-deep: #C6613F;
 
-  /* macOS Human Interface Guidelines — Concentric Radius Scale */
-  --ag-radius-sheet: 12px;
-  --ag-radius-dialog: 12px;
-  --ag-radius-composer-outer: 12px;
-  --ag-radius-composer-inner: 11px;
-  --ag-radius-card: 10px;
-  --ag-radius-menu: 10px;
-  --ag-radius-menu-inset: 4px;
-  --ag-radius-menu-item: 6px;
-  --ag-radius-control: 6px;
-  --ag-radius-inline: 4px;
-
   --ag-chat-font-size: 16px;
   --ag-wax-seal-hover: #3D3D3A;
   --ag-dark-wax-seal-hover: #87867F;
@@ -516,15 +504,7 @@ code, pre, samp, .font-mono, code[class*="language-"], pre[class*="language-"], 
   letter-spacing: -0.005em !important;
 }
 
-/* 5. Anthropic 扁平纸张层叠几何 + macOS HIG 同心连续曲率圆角（Zero Box-Shadow + Concentric Continuous Corners） */
-body[data-agy-theme] {
-  --nux-composer-frame-radius: var(--ag-radius-composer-outer, 12px) !important;
-  --nux-composer-radius: var(--ag-radius-composer-inner, 11px) !important;
-  --nux-radius-lg: var(--ag-radius-card, 10px) !important;
-  --nux-radius-md: var(--ag-radius-menu, 10px) !important;
-  --nux-overlay-inset: var(--ag-radius-menu-inset, 4px) !important;
-}
-
+/* 5. Anthropic 扁平纸张层叠几何（Zero Box-Shadow，原生圆角交回官方 --nux-* 体系） */
 .surface-glass,
 .agy-fastpick.surface-glass,
 .quick-input-widget.surface-glass,
@@ -534,29 +514,13 @@ body[data-agy-theme] {
   box-shadow: none !important;
 }
 
-.agy-user-bubble-frame {
-  border-radius: var(--ag-radius-composer-inner, 11px) !important;
-}
-
 .agy-user-bubble {
   background-color: var(--ag-user-bubble-bg, var(--muted, #F0EEE6)) !important;
   border: 1px solid var(--ag-user-bubble-border, var(--border, #E3DACC)) !important;
-  border-radius: var(--ag-radius-card, 10px) !important;
   color: var(--foreground, #141413) !important;
 }
 
-.agy-user-bubble > .agy-user-bubble-header {
-  border-radius: var(--ag-radius-menu-item, 6px) !important;
-}
-
-.agy-callout,
-.agy-card,
-.artifact-card {
-  border-radius: var(--ag-radius-card, 10px) !important;
-}
-
 .agy-inset-shell {
-  --card-radius: var(--ag-radius-sheet, 12px) !important;
   --card-edge: var(--card-border, #CCCBC8) !important;
   --sash-line: var(--card-border, #CCCBC8) !important;
 }
@@ -580,11 +544,6 @@ body[data-agy-theme] {
 :is([data-markdown-root], .prose, .markdown) a:not([class*="bg-"]):not([class*="border"]):not([role="button"]):hover {
   color: var(--foreground, #141413) !important;
   text-decoration-color: var(--foreground, #141413) !important;
-}
-
-:is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code,
-kbd {
-  border-radius: var(--ag-radius-inline, 4px) !important;
 }
 
 :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
@@ -613,7 +572,6 @@ kbd {
 :is([data-markdown-root], .select-text, .prose, .markdown) pre {
   background-color: var(--ag-code-block-bg, var(--muted, #F0EEE6)) !important;
   border: 1px solid var(--ag-code-block-border, var(--border, #E3DACC)) !important;
-  border-radius: var(--ag-radius-card, 10px) !important;
   box-shadow: none !important;
 }
 
@@ -626,11 +584,10 @@ kbd {
   border-color: var(--border, #CCCBC8) !important;
 }
 
-/* 输入框单层 1px 扁平细边几何（去除外框内边距与内卡二次描边，保持 macOS 12px/11px 同心连续圆角与零阴影） */
+/* 输入框单层 1px 扁平细边几何（外框统一承托顶部托盘/展开抽屉暖底，内卡保持官方全圆角嵌入，零阴影、零 :has()、天然兼容 2.38.0 飘雪叠加层） */
 :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
   padding: 0 !important;
-  background-color: var(--ag-composer-card-bg, var(--card, #FAF9F5)) !important;
-  border-radius: var(--ag-radius-composer-outer, 12px) !important;
+  background-color: var(--ag-composer-tray-bg, var(--muted, #F0EEE6)) !important;
   box-shadow: none !important;
   outline: none !important;
   transition: border-color 180ms ease, background-color 180ms ease !important;
@@ -659,7 +616,7 @@ html[data-ag-wax-seal="off"] :is(#antigravity\.agentSidePanelInputBox, [id="anti
   box-shadow: none !important;
 }
 
-/* 输入框内部卡片：移除内层独立描边与阴影，与外框融合为单层 1px 细边 */
+/* 输入框内部卡片：移除内层独立描边与阴影，与外框融合为单层 1px 细边（保留官方全圆角） */
 body[data-agy-theme] .surface-composer > .surface-composer-card,
 .surface-composer > .surface-composer-card,
 .surface-composer-card.bg-card,
@@ -671,98 +628,59 @@ body[data-agy-theme] .surface-composer:focus-within > .surface-composer-card,
 [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card {
   background-color: var(--ag-composer-card-bg, var(--card, #FAF9F5)) !important;
   border: 0 solid transparent !important;
-  border-radius: var(--ag-radius-composer-inner, 11px) !important;
   box-shadow: none !important;
   outline: none !important;
 }
 
-/* 2.36.0+ 最大化副栏悬浮胶囊与展开输入框：上抬至 36px 避让副栏插件 27px 底部状态栏，对齐常态 22px 与展开状态栏 18px 同心圆角（零阴影、零 :has()） */
+/* 2.36.0+ 最大化副栏悬浮胶囊与展开输入框：上抬至 36px 避让副栏插件 27px 底部状态栏（官方原生同心圆角、零阴影、零 :has()） */
 .agy-floating-composer-host,
 .agy-sheet[data-sheet-inset] .agy-floating-composer-host {
   bottom: 36px !important;
 }
 
-.agy-floating-composer-pill.surface-composer {
-  --nux-composer-frame-radius: 22px;
+/* 2.38.0 冬季飘雪彩蛋关闭按钮遵循零阴影扁平规范（保留飘雪与霜花视觉） */
+[data-testid="holiday-frost-dismiss-button"] {
+  box-shadow: none !important;
 }
 
-.agy-floating-composer-pill.surface-composer[data-has-status="true"] {
-  --nux-composer-frame-radius: 18px;
-}
-
-:is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer) > div:not(.surface-composer-card):not([aria-hidden="true"]):not(.voice-glow-ring):not(.agy-floating-composer-shelf-wrap):not(:empty):not([hidden]) ~ .surface-composer-card {
-  border-top-left-radius: 0 !important;
-  border-top-right-radius: 0 !important;
-}
-
-/* 展开的非空顶部附加栏（排队消息/引用块）：托盘暖底 + 1px 底部分隔线，兼容 voice-glow-ring */
-:is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer) > div:nth-child(1 of div:not(.surface-composer-card):not([aria-hidden="true"]):not(.voice-glow-ring):not(.agy-floating-composer-shelf-wrap):not(:empty):not([hidden])) {
-  background-color: var(--ag-composer-tray-bg, var(--muted, #F0EEE6)) !important;
-  border-bottom: 1px solid var(--ag-composer-tray-divider, var(--border, #E3DACC)) !important;
-  border-radius: var(--ag-radius-composer-inner, 11px) var(--ag-radius-composer-inner, 11px) 0 0 !important;
-}
-
-/* 新建对话首页：直接锚定 div.agy-home 消除中间 1px 水平分界线，避免路由切换翻转 <html data-ag-page-type> 全树重算 */
-div.agy-home :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer) > div:nth-child(1 of div:not(.surface-composer-card):not([aria-hidden="true"]):not(.voice-glow-ring):not(.agy-floating-composer-shelf-wrap:not([data-open="true"])):not(:empty):not([hidden])) {
-  border-bottom: 0 solid transparent !important;
-}
-
-/* 2.36.0 最大化侧栏浮动输入框：状态抽屉闭合时占位包装层高 0px，避免误画托盘底线或削平内卡顶部圆角 */
-.agy-floating-composer-expanded :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer) > div:nth-child(1 of div:not(.surface-composer-card):not([aria-hidden="true"]):not(.voice-glow-ring):not(.agy-floating-composer-shelf-wrap):not(:empty):not([hidden])) {
-  background-color: transparent !important;
-  border-bottom: 0 solid transparent !important;
-  border-radius: 0 !important;
-}
-
-.agy-floating-composer-expanded :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer) > div:not(.surface-composer-card):not([aria-hidden="true"]):not(.voice-glow-ring):not(.agy-floating-composer-shelf-wrap):not(:empty):not([hidden]) ~ .surface-composer-card {
-  border-top-left-radius: var(--ag-radius-composer-inner, 11px) !important;
-  border-top-right-radius: var(--ag-radius-composer-inner, 11px) !important;
-}
-
-:is(.agy-floating-composer-pill, .agy-floating-composer-expanded) .agy-floating-composer-shelf-wrap[data-open="true"] {
-  background-color: var(--ag-composer-tray-bg, var(--muted, #F0EEE6)) !important;
-  border-bottom: 1px solid var(--ag-composer-tray-divider, var(--border, #E3DACC)) !important;
-  border-radius: var(--ag-radius-composer-inner, 11px) var(--ag-radius-composer-inner, 11px) 0 0 !important;
-}
-
-/* 输入框顶部工具栏（排除 .surface-composer-card 与 .voice-glow-ring）、底部普通控件与唯一主行动按钮（Clay Filled Button） */
-:is([id="antigravity.agentSidePanelInputBox"], .agy-floating-composer-expanded .surface-composer) > div:not(.surface-composer-card):not(.voice-glow-ring) :is(button, span, svg):not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.text-red-500) {
+/* 输入框顶部工具栏（排除 .surface-composer-card、.voice-glow-ring 与 2.38.0 飘雪叠加层）、底部普通控件与唯一主行动按钮（Clay Filled Button） */
+:is([id="antigravity.agentSidePanelInputBox"], .agy-floating-composer-expanded .surface-composer) > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) :is(button, span, svg):not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.text-red-500) {
   color: var(--ag-composer-top-fg, var(--secondary-foreground, #3D3D3A)) !important;
 }
 
-:is([id="antigravity.agentSidePanelInputBox"], .agy-floating-composer-expanded .surface-composer) > div:not(.surface-composer-card):not(.voice-glow-ring) button:hover {
+:is([id="antigravity.agentSidePanelInputBox"], .agy-floating-composer-expanded .surface-composer) > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) button:hover {
   background-color: var(--ag-composer-top-hover-bg, var(--sidebar-secondary, rgba(20, 20, 19, 0.06))) !important;
   color: var(--ag-composer-top-hover-fg, var(--foreground, #141413)) !important;
 }
 
 .agy-composer-footer :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
 .surface-composer [data-testid="input-box-bottom-toolbar"] :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
-#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card), .surface-composer-card .border-b) :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
+#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)), .surface-composer-card .border-b) :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
 .agy-composer-footer :is(button, span:not(.ag-live-metrics-text)):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
 .surface-composer [data-testid="input-box-bottom-toolbar"] :is(button, span:not(.ag-live-metrics-text)):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
-#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card), .surface-composer-card .border-b) :is(button, span:not(.ag-live-metrics-text)):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *) {
+#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)), .surface-composer-card .border-b) :is(button, span:not(.ag-live-metrics-text)):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *) {
   font-weight: 500 !important;
   letter-spacing: -0.005em !important;
 }
 
 .agy-composer-footer :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *),
 .surface-composer [data-testid="input-box-bottom-toolbar"] :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *),
-#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card), .surface-composer-card .border-b) :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *),
-.agy-composer-footer button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *):not(.text-red-500),
-.surface-composer [data-testid="input-box-bottom-toolbar"] button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *):not(.text-red-500),
-#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card), .surface-composer-card .border-b) button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *):not(.text-red-500),
-.agy-composer-footer span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *):not(.text-red-500),
-.surface-composer [data-testid="input-box-bottom-toolbar"] span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *):not(.text-red-500),
-#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card), .surface-composer-card .border-b) span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *):not(.text-red-500),
-.agy-composer-footer svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill *):not(.text-red-500),
-.surface-composer [data-testid="input-box-bottom-toolbar"] svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill *):not(.text-red-500),
-#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card), .surface-composer-card .border-b) svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill *):not(.text-red-500) {
+#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)), .surface-composer-card .border-b) :is(.text-secondary-foreground, .text-secondary-foreground\/50, .text-secondary-foreground\/60, .text-secondary-foreground\/70, .text-secondary-foreground\/80):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *),
+.agy-composer-footer button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not([data-testid="context-usage-indicator"]),
+.surface-composer [data-testid="input-box-bottom-toolbar"] button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not([data-testid="context-usage-indicator"]),
+#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)), .surface-composer-card .border-b) button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not([data-testid="context-usage-indicator"]),
+.agy-composer-footer span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not(.text-warning *):not([data-testid="context-usage-indicator"] *),
+.surface-composer [data-testid="input-box-bottom-toolbar"] span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not(.text-warning *):not([data-testid="context-usage-indicator"] *),
+#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)), .surface-composer-card .border-b) span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-text):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not(.text-warning *):not([data-testid="context-usage-indicator"] *),
+.agy-composer-footer svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not(.text-warning *):not([data-testid="context-usage-indicator"]):not([data-testid="context-usage-indicator"] *),
+.surface-composer [data-testid="input-box-bottom-toolbar"] svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not(.text-warning *):not([data-testid="context-usage-indicator"]):not([data-testid="context-usage-indicator"] *),
+#antigravity\.agentSidePanelInputBox :is(> :not(.surface-composer-card):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)), .surface-composer-card .border-b) svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(.ag-live-metrics-pill *):not(.text-red-500):not(.text-warning):not(.text-warning *):not([data-testid="context-usage-indicator"]):not([data-testid="context-usage-indicator"] *) {
   color: var(--ag-composer-ctrl-fg, var(--secondary-foreground, #3D3D3A)) !important;
   opacity: 1 !important;
 }
 
-#antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover,
-#antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover :is(span, svg) {
+#antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([data-testid="holiday-frost-dismiss-button"]):not(.text-warning):not([data-testid="context-usage-indicator"]):hover,
+#antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([data-testid="holiday-frost-dismiss-button"]):not(.text-warning):not([data-testid="context-usage-indicator"]):hover :is(span, svg) {
   color: var(--foreground, #141413) !important;
 }
 
@@ -953,100 +871,6 @@ button, [role="button"], select {
   box-shadow: none !important;
 }
 
-/* 7. macOS HIG 同心圆角梯度与 Apple Continuous Corner 超椭圆连续曲率（豁免 rounded-full 胶囊/正圆） */
-[role="dialog"],
-.agy-fastpick,
-.quick-input-widget {
-  border-radius: var(--ag-radius-dialog, 12px) !important;
-}
-
-[role="menu"],
-[role="listbox"],
-[data-select-popup],
-.agy-overlay,
-[data-radix-menu-content] {
-  border-radius: var(--ag-radius-menu, 10px) !important;
-}
-
-.agy-overlay .agy-overlay-item,
-[role="menu"] [role="menuitem"],
-[role="listbox"] [role="option"] {
-  border-radius: var(--ag-radius-menu-item, 6px) !important;
-}
-
-.agy-sidebar-row,
-[data-testid="conversation-row-sidebar"],
-[data-testid="conversation-row-history"],
-button[data-testid="project-header"],
-button[data-project-card="true"],
-input[placeholder*="Search"]:not(.rounded-full):not([class*="rounded-full"]),
-input[data-ag-orig-placeholder*="Search"]:not(.rounded-full):not([class*="rounded-full"]),
-[data-testid="new-tab-search-input"]:not(.rounded-full):not([class*="rounded-full"]) {
-  border-radius: var(--ag-radius-control, 6px) !important;
-}
-
-@supports (corner-shape: superellipse(1.5)) {
-  .agy-sheet[data-sheet-inset] [data-main-content-body],
-  .agy-inset-shell [data-side-panel-body],
-  [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane],
-  [role="dialog"],
-  .agy-fastpick,
-  .quick-input-widget,
-  #antigravity\.agentSidePanelInputBox,
-  [id="antigravity.agentSidePanelInputBox"],
-  .surface-composer,
-  .surface-composer-card,
-  .agy-user-bubble-frame,
-  .agy-user-bubble,
-  .agy-user-bubble > .agy-user-bubble-header,
-  .agy-callout,
-  .agy-card,
-  .artifact-card,
-  :is([data-markdown-root], .select-text, .prose, .markdown) pre,
-  :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code,
-  kbd,
-  [role="menu"],
-  [role="listbox"],
-  [data-select-popup],
-  .agy-overlay,
-  [data-radix-menu-content],
-  .agy-overlay .agy-overlay-item,
-  [role="menu"] [role="menuitem"],
-  [role="listbox"] [role="option"],
-  #ag-live-metrics-tooltip,
-  #ag-live-metrics-tooltip .ag-tt-qcard,
-  #ag-theme-btn-tooltip,
-  .agy-sidebar-row,
-  [data-testid="conversation-row-sidebar"],
-  [data-testid="conversation-row-history"],
-  button[data-testid="project-header"],
-  button[data-project-card="true"],
-  input[placeholder*="Search"]:not(.rounded-full):not([class*="rounded-full"]),
-  input[data-ag-orig-placeholder*="Search"]:not(.rounded-full):not([class*="rounded-full"]),
-  [data-testid="new-tab-search-input"]:not(.rounded-full):not([class*="rounded-full"]) {
-    corner-shape: superellipse(1.5);
-  }
-
-  .agy-sheet[data-sheet-inset] [data-main-content-body]::before,
-  .agy-sheet[data-sheet-inset] [data-main-content-body]::after,
-  .agy-inset-shell [data-side-panel-body]::before,
-  .agy-inset-shell [data-side-panel-body]::after,
-  [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]::before,
-  [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]::after {
-    corner-shape: inherit;
-  }
-
-  /* 严格保护 rounded-full 胶囊下拉与圆形发送/语音/停止按钮，维持纯正几何胶囊与正圆 */
-  .rounded-full,
-  [class*="rounded-full"],
-  button[data-testid="send-button"],
-  .agy-send-button,
-  button[data-testid="voice-start-button"],
-  button[data-testid="input-cancel-button"] {
-    corner-shape: round !important;
-  }
-}
-
 [role="dialog"] {
   font-family: var(--font-sans) !important;
 }
@@ -1075,7 +899,6 @@ input[data-ag-orig-placeholder*="Search"]:not(.rounded-full):not([class*="rounde
 html:not([data-ag-theme-mode="dark"]),
 html:not([data-ag-theme-mode="dark"]) body:not(.dark) {
   --ag-composer-tray-bg: #F0EEE6;
-  --ag-composer-tray-divider: #E3DACC;
   --ag-composer-card-bg: #FAF9F5;
   --ag-seal-chat-border: #CCCBC8;
   --ag-seal-chat-hover-border: #87867F;
@@ -1312,7 +1135,6 @@ html[data-ag-preset] body[data-agy-theme].dark {
   --nux-focus-ring: rgba(176, 174, 165, 0.28) !important;
   --focus-ring-color: rgba(176, 174, 165, 0.22) !important;
   --ag-composer-tray-bg: #1B1A18;
-  --ag-composer-tray-divider: #3D3D3A;
   --ag-composer-card-bg: #23221F;
   --ag-seal-chat-border: #3D3D3A;
   --ag-seal-chat-hover-border: #5E5D58;
@@ -1377,8 +1199,8 @@ body[data-agy-theme].dark .agy-sidebar-row[data-selected="true"],
   box-shadow: none !important;
 }
 
-:is(html[data-ag-theme-mode="dark"] body, body.dark) #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover,
-:is(html[data-ag-theme-mode="dark"] body, body.dark) #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover :is(span, svg) {
+:is(html[data-ag-theme-mode="dark"] body, body.dark) #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([data-testid="holiday-frost-dismiss-button"]):not(.text-warning):not([data-testid="context-usage-indicator"]):hover,
+:is(html[data-ag-theme-mode="dark"] body, body.dark) #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([data-testid="holiday-frost-dismiss-button"]):not(.text-warning):not([data-testid="context-usage-indicator"]):hover :is(span, svg) {
   color: #FAF9F5 !important;
 }
 
@@ -1703,7 +1525,7 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
   min-width: 360px;
   max-width: 450px;
   padding: 10px 12px;
-  border-radius: var(--ag-radius-menu, 10px);
+  border-radius: var(--ag-radius-card, 10px);
   background-color: var(--card, #FAF9F5) !important;
   border: 1px solid var(--border, #CCCBC8) !important;
   box-shadow: none !important;

@@ -180,7 +180,7 @@
   }
 
   const DEFAULT_EXCLUDE_I18N =
-    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .code-line .line-content, .code-line .token, [class*="onyx-key"], .prose, .markdown, .group\\/file-title, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid^="conversation-group-"], [data-testid^="conversation-project-"], [data-testid^="sidebar-agent-row-"] span.truncate, [data-testid="sidebar-agent-hover-card-title"], [data-testid="coordinator-hover-card-title"], [data-testid="coordinator-card-title"], [data-testid="coordinator-card-latest-line"], [data-testid="context-provider-hover-card-title"], [data-testid="ask-question-header-text"], [data-testid="ask-question-option-text"], [data-testid="doc-row-title"], [data-testid="conversation-navigator-turn"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], [data-agy-ext-root], [data-agy-powertools-root], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop';
+    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .pdf-sdk-root, .code-line .line-content, .code-line .token, [class*="onyx-key"], .prose, .markdown, .group\\/file-title, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid^="conversation-group-"], [data-testid^="conversation-project-"], [data-testid^="sidebar-agent-row-"] span.truncate, [data-testid="sidebar-agent-hover-card-title"], [data-testid="coordinator-hover-card-title"], [data-testid="coordinator-card-title"], [data-testid="coordinator-card-latest-line"], [data-testid="context-provider-hover-card-title"], [data-testid="ask-question-header-text"], [data-testid="ask-question-option-text"], [data-testid="doc-row-title"], [data-testid="conversation-navigator-turn"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], [data-agy-ext-root], [data-agy-powertools-root], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop';
 
   function cleanupContextMenuDom() {
     try {
@@ -1770,7 +1770,7 @@
     }
     if (typeof MutationObserver !== 'undefined') {
       const APPEARANCE_SKIP_SELECTOR =
-        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-lang-row="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
+        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-lang-row="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
       const scheduleAppearanceGroupScan = () => {
         if (document.hidden || typeof requestAnimationFrame !== 'function') {
           if (!window.__ag_appearance_scan_timer) {
@@ -3725,7 +3725,7 @@
   }
 
   const METRICS_DOM_SKIP_SEL =
-    '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-testid="conversation-list-sidebar"]';
+    '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-testid="conversation-list-sidebar"]';
 
   function isMetricsRelevantNode(node, rawInputId, watchDescendantSel) {
     if (!node || node.nodeType !== 1) return 0;
@@ -4013,7 +4013,7 @@
     }
 
     const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR =
-      'code, pre, kbd, samp, style, script, noscript, [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .code-line .line-content, .code-line .token, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop, .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title';
+      'code, pre, kbd, samp, style, script, noscript, [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .pdf-sdk-root, .code-line .line-content, .code-line .token, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop, .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title';
     const TEXT_IMMUTABLE_EXCLUDE_SELECTOR =
       'textarea, input, [contenteditable="true"], [data-testid="conversation-navigator-turn"], ' +
       CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR;
@@ -4066,7 +4066,6 @@
 
     // 预编译模块级正则常量，消除热路径重复编译与二次匹配
     const RE_HAS_CJK = /[\u4e00-\u9fa5]/;
-    const RE_PURE_ALPHA = /^\s*[a-zA-Z]+\s*$/;
     const RE_HAS_ALPHA = /[a-zA-Z]/;
     const RE_REL_TIME = /^(\d+)\s*(s|sec|secs|m|min|mins|h|hr|hrs|d|w|mo|y|yr|yrs)\s+ago$/i;
     const REL_UNIT_MAP = {
@@ -4197,6 +4196,10 @@
     const RE_RESTORE_SPLIT_VIEW = /^(.+?)\s+\u2014\s+restore split view$/i;
     const RE_SHOW_BREAKDOWNS = /^Show\s+(\d+)\s+breakdowns?$/i;
     const RE_SHOW_MORE_SUBAGENTS = /^Show\s+(\d+)\s+more\s+subagents?$/i;
+    const RE_SHOW_N_MORE = /^Show\s+([\d,]+)\s+more(?:\s*\(([\d,]+)\s+remaining\))?$/i;
+    const RE_SHOW_MORE_PAREN = /^Show\s+more\s*\((\d+)\)$/i;
+    const RE_ARIA_CONTEXT_FULL = /^Context window (?:(about)\s+)?(\d+)% full(?:,\s*(compacted since the last response))?$/i;
+    const RE_ARIA_CONTEXT_PCT_USED = /^(\d+)% of the context window used$/i;
     const RE_SWARM_WORKER_ROLE = /^Swarm\s+Worker\s*\(([^()\r\n]{1,100})\)(?:\s*\(([^()\r\n]{1,40})\))?$/i;
     const RE_OPEN_SUBAGENT = /^Open\s+Subagent:\s*(.+)$/i;
     const RE_INVOKED_SUBAGENT = /^Invoked\s+subagent:\s*(.+)$/i;
@@ -4363,6 +4366,7 @@
     const RE_EFFORT_SUFFIX =
       /^(.*?)\s*(?:\((Extra\s+High|Minimal|Low|Medium|High|Extra|XHigh|Max)(?:\s+thinking)?\)|\b(Extra\s+High|Minimal|Low|Medium|High|Extra|XHigh|Max))(?:\s*·\s*(.+))?\s*$/i;
     const EFFORT_MAP = { minimal: '最低', low: '低', medium: '中', high: '高', extra: '超高', 'extra high': '超高', xhigh: '超高', max: '最高' };
+    const RE_EFFORT_CTX_SUFFIX = /^(Extra\s+High|Minimal|Low|Medium|High|Extra|XHigh|Max)\s*·\s*(\d+[kKmM])$/i;
     const MONTH_FULL_MAP = {
       january: 1,
       february: 2,
@@ -4566,8 +4570,22 @@
           return raw.replace(trimmed, '麦克风已被拦截，请前往');
         }
       }
+      if (contextEl && contextEl.closest && contextEl.closest('[data-testid="context-usage-panel"]')) {
+        if (trimmed === 'Free') {
+          return raw.replace(trimmed, '空闲');
+        }
+        if (trimmed === '% used') {
+          return raw.replace(trimmed, '% 已用');
+        }
+        if (trimmed === 'of') {
+          return raw.replace(trimmed, '/');
+        }
+        if (trimmed === 'tokens') {
+          return raw.replace(trimmed, 'Token');
+        }
+      }
 
-      // 1. 无原型静态词典 O(1) 精确匹配（附句尾句号自动回退；函数式 replace 防止 $&/$1 二次展开）
+      // 1. 无原型静态词典 O(1) 精确匹配（附句尾句号自动回退；保留 JSX 显式前导/尾随空格，函数式 replace 防止 $&/$1 二次展开）
       const scopedShortOk = isMenuScopedShortWordAllowed(trimmed, contextEl);
       let replacement = scopedShortOk ? dictLookup(trimmed) : undefined;
       if (scopedShortOk && typeof replacement !== 'string' && trimmed.endsWith('.')) {
@@ -4577,9 +4595,7 @@
         }
       }
       if (typeof replacement === 'string') {
-        if (RE_HAS_CJK.test(replacement) && RE_PURE_ALPHA.test(raw)) {
-          return replacement;
-        }
+        if (raw === trimmed) return replacement;
         return raw.replace(trimmed, () => replacement);
       }
 
@@ -4605,6 +4621,7 @@
       } else if (c0 >= 48 && c0 <= 57) {
         // 以数字 '0'-'9' 开头
         if (RE_PCT_LEFT.test(trimmed)) return raw.replace(RE_PCT_LEFT, '$1% 剩余');
+        if (RE_ARIA_CONTEXT_PCT_USED.test(trimmed)) return raw.replace(RE_ARIA_CONTEXT_PCT_USED, '已使用 $1% 的上下文窗口');
         const mDurLeft = trimmed.match(RE_DURATION_LEFT);
         if (mDurLeft) {
           return raw.replace(trimmed, () => '剩余 ' + formatCompactDurationZh(mDurLeft[1]));
@@ -4810,6 +4827,13 @@
         }
         if (RE_SHOW_BREAKDOWNS.test(trimmed)) return raw.replace(RE_SHOW_BREAKDOWNS, '展开明细 ($1 项)');
         if (RE_SHOW_MORE_SUBAGENTS.test(trimmed)) return raw.replace(RE_SHOW_MORE_SUBAGENTS, '显示另外 $1 个子 Agent');
+        const mShowMore = trimmed.match(RE_SHOW_N_MORE);
+        if (mShowMore) {
+          return raw.replace(trimmed, () =>
+            mShowMore[2] ? '再显示 ' + mShowMore[1] + ' 项（剩余 ' + mShowMore[2] + ' 项）' : '再显示 ' + mShowMore[1] + ' 项'
+          );
+        }
+        if (RE_SHOW_MORE_PAREN.test(trimmed)) return raw.replace(RE_SHOW_MORE_PAREN, '展开更多 ($1)');
         if (RE_SHOW_EARLIER_STEPS.test(trimmed)) return raw.replace(RE_SHOW_EARLIER_STEPS, '展开前 $1 个步骤');
         if (RE_SORT_FILTER_ACTIVE.test(trimmed)) return raw.replace(RE_SORT_FILTER_ACTIVE, '排序与筛选对话（已启用 $1 项）');
         if (RE_STILL_THINKING_SEC.test(trimmed)) return raw.replace(RE_STILL_THINKING_SEC, '仍在思考（$1 秒）');
@@ -5086,6 +5110,18 @@
         ) {
           return raw.replace(RE_CONNECTED_TO_HOST, '已连接到 $1');
         }
+        const mCtxFullText = trimmed.match(RE_ARIA_CONTEXT_FULL);
+        if (mCtxFullText) {
+          return raw.replace(
+            trimmed,
+            () =>
+              '上下文窗口已占用' +
+              (mCtxFullText[1] ? '约 ' : ' ') +
+              mCtxFullText[2] +
+              '%' +
+              (mCtxFullText[3] ? '（自上次回复后已压缩）' : '')
+          );
+        }
       } else if (firstUpper === 'Q') {
         if (
           trimmed === 'Quote' &&
@@ -5287,6 +5323,17 @@
             const effZh = EFFORT_MAP[mModEff[3].replace(/\s+/g, ' ').toLowerCase()] || mModEff[3];
             return raw.replace(trimmed, () => mModEff[1].trim() + ' · ' + effZh);
           }
+        }
+      }
+      if (
+        trimmed.length < 28 &&
+        trimmed.includes('·') &&
+        (!contextEl || contextEl.closest?.('[data-testid="model-selector-trigger"], [data-testid*="model-selector"], button'))
+      ) {
+        const mEffCtx = trimmed.match(RE_EFFORT_CTX_SUFFIX);
+        if (mEffCtx) {
+          const effZh = EFFORT_MAP[mEffCtx[1].replace(/\s+/g, ' ').toLowerCase()] || mEffCtx[1];
+          return raw.replace(trimmed, () => effZh + ' · ' + mEffCtx[2]);
         }
       }
       if (trimmed.length < 240 && trimmed.includes('Exited with code')) {
@@ -5538,6 +5585,20 @@
         if (mPlugTheme) {
           return (/^Applied/i.test(mPlugTheme[1]) ? '已应用主题：' : '应用主题：') + mPlugTheme[2].trim();
         }
+      }
+      const mCtxFull = atrim.match(RE_ARIA_CONTEXT_FULL);
+      if (mCtxFull) {
+        return (
+          '上下文窗口已占用' +
+          (mCtxFull[1] ? '约 ' : ' ') +
+          mCtxFull[2] +
+          '%' +
+          (mCtxFull[3] ? '（自上次回复后已压缩）' : '')
+        );
+      }
+      const mCtxUsed = atrim.match(RE_ARIA_CONTEXT_PCT_USED);
+      if (mCtxUsed) {
+        return '已使用 ' + mCtxUsed[1] + '% 的上下文窗口';
       }
       const mOpenSubAttr = atrim.match(RE_OPEN_SUBAGENT);
       if (mOpenSubAttr) {
