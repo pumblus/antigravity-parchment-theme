@@ -377,8 +377,13 @@ test('plugin-themes: stripped CSS (modules.theme=false) has ZERO orphan --ag-* r
   assert.ok(!/#FFFFFF\b/i.test(uncommented), 'theme.css must contain zero pure #FFFFFF');
   assert.doesNotMatch(
     uncommented,
+    /box-shadow\s*:\s*(?!\s*(?:none\b|inset\s+0\s+0\s+0\s+1px\b|var\(--ag-composer-(?:frame|card)-elev(?:-(?:hover|focus))?\)))/i,
+    'theme.css must contain zero non-composer drop-shadow elevations'
+  );
+  assert.doesNotMatch(
+    strippedWidgetsCss.replace(/\/\*[\s\S]*?\*\//g, ''),
     /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px)\b)/i,
-    'theme.css must contain zero drop-shadow elevations'
+    'widgets CSS must remain strictly flat with zero drop-shadow elevations'
   );
 });
 

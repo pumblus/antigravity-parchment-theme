@@ -54,7 +54,7 @@ test('v604 CSS audit: zero :has(), zero dead/undefined --ag-* vars, zero #FFFFFF
   const uncommented = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/:has\(/i.test(uncommented), 'theme.css must contain zero :has() selectors anywhere');
   assert.doesNotMatch(uncommented, /#ffffff\b/i, 'No pure #FFFFFF');
-  assert.doesNotMatch(uncommented, /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px)\b)/i, 'No drop shadows');
+  assert.doesNotMatch(uncommented, /box-shadow\s*:\s*(?!\s*(?:none\b|inset\s+0\s+0\s+0\s+1px\b|var\(--ag-composer-(?:frame|card)-elev(?:-(?:hover|focus))?\)))/i, 'No non-composer drop shadows');
   assert.doesNotMatch(uncommented, /rgba\(\s*127\s*,\s*127\s*,\s*127/i, 'No neutral cold gray rgba(127,127,127)');
 
   const definedVars = new Set([...uncommented.matchAll(/(--ag-[\w-]+)\s*:/g)].map((m) => m[1]));

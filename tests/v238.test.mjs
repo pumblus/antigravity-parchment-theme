@@ -78,7 +78,10 @@ test('v238 static CSS invariants: zero host radius overrides, zero :has(), B-cla
   assert.doesNotMatch(themePart, /--ag-radius-/, 'PART I theme layer must not define or apply host --ag-radius-*');
   assert.doesNotMatch(themePart, /corner-shape:\s*superellipse/, 'host superellipse overrides must be removed');
   assert.doesNotMatch(themePart, /:nth-child\(1 of div:not\(\.surface-composer-card\)/, 'brittle beforeCard nth-child tray override must be removed');
+  assert.doesNotMatch(themePart, /--ag-seal-chat-focus-border/, 'hard charcoal focus border token must be replaced by Plan B soft elevation');
   assert.match(themePart, /\[data-testid="holiday-frost-dismiss-button"\]\s*\{\s*box-shadow:\s*none\s*!important;/, 'holiday dismiss button keeps flat zero-shadow invariant');
+  assert.match(themePart, /body\[data-agy-theme\] \.agy-sidebar-raised[\s\S]*?box-shadow:\s*none\s*!important;/, 'raised sidebar button strips native white inset highlight');
+  assert.match(themePart, /body\[data-agy-theme\] \[data-slot="toggle-group"\] > button\[data-pressed\][\s\S]*?box-shadow:\s*none\s*!important;/, 'pressed toggle-group button strips native white inset highlight');
 
   const widgetsPart = cssSrc.slice(cssSrc.indexOf('/* __AG_CORE_WIDGETS_CSS_START__ */'));
   for (const token of ['--ag-radius-card', '--ag-radius-menu', '--ag-radius-menu-inset', '--ag-radius-menu-item', '--ag-radius-control', '--ag-radius-inline']) {
@@ -192,9 +195,16 @@ test('v238 runtime real Chrome DOM: holiday snow unoccluded, context indicator w
             .pointer-events-none.absolute.inset-0 { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
             .text-warning { color: var(--warning) !important; }
             [data-testid="holiday-frost-dismiss-button"] { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); opacity: 0.72; color: rgb(12, 34, 56); font-weight: 400; }
+            body[data-agy-theme] .agy-sidebar-raised { box-shadow: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgb(10 10 12 / 0.07), 0 1px 2px rgb(10 10 12 / 0.06); }
+            body[data-agy-theme] .agy-sidebar-raised:hover { box-shadow: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgb(10 10 12 / 0.12), 0 1px 3px rgb(10 10 12 / 0.1); }
+            body[data-agy-theme] [data-slot="toggle-group"] > button[data-pressed] { box-shadow: inset 0 1px 0 #FFFFFF, 0 1px 2px rgb(10 10 12 / 0.08); }
           </style>
         </head>
         <body data-agy-theme="default">
+          <button data-testid="new-conversation-button" class="agy-sidebar-raised">+ New conversation</button>
+          <div data-slot="toggle-group">
+            <button id="pressed-toggle-btn" data-pressed="">Light</button>
+          </div>
           <div id="antigravity.agentSidePanelInputBox" class="surface-composer">
             <div data-testid="holiday-snow-overlay" class="pointer-events-none absolute inset-0 z-[2]">
               <div data-testid="holiday-snow-ridge-hit"></div>
@@ -202,6 +212,7 @@ test('v238 runtime real Chrome DOM: holiday snow unoccluded, context indicator w
             </div>
             <div class="surface-composer-card">
               <div aria-hidden="true" data-testid="holiday-frost-overlay" class="pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]"></div>
+              <input id="composer-input" type="text" />
               <div class="agy-composer-footer">
                 <div>
                   <button data-testid="model-selector-trigger">
@@ -332,4 +343,52 @@ test('v238 runtime real Chrome DOM: holiday snow unoccluded, context indicator w
   await page.locator('[data-testid="holiday-frost-dismiss-button"]').hover({ force: true });
   const darkDismissHover = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="holiday-frost-dismiss-button"]')).color);
   assert.equal(darkDismissHover, 'rgb(12, 34, 56)', 'dark mode hovered Hide snow button must not be forced to #FAF9F5');
+
+  // 8) Plan B composer elevation (no #3D3D3A hard border, soft elevation shadow without white inset) & flat raised sidebar/toggle buttons (light & dark + hover)
+  for (const mode of ['light', 'dark']) {
+    await page.evaluate((m) => {
+      document.documentElement.setAttribute('data-ag-theme-mode', m);
+      document.documentElement.setAttribute('data-ag-wax-seal', 'on');
+      document.body.classList.toggle('dark', m === 'dark');
+    }, mode);
+    await page.locator('#composer-input').focus();
+    await page.waitForTimeout(220);
+    const compFocus = await page.evaluate(() => {
+      const outer = getComputedStyle(document.querySelector('.surface-composer'));
+      const card = getComputedStyle(document.querySelector('.surface-composer-card'));
+      const newConv = getComputedStyle(document.querySelector('[data-testid="new-conversation-button"]'));
+      const pressed = getComputedStyle(document.getElementById('pressed-toggle-btn'));
+      return {
+        outerBorderW: outer.borderTopWidth,
+        outerBorderColor: outer.borderTopColor,
+        outerPadTop: outer.paddingTop,
+        outerShadow: outer.boxShadow,
+        cardShadow: card.boxShadow,
+        newConvShadow: newConv.boxShadow,
+        newConvBorderW: newConv.borderTopWidth,
+        pressedShadow: pressed.boxShadow,
+        pressedBorderW: pressed.borderTopWidth
+      };
+    });
+    assert.equal(compFocus.outerBorderW, '0px', `${mode} focused composer uses soft shadow ring, not hard border`);
+    assert.notEqual(compFocus.outerBorderColor, 'rgb(61, 61, 58)', `${mode} focused composer must not have #3D3D3A border`);
+    assert.equal(compFocus.outerPadTop, '1px', `${mode} composer keeps 1px concentric padding for 21px/20px radii`);
+    assert.notEqual(compFocus.outerShadow, 'none', `${mode} focused composer outer frame has Plan B soft elevation`);
+    assert.notEqual(compFocus.cardShadow, 'none', `${mode} focused composer card has Plan B soft elevation`);
+    assert.ok(!/inset/i.test(compFocus.outerShadow), `${mode} composer outer frame must not contain inset white highlight`);
+    assert.ok(!/inset/i.test(compFocus.cardShadow), `${mode} composer inner card must not contain inset white highlight`);
+    assert.equal(compFocus.newConvShadow, 'none', `${mode} .agy-sidebar-raised strips native white inset highlight`);
+    assert.equal(compFocus.newConvBorderW, '1px', `${mode} .agy-sidebar-raised gets clean 1px flat border`);
+    assert.equal(compFocus.pressedShadow, 'none', `${mode} pressed toggle-group button strips native white inset highlight`);
+    assert.equal(compFocus.pressedBorderW, '1px', `${mode} pressed toggle-group button gets clean 1px flat border`);
+
+    await page.locator('[data-testid="new-conversation-button"]').hover();
+    await page.locator('#pressed-toggle-btn').hover();
+    const hoverRaised = await page.evaluate(() => ({
+      newConvShadow: getComputedStyle(document.querySelector('[data-testid="new-conversation-button"]')).boxShadow,
+      pressedShadow: getComputedStyle(document.getElementById('pressed-toggle-btn')).boxShadow
+    }));
+    assert.equal(hoverRaised.newConvShadow, 'none', `${mode} hovered .agy-sidebar-raised stays flat with zero white highlight`);
+    assert.equal(hoverRaised.pressedShadow, 'none', `${mode} hovered pressed toggle button stays flat`);
+  }
 });

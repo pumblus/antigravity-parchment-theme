@@ -301,9 +301,14 @@ for (const mode of ['light', 'dark']) {
       }
 
       const composerTray = page.locator('[id="antigravity.agentSidePanelInputBox"]');
-      assert.equal(await composerTray.evaluate(el => getComputedStyle(el).boxShadow), 'none');
-      assert.equal(await composerTray.evaluate(el => getComputedStyle(el).borderTopWidth), '1px');
-      assert.equal(await styleOf('composer-card', 'boxShadow'), 'none');
+      const trayShadow = await composerTray.evaluate(el => getComputedStyle(el).boxShadow);
+      assert.notEqual(trayShadow, 'none');
+      assert.ok(!/inset/i.test(trayShadow), 'composer outer frame must not use white inset gleam');
+      assert.equal(await composerTray.evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+      assert.equal(await composerTray.evaluate(el => getComputedStyle(el).paddingTop), '1px');
+      const cardShadow = await styleOf('composer-card', 'boxShadow');
+      assert.notEqual(cardShadow, 'none');
+      assert.ok(!/inset/i.test(cardShadow), 'composer inner card must not use white inset gleam');
       assert.equal(await styleOf('composer-card', 'borderTopWidth'), '0px');
 
       // Primary Send CTA uses Anthropic Clay (#D97757 -> rgb(217, 119, 87)) with #FAF9F5 text and zero shadow.

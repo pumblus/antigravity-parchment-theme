@@ -324,8 +324,6 @@ body[data-agy-font] :where(.font-sans, .pdf-sdk-root) {
   --color-clay-deep: #C6613F;
 
   --ag-chat-font-size: 16px;
-  --ag-wax-seal-hover: #3D3D3A;
-  --ag-dark-wax-seal-hover: #87867F;
 }
 
 body,
@@ -584,51 +582,71 @@ code, pre, samp, .font-mono, code[class*="language-"], pre[class*="language-"], 
   border-color: var(--border, #CCCBC8) !important;
 }
 
-/* 输入框单层 1px 扁平细边几何（外框托盘暖底统一承接顶部托盘，交回官方同心圆角、零阴影，从根源消除与 2.38.0 holiday-snow-overlay 的碰撞） */
+/* 输入框单层 1px 扁平细边几何（方案 B：类官方极淡微浮起层次 + 1px 同心内距承接官方 21px/20px 圆角，无硬黑边框与纯白顶边反光，从根源消除与 2.38.0 holiday-snow-overlay 的碰撞） */
 :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
-  padding: 0 !important;
+  padding: 1px !important;
+  border: 0 solid transparent !important;
   background-color: var(--ag-composer-tray-bg, #F0EEE6) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-composer-frame-elev) !important;
   outline: none !important;
-  transition: border-color 180ms ease !important;
+  transition: box-shadow 180ms ease !important;
 }
 
-/* 常态 1px Stone -> 悬停 Cloud Dark -> 聚焦 Slate 暖墨细线（会话与首页统一，零 :has() 反向子树重算） */
+/* 常态 -> 悬停 -> 聚焦柔和微浮起递进（零 :has() 反向子树重算，无硬黑实线与冷白内高光） */
 html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
-  border: 1px solid var(--ag-seal-chat-border, #CCCBC8) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-composer-frame-elev) !important;
 }
 
 html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):hover:not(:focus-within) {
-  border: 1px solid var(--ag-seal-chat-hover-border, #87867F) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-composer-frame-elev-hover) !important;
 }
 
 html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):focus-within {
-  border: 1px solid var(--ag-seal-chat-focus-border, #3D3D3A) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-composer-frame-elev-focus) !important;
 }
 
 /* 显式关闭外框三态模块时固定 1px 石色细边 */
 html[data-ag-wax-seal="off"] :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border),
 html[data-ag-wax-seal="off"] :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):is(:hover, :focus-within) {
-  border: 1px solid var(--ag-seal-off-border, #CCCBC8) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-composer-frame-elev) !important;
 }
 
-/* 输入框内部卡片：移除内层独立描边与阴影，保留官方四角圆角嵌于外框承托层内 */
+/* 输入框内部卡片：移除内层独立描边与官方冷白顶边高光，改用极淡微浮起层次与外框 21px/20px 同心衔接 */
 body[data-agy-theme] .surface-composer > .surface-composer-card,
 .surface-composer > .surface-composer-card,
 .surface-composer-card.bg-card,
 [id="antigravity.agentSidePanelInputBox"] .surface-composer-card,
-[id="antigravity.agentSidePanelInputBox"] > div.bg-card,
-body[data-agy-theme] .surface-composer:focus-within > .surface-composer-card,
-.surface-composer:focus-within > .surface-composer-card,
-.surface-composer-card:focus-within,
-[id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card {
+[id="antigravity.agentSidePanelInputBox"] > div.bg-card {
   background-color: var(--ag-composer-card-bg, #FAF9F5) !important;
   border: 0 solid transparent !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-composer-card-elev) !important;
+  outline: none !important;
+  transition: box-shadow 180ms ease !important;
+}
+
+html:not([data-ag-wax-seal="off"]) body[data-agy-theme] .surface-composer:hover:not(:focus-within) > .surface-composer-card,
+html:not([data-ag-wax-seal="off"]) .surface-composer:hover:not(:focus-within) > .surface-composer-card,
+html:not([data-ag-wax-seal="off"]) [id="antigravity.agentSidePanelInputBox"]:hover:not(:focus-within) .surface-composer-card {
+  box-shadow: var(--ag-composer-card-elev-hover) !important;
+}
+
+html:not([data-ag-wax-seal="off"]) body[data-agy-theme] .surface-composer:focus-within > .surface-composer-card,
+html:not([data-ag-wax-seal="off"]) .surface-composer:focus-within > .surface-composer-card,
+html:not([data-ag-wax-seal="off"]) .surface-composer-card:focus-within,
+html:not([data-ag-wax-seal="off"]) [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card {
+  background-color: var(--ag-composer-card-bg, #FAF9F5) !important;
+  border: 0 solid transparent !important;
+  box-shadow: var(--ag-composer-card-elev-focus) !important;
+  outline: none !important;
+}
+
+html[data-ag-wax-seal="off"] body[data-agy-theme] .surface-composer:is(:hover, :focus-within) > .surface-composer-card,
+html[data-ag-wax-seal="off"] .surface-composer:is(:hover, :focus-within) > .surface-composer-card,
+html[data-ag-wax-seal="off"] .surface-composer-card:focus-within,
+html[data-ag-wax-seal="off"] [id="antigravity.agentSidePanelInputBox"]:is(:hover, :focus-within) .surface-composer-card {
+  background-color: var(--ag-composer-card-bg, #FAF9F5) !important;
+  border: 0 solid transparent !important;
+  box-shadow: var(--ag-composer-card-elev) !important;
   outline: none !important;
 }
 
@@ -867,6 +885,25 @@ button, [role="button"], select {
   color: var(--ag-menu-header-fg, #3D3D3A) !important;
 }
 
+/* 清除官方拟物按钮（如「+ 新建对话」.agy-sidebar-raised 与 [data-slot="toggle-group"] > button[data-pressed]）硬编码的 inset 0 1px 0 纯白顶边高光与阴影 */
+body[data-agy-theme] .agy-sidebar-raised,
+.agy-sidebar-raised,
+body[data-agy-theme] [data-testid="new-conversation-button"],
+body[data-agy-theme] [data-slot="toggle-group"] > button[data-pressed],
+[data-slot="toggle-group"] > button[data-pressed] {
+  box-shadow: none !important;
+  border: 1px solid var(--border, #CCCBC8) !important;
+}
+
+body[data-agy-theme] .agy-sidebar-raised:hover,
+.agy-sidebar-raised:hover,
+body[data-agy-theme] [data-testid="new-conversation-button"]:hover,
+body[data-agy-theme] [data-slot="toggle-group"] > button[data-pressed]:hover,
+[data-slot="toggle-group"] > button[data-pressed]:hover {
+  box-shadow: none !important;
+  border-color: var(--ag-raised-hover-border, #B5B3AC) !important;
+}
+
 [role="menu"], [role="listbox"], [data-select-popup], .agy-overlay, [data-radix-menu-content], [role="dialog"] {
   box-shadow: none !important;
 }
@@ -899,11 +936,14 @@ html:not([data-ag-theme-mode="dark"]),
 html:not([data-ag-theme-mode="dark"]) body:not(.dark) {
   --ag-composer-tray-bg: #F0EEE6;
   --ag-composer-card-bg: #FAF9F5;
-  --ag-seal-chat-border: #CCCBC8;
-  --ag-seal-chat-hover-border: #87867F;
-  --ag-seal-chat-focus-border: var(--ag-wax-seal-hover, #3D3D3A);
-  --ag-seal-off-border: #CCCBC8;
-  --ag-input-focus-border: #3D3D3A;
+  --ag-composer-frame-elev: 0 0 0 1px rgba(20, 20, 19, 0.065), 0 8px 20px -10px rgba(20, 20, 19, 0.05), 0 2px 5px -1px rgba(20, 20, 19, 0.025);
+  --ag-composer-frame-elev-hover: 0 0 0 1px rgba(20, 20, 19, 0.08), 0 10px 22px -10px rgba(20, 20, 19, 0.06), 0 2px 6px -1px rgba(20, 20, 19, 0.03);
+  --ag-composer-frame-elev-focus: 0 0 0 1px rgba(20, 20, 19, 0.09), 0 12px 26px -10px rgba(20, 20, 19, 0.07), 0 3px 8px -2px rgba(20, 20, 19, 0.035);
+  --ag-composer-card-elev: 0 0 0 1px rgba(20, 20, 19, 0.055), 0 1px 2px rgba(20, 20, 19, 0.02);
+  --ag-composer-card-elev-hover: 0 0 0 1px rgba(20, 20, 19, 0.075), 0 2px 5px -1px rgba(20, 20, 19, 0.03);
+  --ag-composer-card-elev-focus: 0 0 0 1px rgba(20, 20, 19, 0.10), 0 4px 12px -2px rgba(20, 20, 19, 0.045), 0 1px 3px rgba(20, 20, 19, 0.025);
+  --ag-raised-hover-border: #B5B3AC;
+  --ag-input-focus-border: #A4A196;
   --nux-focus-ring: rgba(61, 61, 58, 0.22) !important;
   --focus-ring-color: rgba(61, 61, 58, 0.18) !important;
   --ag-composer-top-fg: #3D3D3A;
@@ -1133,11 +1173,14 @@ html[data-ag-preset] body[data-agy-theme].dark {
   --focus-ring-color: rgba(176, 174, 165, 0.22) !important;
   --ag-composer-tray-bg: #1B1A18;
   --ag-composer-card-bg: #23221F;
-  --ag-seal-chat-border: #3D3D3A;
-  --ag-seal-chat-hover-border: #5E5D58;
-  --ag-seal-chat-focus-border: var(--ag-dark-wax-seal-hover, #87867F);
-  --ag-seal-off-border: #3D3D3A;
-  --ag-input-focus-border: #87867F;
+  --ag-composer-frame-elev: 0 0 0 1px rgba(255, 255, 255, 0.065), 0 8px 22px -10px rgba(0, 0, 0, 0.45);
+  --ag-composer-frame-elev-hover: 0 0 0 1px rgba(255, 255, 255, 0.085), 0 10px 24px -10px rgba(0, 0, 0, 0.50);
+  --ag-composer-frame-elev-focus: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 14px 28px -10px rgba(0, 0, 0, 0.58);
+  --ag-composer-card-elev: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 6px -1px rgba(0, 0, 0, 0.35);
+  --ag-composer-card-elev-hover: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 2px 8px -1px rgba(0, 0, 0, 0.38);
+  --ag-composer-card-elev-focus: 0 0 0 1px rgba(255, 255, 255, 0.115), 0 4px 14px -2px rgba(0, 0, 0, 0.45);
+  --ag-raised-hover-border: #52514D;
+  --ag-input-focus-border: #67655E;
   --ag-composer-top-fg: #B0AEA5;
   --ag-composer-top-hover-bg: rgba(250, 249, 245, 0.07);
   --ag-composer-top-hover-fg: #FAF9F5;
