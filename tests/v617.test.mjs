@@ -130,8 +130,8 @@ test('v617 CSS ports voice bar .text-red-500 exemption & floating composer clear
   assert.ok(!/#FFFFFF\b/i.test(uncommented), 'theme.css must keep zero pure #FFFFFF');
   assert.doesNotMatch(
     uncommented,
-    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px)\b)/i,
-    'theme.css must keep zero drop-shadow elevations'
+    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px|var\(--ag-composer-(?:frame|card)-(?:hover-|focus-)?shadow\b))/i,
+    'theme.css must keep zero drop-shadow elevations outside Plan B composer micro-elevation'
   );
   assert.match(
     uncommented,

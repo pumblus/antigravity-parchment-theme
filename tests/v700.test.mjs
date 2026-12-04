@@ -129,8 +129,8 @@ test('v700 static audit: zero Token Analytics/OTA residue, zero :has()/box-shado
   assert.doesNotMatch(uncommentedCss, /#ffffff\b/i, 'core/theme.css must contain zero pure #FFFFFF');
   assert.doesNotMatch(
     uncommentedCss,
-    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px)\b)/i,
-    'core/theme.css must contain zero drop box-shadow'
+    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px|var\(--ag-composer-(?:frame|card)-(?:hover-|focus-)?shadow\b))/i,
+    'core/theme.css must keep zero drop box-shadow outside Plan B composer micro-elevation'
   );
   assert.ok(cssSrc.includes('/* __AG_THEME_COLORS_LIGHT_START__ */'));
   assert.ok(cssSrc.includes('/* __AG_THEME_COLORS_LIGHT_END__ */'));

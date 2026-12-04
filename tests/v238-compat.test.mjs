@@ -24,9 +24,17 @@ test('v238 static audit: host radii removed, B-class widget radii preserved, hol
   assert.doesNotMatch(uncommentedCss, /#ffffff\b/i, 'core/theme.css must contain zero pure #FFFFFF');
   assert.doesNotMatch(
     uncommentedCss,
-    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px)\b)/i,
-    'core/theme.css must contain zero drop box-shadow'
+    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px|var\(--ag-composer-(?:frame|card)-(?:hover-|focus-)?shadow\b))/i,
+    'core/theme.css must keep zero drop box-shadow outside Plan B composer micro-elevation'
   );
+  // Plan B composer micro-elevation vars must never contain pure #FFFFFF or inset top-edge glare
+  for (const m of uncommentedCss.matchAll(/--ag-composer-(?:frame|card)-(?:hover-|focus-)?shadow\s*:\s*([^;]+);/g)) {
+    assert.doesNotMatch(m[1], /#ffffff\b|\binset\b/i, `composer shadow must not use #FFFFFF or inset glare: ${m[0]}`);
+  }
+  assert.match(uncommentedCss, /--ag-input-focus-border:\s*#A4A196;/, 'light search focus border softened');
+  assert.match(uncommentedCss, /--ag-input-focus-border:\s*#67655E;/, 'dark search focus border softened');
+  assert.match(uncommentedCss, /body\[data-agy-theme\]\s+\.agy-sidebar-raised[\s\S]*?box-shadow:\s*none\s*!important;/);
+  assert.match(uncommentedCss, /body\[data-agy-theme\]\s+\[data-slot="toggle-group"\]\s*>\s*button\[data-pressed\][\s\S]*?box-shadow:\s*none\s*!important;/);
 
   // Host radius rules removed
   assert.doesNotMatch(uncommentedCss, /--nux-composer-frame-radius\s*:/, 'must not override --nux-composer-frame-radius');
@@ -93,17 +101,28 @@ test('v238 runtime Chrome DOM: holiday snow non-occluding, context-usage warning
           <style>
             .surface-composer { border-radius: 21px; }
             .surface-composer-card { border-radius: 20px; }
+            body[data-agy-theme] .agy-sidebar-raised { background-color: #FFFFFF; box-shadow: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgb(10 10 12 / 0.07), 0 1px 2px rgb(10 10 12 / 0.06); }
+            body[data-agy-theme] .agy-sidebar-raised:hover { box-shadow: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgb(10 10 12 / 0.12), 0 1px 3px rgb(10 10 12 / 0.1); }
+            body[data-agy-theme] [data-slot="toggle-group"] > button[data-pressed] { box-shadow: inset 0 1px 0 #FFFFFF, 0 1px 2px rgb(10 10 12 / 0.08); }
             .text-warning { color: rgb(217, 164, 65); }
             [data-testid="holiday-frost-dismiss-button"] { color: rgb(30, 64, 175); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); opacity: 0.85; }
           </style>
         </head>
         <body data-agy-theme="default">
+          <div id="sidebar-mock">
+            <button id="new-conv-btn" data-testid="new-conversation-button" class="agy-sidebar-raised">+ New Conversation</button>
+            <div data-slot="toggle-group">
+              <button id="native-toggle-pressed" data-pressed="true">Light</button>
+              <button>Dark</button>
+            </div>
+          </div>
           <div id="antigravity.agentSidePanelInputBox" class="surface-composer" style="position:relative;width:620px;">
             <div id="snow-overlay" data-testid="holiday-snow-overlay" class="pointer-events-none absolute inset-0 z-[2]">
               <button id="hide-snow-btn" data-testid="holiday-frost-dismiss-button">Hide snow</button>
             </div>
             <div id="queued-bar" class="queued-tray"><span id="queued-label">Send after the current tool call.</span></div>
             <div id="composer-card" class="surface-composer-card">
+              <input id="composer-input" type="text" />
               <div class="agy-composer-footer" style="display:flex;justify-content:space-between;">
                 <div>
                   <button data-testid="model-selector-trigger" id="model-btn-1">
@@ -309,4 +328,90 @@ test('v238 runtime Chrome DOM: holiday snow non-occluding, context-usage warning
   await page.locator('#hide-snow-btn').hover();
   const darkHoverSnow = await page.evaluate(() => getComputedStyle(document.getElementById('hide-snow-btn')).color);
   assert.equal(darkHoverSnow, 'rgb(30, 64, 175)', 'dark mode hover does not overwrite Hide snow button color');
+
+  // 8. Plan B composer micro-elevation (no #3D3D3A hard border, no inset #FFFFFF glare) + raised sidebar / toggle-group flat zero-shadow in both light and dark + hover
+  const checkSurfaceStates = async (modeLabel) => {
+    const baseState = await page.evaluate(() => {
+      const box = document.getElementById('antigravity.agentSidePanelInputBox');
+      const card = document.getElementById('composer-card');
+      const nc = document.getElementById('new-conv-btn');
+      const tp = document.getElementById('native-toggle-pressed');
+      return {
+        boxBorderW: getComputedStyle(box).borderTopWidth,
+        boxBorderC: getComputedStyle(box).borderTopColor,
+        boxPad: getComputedStyle(box).paddingTop,
+        boxShadow: getComputedStyle(box).boxShadow,
+        cardShadow: getComputedStyle(card).boxShadow,
+        newConvShadow: getComputedStyle(nc).boxShadow,
+        togglePressedShadow: getComputedStyle(tp).boxShadow
+      };
+    });
+    assert.equal(baseState.boxBorderW, '0px', `${modeLabel} composer outer frame has no solid border`);
+    assert.equal(baseState.boxPad, '1px', `${modeLabel} composer outer frame keeps 1px concentric padding`);
+    assert.notEqual(baseState.boxShadow, 'none', `${modeLabel} composer outer frame uses Plan B micro-elevation`);
+    assert.notEqual(baseState.cardShadow, 'none', `${modeLabel} composer inner card uses Plan B micro-elevation`);
+    assert.doesNotMatch(baseState.boxShadow, /\binset\b|rgb\(255,\s*255,\s*255\)/i, `${modeLabel} outer shadow has no inset/pure-white glare`);
+    assert.doesNotMatch(baseState.cardShadow, /\binset\b|rgb\(255,\s*255,\s*255\)/i, `${modeLabel} card shadow has no inset/pure-white glare`);
+    assert.equal(baseState.newConvShadow, 'none', `${modeLabel} .agy-sidebar-raised clears inset #FFFFFF shadow`);
+    assert.equal(baseState.togglePressedShadow, 'none', `${modeLabel} [data-slot="toggle-group"] > button[data-pressed] clears inset #FFFFFF shadow`);
+
+    await page.locator('#composer-input').focus();
+    await page.waitForTimeout(220);
+    const focusState = await page.evaluate(() => {
+      const box = document.getElementById('antigravity.agentSidePanelInputBox');
+      const card = document.getElementById('composer-card');
+      return {
+        boxBorderW: getComputedStyle(box).borderTopWidth,
+        boxBorderC: getComputedStyle(box).borderTopColor,
+        boxShadow: getComputedStyle(box).boxShadow,
+        cardShadow: getComputedStyle(card).boxShadow
+      };
+    });
+    assert.equal(focusState.boxBorderW, '0px', `${modeLabel} focused composer has no hard solid border`);
+    assert.notEqual(focusState.boxBorderC, 'rgb(61, 61, 58)', `${modeLabel} focused composer must never draw #3D3D3A hard black border`);
+    assert.notEqual(focusState.boxShadow, baseState.boxShadow, `${modeLabel} focused outer frame subtly elevates`);
+    assert.notEqual(focusState.cardShadow, baseState.cardShadow, `${modeLabel} focused inner card subtly elevates`);
+    assert.doesNotMatch(focusState.cardShadow, /\binset\b|rgb\(255,\s*255,\s*255\)/i, `${modeLabel} focused card has no inset/pure-white glare`);
+
+    await page.locator('#new-conv-btn').hover();
+    const hoverNewConv = await page.evaluate(() => getComputedStyle(document.getElementById('new-conv-btn')).boxShadow);
+    assert.equal(hoverNewConv, 'none', `${modeLabel} hovered .agy-sidebar-raised stays box-shadow: none`);
+
+    await page.locator('#native-toggle-pressed').hover();
+    const hoverToggle = await page.evaluate(() => getComputedStyle(document.getElementById('native-toggle-pressed')).boxShadow);
+    assert.equal(hoverToggle, 'none', `${modeLabel} hovered pressed toggle-group button stays box-shadow: none`);
+
+    await page.evaluate(() => document.getElementById('composer-input').blur());
+    await page.waitForTimeout(220);
+  };
+
+  // Verify Dark mode first (currently dark), then switch back to Light mode & verify + wax-seal=off
+  await page.waitForTimeout(220);
+  await checkSurfaceStates('dark');
+
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-ag-theme-mode', 'light');
+    document.body.classList.remove('dark');
+    const darkStyle = document.getElementById('ag-custom-fonts-dark');
+    if (darkStyle && darkStyle.sheet) darkStyle.sheet.disabled = true;
+  });
+  await page.waitForTimeout(220);
+  await checkSurfaceStates('light');
+
+  // Verify composerWaxSeal=off locks base elevation without focus jump
+  const offBefore = await page.evaluate(() => {
+    document.documentElement.setAttribute('data-ag-wax-seal', 'off');
+    const box = document.getElementById('antigravity.agentSidePanelInputBox');
+    const card = document.getElementById('composer-card');
+    return { box: getComputedStyle(box).boxShadow, card: getComputedStyle(card).boxShadow };
+  });
+  await page.locator('#composer-input').focus();
+  await page.waitForTimeout(220);
+  const offFocused = await page.evaluate(() => {
+    const box = document.getElementById('antigravity.agentSidePanelInputBox');
+    const card = document.getElementById('composer-card');
+    return { box: getComputedStyle(box).boxShadow, card: getComputedStyle(card).boxShadow };
+  });
+  assert.equal(offFocused.box, offBefore.box, 'data-ag-wax-seal=off locks outer composer shadow on focus');
+  assert.equal(offFocused.card, offBefore.card, 'data-ag-wax-seal=off locks inner composer card shadow on focus');
 });

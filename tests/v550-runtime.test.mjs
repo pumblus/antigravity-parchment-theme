@@ -31,7 +31,10 @@ for(const mode of ['light','dark'])test(`v550 runtime bare 2.33 host retains leg
   assert.equal(modern['.surface-composer-card'].borderRadius,'99px');
   assert.match(modern.body.fontFamily,/Anthropic Sans/);assert.match(modern.body.fontFamily,/PingFang SC/);
   assert.match(modern['.prose'].fontFamily,/Anthropic Serif/);assert.match(modern['.prose code'].fontFamily,/Anthropic Mono/);
-  for(const selector of ['.surface-composer-card','.agy-sidebar-row']){assert.equal(modern[selector].boxShadow,'none');assert.notEqual(modern[selector].backgroundColor,'rgb(255, 0, 0)');}
+  assert.equal(modern['.agy-sidebar-row'].boxShadow,'none');
+  assert.notEqual(modern['.surface-composer-card'].boxShadow,'none');
+  assert.ok(!modern['.surface-composer-card'].boxShadow.includes('255, 0, 0')&&!/\binset\b/i.test(modern['.surface-composer-card'].boxShadow));
+  for(const selector of ['.surface-composer-card','.agy-sidebar-row'])assert.notEqual(modern[selector].backgroundColor,'rgb(255, 0, 0)');
   for(const selector of ['body','.prose','.prose strong','.prose code'])assert.equal(modern[selector].textShadow,'none');
   await page.locator('body').evaluate(el=>el.setAttribute('data-newux-theme','onyx'));
   assert.deepEqual(await snapshot(page),modern);

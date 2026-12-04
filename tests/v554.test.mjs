@@ -21,7 +21,7 @@ test('v554 static checks: composer eliminates :not(:has), daemon stays macOS-onl
   const composerBlock = sliceBetween(
     cssSrc,
     '/* 输入框单层 1px 扁平细边几何',
-    '/* 显式关闭外框三态模块时固定 1px 石色细边 */'
+    '/* 显式关闭外框三态模块时'
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!composerBlock.includes(':has('), 'composer border cascade must not use :has(...)');
   assert.ok(!/#74221a\b/i.test(composerBlock), 'composer border must stay Anthropic flat neutral border');

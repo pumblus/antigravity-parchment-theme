@@ -377,8 +377,8 @@ test('plugin-themes: stripped CSS (modules.theme=false) has ZERO orphan --ag-* r
   assert.ok(!/#FFFFFF\b/i.test(uncommented), 'theme.css must contain zero pure #FFFFFF');
   assert.doesNotMatch(
     uncommented,
-    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px)\b)/i,
-    'theme.css must contain zero drop-shadow elevations'
+    /box-shadow\s*:\s*(?!\s*(?:none|inset\s+0\s+0\s+0\s+1px|var\(--ag-composer-(?:frame|card)-(?:hover-|focus-)?shadow\b))/i,
+    'theme.css must keep zero drop-shadow elevations outside Plan B composer micro-elevation'
   );
 });
 

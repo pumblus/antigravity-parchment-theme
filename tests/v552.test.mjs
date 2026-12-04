@@ -423,7 +423,7 @@ test('v552 codebase cleanup removes dead functions, unused CSS variables, and du
   assert.doesNotMatch(runtimeSource, /function extractCascadeId\(/);
   assert.doesNotMatch(
     cssSource,
-    /--ag-(composer-card|seal-home|seal-chat|send-btn)-(focus-)?shadow\b|--ag-send-btn-border\b/
+    /--ag-(seal-home|seal-chat|send-btn)-(focus-)?shadow\b|--ag-send-btn-border\b/
   );
   assert.doesNotMatch(cssSource, /local\('Anthropic Serif Web Text Light'\),\s*local\('Anthropic Serif Web Text Light'\)/);
 });
