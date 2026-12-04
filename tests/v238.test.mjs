@@ -374,6 +374,8 @@ test('v238 runtime real Chrome DOM: holiday snow unoccluded, context indicator w
     assert.notEqual(compFocus.outerBorderColor, 'rgb(61, 61, 58)', `${mode} focused composer must not have #3D3D3A border`);
     assert.equal(compFocus.outerPadTop, '1px', `${mode} composer keeps 1px concentric padding for 21px/20px radii`);
     assert.notEqual(compFocus.outerShadow, 'none', `${mode} focused composer outer frame has Plan B soft elevation`);
+    assert.ok(compFocus.outerShadow.includes('0px 0px 0px 4px'), `${mode} composer outer frame keeps 4px outer ring to seat holiday snow ridge at -5px`);
+    assert.ok(compFocus.outerShadow.includes('0px 0px 0px 5px'), `${mode} composer outer frame keeps 5px outer hairline ring`);
     assert.notEqual(compFocus.cardShadow, 'none', `${mode} focused composer card has Plan B soft elevation`);
     assert.ok(!/inset/i.test(compFocus.outerShadow), `${mode} composer outer frame must not contain inset white highlight`);
     assert.ok(!/inset/i.test(compFocus.cardShadow), `${mode} composer inner card must not contain inset white highlight`);
