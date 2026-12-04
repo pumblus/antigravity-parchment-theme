@@ -610,30 +610,30 @@ button[data-testid="new-conversation-button"]:hover {
   border-color: var(--border, #CCCBC8) !important;
 }
 
-/* 输入框单层 1px 扁平细边几何（方案 B：类官方极淡微浮起层次，外框 1px 内距承托顶部托盘/展开抽屉暖底，内卡保持官方全圆角嵌入，零硬黑边、零冷白 inset 反光、零 :has()、天然兼容 2.38.0 飘雪叠加层） */
+/* 输入框单层 1px 扁平细边几何（方案 B：类官方极淡微浮起层次 + 4px 暖纸外托环 + 5px 淡描边，外框 1px 内距承托顶部托盘/展开抽屉暖底，内卡保持官方全圆角嵌入，零硬黑边、零冷白 inset 反光、零 :has()、积雪脊严丝合缝贴合 -5px 顶边） */
 :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
   padding: 1px !important;
   background-color: var(--ag-composer-tray-bg, var(--muted, #F0EEE6)) !important;
   border: 0 solid transparent !important;
-  box-shadow: var(--ag-composer-frame-shadow, 0 0 0 1px rgba(20, 20, 19, 0.065), 0 8px 20px -10px rgba(20, 20, 19, 0.05), 0 2px 5px -1px rgba(20, 20, 19, 0.025)) !important;
+  box-shadow: var(--ag-composer-frame-shadow, 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #F0EEE6)), 0 0 0 5px rgba(20, 20, 19, 0.065), 0 12px 28px -10px rgba(20, 20, 19, 0.045), 0 2px 6px -1px rgba(20, 20, 19, 0.025)) !important;
   outline: none !important;
   transition: box-shadow 180ms ease !important;
 }
 
 /* 常态 -> 悬停 -> 聚焦 极淡微浮起三态（会话与首页统一，零 :has() 反向子树重算） */
 html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):hover:not(:focus-within) {
-  box-shadow: var(--ag-composer-frame-hover-shadow, 0 0 0 1px rgba(20, 20, 19, 0.08), 0 10px 22px -10px rgba(20, 20, 19, 0.06), 0 2px 6px -1px rgba(20, 20, 19, 0.03)) !important;
+  box-shadow: var(--ag-composer-frame-hover-shadow, 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #F0EEE6)), 0 0 0 5px rgba(20, 20, 19, 0.08), 0 12px 28px -10px rgba(20, 20, 19, 0.055), 0 2px 6px -1px rgba(20, 20, 19, 0.03)) !important;
 }
 
 html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):focus-within {
-  box-shadow: var(--ag-composer-frame-focus-shadow, 0 0 0 1px rgba(20, 20, 19, 0.09), 0 12px 26px -10px rgba(20, 20, 19, 0.07), 0 3px 8px -2px rgba(20, 20, 19, 0.035)) !important;
+  box-shadow: var(--ag-composer-frame-focus-shadow, 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #F0EEE6)), 0 0 0 5px rgba(20, 20, 19, 0.095), 0 14px 30px -10px rgba(20, 20, 19, 0.065), 0 3px 8px -2px rgba(20, 20, 19, 0.035)) !important;
 }
 
 /* 显式关闭外框三态模块时固定常态极淡微浮起层次 */
 html[data-ag-wax-seal="off"] :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border),
 html[data-ag-wax-seal="off"] :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):is(:hover, :focus-within) {
   border: 0 solid transparent !important;
-  box-shadow: var(--ag-composer-frame-shadow, 0 0 0 1px rgba(20, 20, 19, 0.065), 0 8px 20px -10px rgba(20, 20, 19, 0.05), 0 2px 5px -1px rgba(20, 20, 19, 0.025)) !important;
+  box-shadow: var(--ag-composer-frame-shadow, 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #F0EEE6)), 0 0 0 5px rgba(20, 20, 19, 0.065), 0 12px 28px -10px rgba(20, 20, 19, 0.045), 0 2px 6px -1px rgba(20, 20, 19, 0.025)) !important;
 }
 
 /* 输入框内部卡片：类官方极淡微浮起层次（去除硬描边与冷白 inset 高光，保留官方全圆角） */
@@ -935,9 +935,9 @@ html:not([data-ag-theme-mode="dark"]),
 html:not([data-ag-theme-mode="dark"]) body:not(.dark) {
   --ag-composer-tray-bg: #F0EEE6;
   --ag-composer-card-bg: #FAF9F5;
-  --ag-composer-frame-shadow: 0 0 0 1px rgba(20, 20, 19, 0.065), 0 8px 20px -10px rgba(20, 20, 19, 0.05), 0 2px 5px -1px rgba(20, 20, 19, 0.025);
-  --ag-composer-frame-hover-shadow: 0 0 0 1px rgba(20, 20, 19, 0.08), 0 10px 22px -10px rgba(20, 20, 19, 0.06), 0 2px 6px -1px rgba(20, 20, 19, 0.03);
-  --ag-composer-frame-focus-shadow: 0 0 0 1px rgba(20, 20, 19, 0.09), 0 12px 26px -10px rgba(20, 20, 19, 0.07), 0 3px 8px -2px rgba(20, 20, 19, 0.035);
+  --ag-composer-frame-shadow: 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #F0EEE6)), 0 0 0 5px rgba(20, 20, 19, 0.065), 0 12px 28px -10px rgba(20, 20, 19, 0.045), 0 2px 6px -1px rgba(20, 20, 19, 0.025);
+  --ag-composer-frame-hover-shadow: 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #F0EEE6)), 0 0 0 5px rgba(20, 20, 19, 0.08), 0 12px 28px -10px rgba(20, 20, 19, 0.055), 0 2px 6px -1px rgba(20, 20, 19, 0.03);
+  --ag-composer-frame-focus-shadow: 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #F0EEE6)), 0 0 0 5px rgba(20, 20, 19, 0.095), 0 14px 30px -10px rgba(20, 20, 19, 0.065), 0 3px 8px -2px rgba(20, 20, 19, 0.035);
   --ag-composer-card-shadow: 0 0 0 1px rgba(20, 20, 19, 0.055), 0 1px 2px rgba(20, 20, 19, 0.02);
   --ag-composer-card-hover-shadow: 0 0 0 1px rgba(20, 20, 19, 0.075), 0 2px 5px -1px rgba(20, 20, 19, 0.03);
   --ag-composer-card-focus-shadow: 0 0 0 1px rgba(20, 20, 19, 0.10), 0 4px 12px -2px rgba(20, 20, 19, 0.045), 0 1px 3px rgba(20, 20, 19, 0.025);
@@ -1174,9 +1174,9 @@ html[data-ag-preset] body[data-agy-theme].dark {
   --focus-ring-color: rgba(176, 174, 165, 0.22) !important;
   --ag-composer-tray-bg: #1B1A18;
   --ag-composer-card-bg: #23221F;
-  --ag-composer-frame-shadow: 0 0 0 1px rgba(255, 255, 255, 0.065), 0 8px 22px -10px rgba(0, 0, 0, 0.45);
-  --ag-composer-frame-hover-shadow: 0 0 0 1px rgba(255, 255, 255, 0.085), 0 10px 24px -10px rgba(0, 0, 0, 0.50);
-  --ag-composer-frame-focus-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 14px 28px -10px rgba(0, 0, 0, 0.58);
+  --ag-composer-frame-shadow: 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #1B1A18)), 0 0 0 5px rgba(255, 255, 255, 0.065), 0 18px 40px -12px rgba(0, 0, 0, 0.36), 0 2px 8px -2px rgba(0, 0, 0, 0.25);
+  --ag-composer-frame-hover-shadow: 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #1B1A18)), 0 0 0 5px rgba(255, 255, 255, 0.08), 0 18px 40px -12px rgba(0, 0, 0, 0.42), 0 2px 8px -2px rgba(0, 0, 0, 0.28);
+  --ag-composer-frame-focus-shadow: 0 0 0 4px var(--ag-composer-tray-bg, var(--onyx-frame, #1B1A18)), 0 0 0 5px rgba(255, 255, 255, 0.095), 0 20px 44px -12px rgba(0, 0, 0, 0.48), 0 4px 12px -2px rgba(0, 0, 0, 0.32);
   --ag-composer-card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 6px -1px rgba(0, 0, 0, 0.35);
   --ag-composer-card-hover-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 2px 8px -1px rgba(0, 0, 0, 0.38);
   --ag-composer-card-focus-shadow: 0 0 0 1px rgba(255, 255, 255, 0.115), 0 4px 14px -2px rgba(0, 0, 0, 0.45);

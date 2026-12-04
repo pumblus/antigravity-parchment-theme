@@ -349,6 +349,8 @@ test('v238 runtime Chrome DOM: holiday snow non-occluding, context-usage warning
     assert.equal(baseState.boxBorderW, '0px', `${modeLabel} composer outer frame has no solid border`);
     assert.equal(baseState.boxPad, '1px', `${modeLabel} composer outer frame keeps 1px concentric padding`);
     assert.notEqual(baseState.boxShadow, 'none', `${modeLabel} composer outer frame uses Plan B micro-elevation`);
+    assert.ok(baseState.boxShadow.includes('0px 0px 0px 4px'), `${modeLabel} composer outer frame preserves 4px tray ring for snow ridge alignment`);
+    assert.ok(baseState.boxShadow.includes('0px 0px 0px 5px'), `${modeLabel} composer outer frame preserves 5px outer hairline stroke`);
     assert.notEqual(baseState.cardShadow, 'none', `${modeLabel} composer inner card uses Plan B micro-elevation`);
     assert.doesNotMatch(baseState.boxShadow, /\binset\b|rgb\(255,\s*255,\s*255\)/i, `${modeLabel} outer shadow has no inset/pure-white glare`);
     assert.doesNotMatch(baseState.cardShadow, /\binset\b|rgb\(255,\s*255,\s*255\)/i, `${modeLabel} card shadow has no inset/pure-white glare`);
