@@ -3,10 +3,36 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 版本：`6.1.7-eric.1`（macOS 专用）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），本轮选择性精简融合至 `v6.1.7` / `17cbe58`（跳过 `v6.1.0` 莫兰迪皮肤、`box-shadow` 悬浮阴影、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
+- 当前基线：`main`（清单版本 `6.1.7-eric.1`，已追加 Antigravity `2.38.0` 完整适配与输入框微浮起改版）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.1.7` / `17cbe58`（跳过 `v6.1.0` 莫兰迪皮肤、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
+
+## 与上游的架构与能力差异总览
+
+| 维度 | 上游原版 `chuanban-antigravity-theme-patch` | 本分支 `antigravity-parchment-theme` |
+| :--- | :--- | :--- |
+| **平台与托管** | macOS / Windows / WSL2 / Linux + 系统守护进程（LaunchAgent / 计划任务 / systemd） | 仅 macOS + AGY 原生 Plugin Sidecar 托管（复用宿主内置 Node `24.x` + `node:sqlite`，免常驻 LaunchAgent，保留 `--legacy-launchd` 回退） |
+| **视觉与几何规范** | 莫兰迪默认 + 7 槽主题切换 + 系统自动跟随 + 润墨效果 | 类 Anthropic 暖纸 / 暖墨黑：零 `#FFFFFF`、零 `:has()`、零 `inset #FFFFFF` 冷白高光；宿主圆角归还 AGY 2.38.0 原生 `--nux-*`，输入框采用类官方 4px 外托环微浮起（`--ag-composer-{frame,card}-elev*`），其余区域与自家挂件保持扁平零投影；`#D97757` 仅保留给发送主 CTA 与热力图色阶 |
+| **字体排印** | Google Sans Flex / Anthropic / 更纱黑体 | Anthropic 三族（`Sans` / `Serif` / `Serif Display` / `Mono` 离散字重与真斜体）+ 中文优先 `PingFang SC` |
+| **更新与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | GitHub Releases OTA + 本地源码仓一键热同步（`--from-local`）；Sidecar + 4 重守卫与双态冷却的冷启动/AGY 升级后安全 CDP 自动接力（支持 `modules.cdpAutoRelaunch: false` 关闭与 Zero-CDP Idle Gate） |
+| **底栏配额与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | 内置底部配额显示（`modules.quota` 可关，对齐 2.37.0 `<= 20%` 预警）+ `model-dispatch` 外部 CLI 状态只读联动（`modules.externalCliStatus`） |
+| **明确排除的上游项** | `--sync-user`、商业字体镜像自动下载、`v6.1.0` 莫兰迪新肤与 7 槽切换器、`coldBootHealer` 强刷、外部中文标题脚本 | 均不带入：保留原有 `user/` 字节不覆盖，不改写桌面快捷方式或 `argv.json`，不调用仓库外脚本 |
+
+## 2026-12-04（`main` 未发版增量：`eafe168` / `1014931` / `a4c4e22`）Antigravity `2.38.0` 适配、归还官方圆角与方案 B 输入框微浮起
+
+- **1. Antigravity `2.38.0` 全面适配、归还原生圆角与模型档位修复（`eafe168`）**：
+  - **归还全部宿主圆角，保留 B 类自家挂件圆角（`core/theme.css`）**：删除 PART I `--ag-radius-*`、宿主 `--nux-*` 圆角/inset 变量、用户气泡/卡片/inset-shell/行内 `code`/`kbd`/`pre`/输入框外框与内卡圆角、Section 7 弹窗/菜单/侧栏圆角、宿主 `@supports (corner-shape: superellipse(1.5))` 覆写块，以及浮动胶囊 `22px/18px` 与顶部托盘削平/反削平补丁；全面交回 AGY 2.38.0 官方 `--nux-*` 同心圆角体系，仅保留 PART IV–VI 自家注入挂件（胶囊/浮卡/Token 统计/自绘右键）的 B 类圆角。
+  - **输入框顶部托盘外框承托 + 2.38.0 冬季飘雪彩蛋兼容（`core/theme.css`）**：移除脆弱的 `beforeCard` `:nth-child(1 of ...)` 不透明底色/底线覆写与已失效的 `--ag-composer-tray-divider`，改由外框 `.surface-composer` 统一背景承接顶部托盘，根除对 `holiday-snow-overlay` 的遮挡冲突；对保留的 `> :not(.surface-composer-card)` 控件规则追加 0 特异性排除 `:not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0))`，并为 `[data-testid="holiday-frost-dismiss-button"]` 补齐 `box-shadow: none !important`（保留飘雪与霜花正常可见）。
+  - **放行原生上下文指示器 80% 琥珀预警色（`core/theme.css`）**：在亮/暗双模式底栏 `button`/`span`/`svg` 与 `:hover` 规则中追加 `:not(.text-warning):not([data-testid="context-usage-indicator"]):not([data-testid="context-usage-indicator"] *)`，避免覆盖原生 `>= 80%` 琥珀预警色。
+  - **PDF 文本层隔离盾（`core/runtime.js`）**：将 `.pdf-sdk-root` 纳入 `DEFAULT_EXCLUDE_I18N`、`APPEARANCE_SKIP_SELECTOR`、`METRICS_DOM_SKIP_SEL` 与 `CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR`，防止英文 PDF 误译与滚动重扫。
+  - **修复模型思考强度吞空格 + 2.38.0 词典扩充至 `2,493` 条（`core/runtime.js` / `core/i18n.json`）**：移除误剥前导空格的 `RE_PURE_ALPHA` 分支，改为精确保留原始前导空白（`Gemini 4 Neon 高` 不再粘连为 `Neon高`）；新增 `RE_EFFORT_CTX_SUFFIX` 支持 `" High · 1M"` → `" 高 · 1M"`；新增 `19` 条 2.38.0 静态词条至 **`2,493` 条**（含 `"Minimal": "最低"`、`"Runs in": "运行于"`、冬季彩蛋、账号隐私、定时自动化、上下文明细与内置浏览器清理文案，零重复、零大小写与弯直引号碰撞，且与 `feat/v7-modular-mcp-app` 字节级一致）；新增 `[data-testid="context-usage-panel"]` 作用域词条（`Free`→`空闲`、`% used`、`of`、`tokens`）及 2.38.0 动态正则（`Show N more (M remaining)`、`Show more (N)`、上下文圆环 `aria-label`）。
+- **2. 输入框改用方案 B 类官方柔和微浮起 + 清除官方拟物按钮冷白顶边（`1014931`）**：
+  - 移除 `.surface-composer` / `#antigravity.agentSidePanelInputBox` 聚焦态硬碳黑 `#3D3D3A` 实线外框及废弃的 `--ag-seal-*` / `--ag-wax-seal-hover` 变量，改用 `padding: 1px !important; border: 0 solid transparent !important;` 与 6 个方案 B 柔和微浮起变量 `--ag-composer-{frame,card}-elev{,-hover,-focus}`（常态/悬停/聚焦平滑递进，`composerWaxSeal: off` 锁定常态，零 `inset #FFFFFF` 反光）；搜索框 `--ag-input-focus-border` 柔和化为暖灰（浅色 `#A4A196` / 深色 `#67655E`）。
+  - 针对 `body[data-agy-theme] .agy-sidebar-raised`（含「+ 新建对话」`[data-testid="new-conversation-button"]`）及 `body[data-agy-theme] [data-slot="toggle-group"] > button[data-pressed]`（含亮/暗 `:hover`）强制 `box-shadow: none !important` 并补 `1px solid var(--border)` 扁平细边，消除官方硬编码 `inset 0 1px 0 #FFFFFF` 顶边亮白线。
+- **3. 恢复输入框 4px 外托环 + 5px 淡描边对齐 2.38.0 积雪脊（`a4c4e22`）**：
+  - 经本机 2.38.0 `compiled_tailwind.css` 与 `main.js` 坐标核实，冬季积雪脊画布固定落在 `.surface-composer` 外框上方 `-5px`（两端圆角半径 `26px = 21px + 5px`），`.voice-glow-ring` 亦按 `inset: -4px` 贴合；据此在浅/深色 `--ag-composer-frame-elev{,-hover,-focus}` 中补回 `0 0 0 4px var(--ag-composer-tray-bg)` 外托环与 `0 0 0 5px rgba(...)` 极淡外描边，使积雪脊严丝合缝坐落在托环顶边，内卡保持零 `inset` 冷白反光。
+- **验证状态**：新增 `tests/v238.test.mjs`（静态审计 + 真实 Chrome DOM 回归），`npm run check`、`npm run test:unit`（`172/172`）、`npm test`（`235/235`，0 失败 / 0 跳过）全绿，并在本机 Antigravity `2.38.0` 上完成热更新与 `install.mjs verify` / `doctor` 全绿实测。
 
 ## 融合内容
 

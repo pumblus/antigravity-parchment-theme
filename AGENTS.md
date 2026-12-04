@@ -1,6 +1,6 @@
 # Antigravity Parchment Theme (Developer Guide)
 
-macOS-only personal fork (`antigravity-parchment-theme`) of `Anarcadia/chuanban-antigravity-theme-patch` providing an Anthropic parchment/slate-dark theme, Chinese i18n, metrics/quota UI, and AGY native Plugin Sidecar hosting for Antigravity 2.36.0+.
+macOS-only personal fork (`antigravity-parchment-theme`) of `Anarcadia/chuanban-antigravity-theme-patch` providing an Anthropic parchment/slate-dark theme, Chinese i18n, metrics/quota UI, and AGY native Plugin Sidecar hosting for Antigravity 2.38.0 (compatible with 2.36.0+).
 
 Role split: this `AGENTS.md` governs developing and maintaining the repo (`core/*`, `install.mjs`, `tests/`); for end-user installation or `user/` customization, follow [SKILL.md](SKILL.md). Shared engineering skills and tracker/domain docs live in `../dev-home/`.
 

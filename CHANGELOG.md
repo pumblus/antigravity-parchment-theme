@@ -2,6 +2,20 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## Unreleased（`main` · Antigravity `2.38.0` 适配 · 2026-12-04）
+
+- **视觉与圆角体系（`core/theme.css`）**：
+  - **全面交回 AGY `2.38.0` 官方原生圆角**：移除对宿主原生 UI（主画布、弹窗、菜单、侧栏、用户气泡、代码块、输入框外框/内卡与浮动胶囊）的全部 `border-radius`、`--nux-*` 与宿主 `superellipse` 覆写，仅保留自家注入挂件的 B 类圆角；
+  - **输入框改用类官方 4px 暖纸/暖墨外托环柔和微浮起（方案 B）**：取消聚焦态硬碳黑 `#3D3D3A` 实线外框，改以 `padding: 1px` + `0 0 0 4px` 暖纸外托环 + `0 0 0 5px` 极淡描边与柔和浮起层次（`--ag-composer-{frame,card}-elev*`），严丝合缝承接 `2.38.0` 冬季积雪脊（`-5px` 落点）与 `.voice-glow-ring`，同时彻底去除官方冷白顶边反光；搜索框聚焦边框同步柔和化为暖灰；
+  - **清除侧栏「+ 新建对话」与分组按下态按钮顶部亮白边**：清除 `.agy-sidebar-raised` 与 `[data-slot="toggle-group"] > button[data-pressed]`（含亮/暗 `:hover`）硬编码的 `inset 0 1px 0 #FFFFFF` 拟物高光，改为干净 `1px` 扁平细边。
+- **Antigravity `2.38.0` 兼容修复（`core/theme.css` / `core/runtime.js`）**：
+  - **根治冬季飘雪彩蛋遮挡输入框**：移除 `beforeCard` 的 `:nth-child(1 of ...)` 刷底与底线规则改由外框 `.surface-composer` 统一承托顶部托盘，对托盘控件规则排除 `[data-testid^="holiday-"]` 与 `.pointer-events-none.absolute.inset-0`，并为「隐藏飘雪」按钮补 `box-shadow: none !important`；
+  - **放行原生上下文指示器 80% 琥珀预警色**：在亮/暗底栏按钮、`span`、`svg` 及 `:hover` 规则中豁免 `.text-warning` 与 `[data-testid="context-usage-indicator"]`；
+  - **PDF 文本层免翻译与观察器快筛**：将 `.pdf-sdk-root` 纳入 4 处 i18n 隔离与观察器跳过选择器，防止英文 PDF 误译与滚动卡顿。
+- **汉化修复与词典扩充（`core/i18n.json` / `core/runtime.js`）**：
+  - **修复模型思考强度粘连吞空格**：移除 `RE_PURE_ALPHA` 剥离前导空白分支，修复 `Gemini 4 Neon 高` 等全部思考档位的空格显示，并新增触发器 `" High · 1M"` 组合后缀动态翻译；
+  - **词典扩充至 `2,493` 条**：新增 `"Minimal": "最低"`、`"Runs in": "运行于"` 及冬季彩蛋、账号隐私、定时自动化、上下文明细与内置浏览器清理等 `19` 条 2.38.0 静态文案（零碰撞），补齐 `[data-testid="context-usage-panel"]` 作用域翻译及 Review 列表 / Hover Card / 上下文圆环 `aria-label` 动态正则。详见 [FORK.md](FORK.md)。
+
 ## 6.1.7-eric.1（2026-12-02 · macOS 专用）
 
 - **选择性融合上游 `v6.1.5..v6.1.7`（`42d7c06..17cbe58`）全部 macOS 适用修复（严守零 `:has()`、零 `box-shadow` 与零非 macOS 边界）**：

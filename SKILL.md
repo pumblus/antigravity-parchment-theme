@@ -1,15 +1,15 @@
 ---
 name: antigravity-parchment-theme
-description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.1.7-eric.1，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.37.0+，默认采用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖，同步预置官方 Plugin Themes Day-0 资产 themes/parchment-{light,dark}.json）、双态冷却安全 CDP 自动接力（含 Zero-CDP Idle Gate）与应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）；提供类 Anthropic 暖羊皮纸/暖墨黑零投影昼夜主题（6 表惰性样式拆分、Blink 哈希桶优化器、二期零回溯 CSS 减税、perfShield 渲染护盾，支持 modules.theme=false 无孤儿变量关闭）、Anthropic 三族字体 + PingFang SC、2,474 条静态汉化与社区插件隔离盾、仿 Claude 扁平右键浮窗与 IDE/Amark v2 桥接、底部零回流圆环指标胶囊、实时模型配额（≤20% 琥珀预警对齐 2.37.0 View Usage）、model-dispatch 外部 CLI 状态只读联动（modules.externalCliStatus）及离线参考估价 + /btw 分叉去重双语 Token 统计。当用户提到安装、升级、热更新、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
+description: Antigravity 暖纸主题与增强补丁（macOS 专版，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.38.0（兼容 2.36.0+），默认采用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖，同步预置官方 Plugin Themes Day-0 资产 themes/parchment-{light,dark}.json）、双态冷却安全 CDP 自动接力（含 Zero-CDP Idle Gate）与应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）；提供类 Anthropic 暖羊皮纸/暖墨黑昼夜主题（采用 AGY 2.38.0 原生圆角、输入框 4px 暖纸外托环柔和微浮起并兼容冬季飘雪、侧栏去白边与非输入框区域零投影、6 表惰性样式拆分、Blink 优化器与 perfShield，支持 modules.theme=false 无孤儿变量关闭）、Anthropic 三族字体 + PingFang SC、2,493 条静态汉化（含 PDF 与社区插件隔离盾、模型强度间距与 2.38.0 动态规则）、仿 Claude 扁平右键浮窗与 IDE/Amark v2 桥接、底部圆环指标胶囊、实时模型配额（≤20% 琥珀预警）、model-dispatch 外部 CLI 状态只读联动及离线参考估价 + /btw 分叉去重双语 Token 统计。当用户提到安装、升级、热更新、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
 ---
 
-> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人融合分支（`6.1.7-eric.1`）**。移除了 Windows/WSL/Linux 代码、`v6.1.0` 莫兰迪皮肤与 7 槽切换器、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题脚本；在此基础上升级为 **AGY 原生 Plugin Sidecar 托管 + Plugin Themes Day-0 预适配**、**应用内双源一键热更新（GitHub Releases + 本地源码仓）**、**4 重安全守卫 + 双态冷却的冷启动自动 CDP 接力**、**6 表惰性样式拆分 + Blink 优化器 + `perfShield`** 及 `2,474` 条汉化基线，并保留 Anthropic 暖纸/暖墨视觉规范与底部模型配额显示。完整差异与验证边界见 [FORK.md](FORK.md)。
+> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人分支（当前适配 Antigravity 2.38.0，核心清单版本 `6.1.7-eric.1`）**。移除了 Windows/WSL/Linux 代码、`v6.1.0` 莫兰迪皮肤与 7 槽切换器、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题脚本；在此基础上提供 **AGY 原生 Plugin Sidecar 托管 + Plugin Themes Day-0 预适配**、**应用内双源一键热更新（GitHub Releases + 本地源码仓）**、**4 重安全守卫 + 双态冷却的冷启动自动 CDP 接力**、**保留 AGY 2.38.0 官方圆角与 4px 外托环微浮起输入框（完整兼容冬季飘雪彩蛋）** 及 **`2,493` 条汉化基线**。完整差异与验证边界见 [FORK.md](FORK.md)。
 
 > **2.33.0+ 启动与冷启动接力边界**：本分支绝不改写 `argv.json`、快捷方式或客户端 `.asar`。默认通过 AGY 原生 Sidecar 在安全空闲冷启动窗口（无持续活跃 `-wal` 增长、`≤30s` / 升级重启 `≤45s`、按通道隔离的双态冷却锁：已确认 CDP `8s`+`3s` 稳定期 / 未确认 `60s` + 5 分钟 3 次熔断）自动执行脱离式 `relaunch-handoff`（最长温和等待 `12s` 不强杀）补齐 `--remote-debugging-port=0`；用户可随时通过 `user/config.json` 的 `modules.cdpAutoRelaunch: false` 关闭自动接力并改用手动 `node install.mjs relaunch`。
 
 > **合规与风险知情提示**：本项目为个人自用开源分享，与 Google / Anthropic 无关，按「现状（AS IS）」提供。主体属于非官方 CDP 外壳与本机只读 SQLite 读取（不含反代、ACP 调用、OAuth 导出或 `.asar` 修改），但 ToS 字面仍属灰色地带；其中默认开启的 `modules.quota` 会主动触发客户端内置额度查询接口（近期较为敏感），保守用户可在 `user/config.json` 中设 `"quota": false` 退回纯本地模式。账号合规风险由用户自行评估承担。
 
-# Antigravity 暖纸主题与增强补丁（macOS · `6.1.7-eric.1`）
+# Antigravity 暖纸主题与增强补丁（macOS · 适配 Antigravity 2.38.0）
 
 > **致执行端 AI Agent 的核心原则**：
 > 1. **直接部署预封装核心，不要重写**：样式、词典、DOM 引擎与守护进程都在只读的 `core/` 目录，直接运行 `node install.mjs install` 完成部署（或在 AGY 设置 → 外观卡片内一键热更新）；
@@ -30,7 +30,7 @@ description: Antigravity 暖纸主题与增强补丁（macOS 专版 6.1.7-eric.1
 
 守护进程（`core/daemon.mjs`）按运行时版本自动分级：
 
-| 运行时版本 | 昼夜主题 / 字体 / 2,474 条汉化 / 右键浮窗 / 底部配额 | 死锁自愈 / 中文输入法缩放兜底 | SQLite 实时指标胶囊 & 冷热分层 Token 统计 (`node:sqlite`) |
+| 运行时版本 | 昼夜主题 / 字体 / 2,493 条汉化 / 右键浮窗 / 底部配额 | 死锁自愈 / 中文输入法缩放兜底 | SQLite 实时指标胶囊 & 冷热分层 Token 统计 (`node:sqlite`) |
 | :--- | :---: | :---: | :---: |
 | **Node.js `>= 22.13.0`**（推荐） | ✅ 启用 | ✅ 启用 | ✅ 自动启用 |
 | **Node.js `22.0.0 ~ 22.12.x`** | ✅ 启用 | ✅ 启用 | ⚠️ 自动降级关闭 |
@@ -51,13 +51,16 @@ antigravity-parchment-theme/
 ├── CHANGELOG.md                # 变更日志（含上游历史记录）
 ├── LICENSE                     # MIT License（保留原作者与本分支版权声明）
 ├── core/                       # 【只读核心】随版本升级整体替换，Agent 不得直接修改
-│   ├── manifest.json           # 版本号（6.1.3-eric.2）、仓库元信息与 core/* SHA-256 清单
-│   ├── daemon.mjs              # Node CDP 守护进程（Sidecar 托管、双源更新检查与触发、4 重守卫冷启动自动接力、Blink CSS 优化器、Browser 级 CDP 事件发现、原生右键菜单 IPC 钩子、macOS 外部 IDE 白名单桥接、只读增量 SQLite 指标与 Token 统计、2.5s 热重载）
-│   ├── runtime.js              # 浏览器注入引擎（6 表惰性样式拆分、perfShield 护盾、外观更新行与抽屉、modules.theme 开关、外观 [EN | 中文] 切换、2,397 条词典 + 社区插件隔离盾、仿 Claude 右键浮窗、零回流底部圆环胶囊、React Fiber 配额显示、双语 Token 统计）
-│   ├── theme.css               # 类 Anthropic 暖纸/暖墨无投影扁平样式表（零 #FFFFFF、零 box-shadow、零 :has()，含 2.36.0 @layer base 气泡代码覆写、浮动输入框圆角、perfShield 护盾与更新行样式）
-│   └── i18n.json               # 2,397 条零大小写/弯直引号冲突基准词典（Object.create(null)）
+│   ├── manifest.json           # 版本号、仓库元信息与 core/* SHA-256 清单
+│   ├── daemon.mjs              # Node CDP 守护进程（Sidecar 托管、双源更新检查与触发、双态冷却冷启动自动接力、Blink CSS 优化器、Browser 级 CDP 事件发现、原生右键菜单 IPC 钩子、macOS 外部 IDE 白名单桥接、外部 CLI 状态只读联动、只读增量 SQLite 指标与 Token 统计、2.5s 热重载）
+│   ├── runtime.js              # 浏览器注入引擎（6 表惰性样式拆分、perfShield 护盾、外观更新行与抽屉、modules.theme 开关、外观 [EN | 中文] 切换、2,493 条词典 + PDF 与社区插件隔离盾、2.38.0 动态与作用域规则、仿 Claude 右键浮窗、零回流底部圆环胶囊、React Fiber 配额显示、双语 Token 统计）
+│   ├── theme.css               # 类 Anthropic 暖纸/暖墨样式表（零 #FFFFFF、零 :has()、交回 AGY 2.38.0 原生圆角、输入框 4px 暖纸外托环微浮起并兼容冬季飘雪与 80% 上下文预警色、侧栏拟物按钮去白边、其余区域与自家挂件保持扁平零投影）
+│   └── i18n.json               # 2,493 条零大小写/弯直引号冲突基准词典（Object.create(null)）
+├── themes/                     # 官方 Plugin Themes Day-0 预置资产（parchment-light.json / parchment-dark.json）
+├── scripts/
+│   └── build-themes.mjs        # 零依赖原生主题资产生成器（支持 --check 漂移校验）
 └── user/                       # 【用户改装层】升级时原样保留不覆盖，守护进程每 2.5s 热重载
-    ├── config.json             # 开关配置（enabled / channel / preset / metricsMode / contextLimit / contextLimitOverride / updateSourceDir / modules / themeVars）
+    ├── config.json             # 开关配置（enabled / channel / preset / metricsMode / contextLimit / contextLimitOverride / updateSourceDir / tokenPricing / modules / themeVars）
     ├── custom.css              # 自定义追加 CSS（独立挂载于 #antigravity-user-custom-style）
     ├── i18n.override.json      # 自定义词条覆盖或新增（扁平键值对或 "exact": { ... }）
     └── custom.js               # 前端自定义 JS 钩子（支持 ctx.onCleanup(fn)）
@@ -98,7 +101,7 @@ node install.mjs install --channel stable
 ```bash
 node install.mjs verify
 ```
-确认输出 `"ok": true`、`"version": "20261130-v6.1.3-eric.2-..."`、`"bodyReady": true`、`"hasStyle": true`、`"uiLang"` 与 `"pillMounted": true`。仍需人工或实机抽查明暗切换、字体命中、外观更新行、底部配额、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
+确认输出 `"ok": true`、`"bodyReady": true`、`"hasStyle": true`（当 `modules.theme` 为 `true` 时）、`"dictCount": 2493`、`"uiLang"` 与 `"pillMounted": true`。仍需人工或实机抽查明暗切换、字体命中、输入框 4px 外托环与飘雪/霜花显示、侧栏「+ 新建对话」无白边、外观更新行、底部配额、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
 
 ---
 
@@ -127,11 +130,15 @@ node install.mjs verify
   "preset": "high-contrast",
   "metricsMode": "compact",
   "contextLimit": 256000,
+  "contextLimitOverride": 0,
+  "updateSourceDir": "",
+  "tokenPricing": {},
   "modules": {
     "theme": true,
     "i18n": true,
     "metrics": true,
     "quota": true,
+    "externalCliStatus": true,
     "tokenAnalytics": true,
     "contextMenu": true,
     "composerWaxSeal": true,
@@ -151,8 +158,11 @@ node install.mjs verify
 }
 ```
 - **独立主题开关（`modules.theme`）**：默认 `true`（启用 Anthropic 暖羊皮纸浅色 / Slate Dark 暖墨黑与三族字体）；设为 `false` 时完整剥离视觉/字体覆盖并还原原生幕布底色，可配合官方 Everforest / Nord / 默认主题同时保留全部汉化、配额、指标、Token 统计与右键浮窗功能。
+- **`composerWaxSeal`**：控制输入框悬停/聚焦时的柔和微浮起递进（默认 `true`）；设为 `false` 时外框与内卡锁定在常态极淡微浮起层次，不随悬停或聚焦变化。
+- **`externalCliStatus`**：默认 `true`，仅在检测到本机 `model-dispatch` 外部 CLI（Codex / Claude Code）活跃或 5 分钟内刚结束的任务时于底部胶囊展示状态徽标，空闲零占位。
 - **`metricsMode`**：`"compact"`（默认 SVG 圆环 + 4 行条形详情卡）或 `"full"`（完整内联速度文字）。
 - **`modules`**：支持单独关闭任意子模块（如 `"theme": false` 保留官方主题、`"quota": false` 关闭底部配额、`"i18n": false` 退回英文）；顶层 `"enabled": false` 将在 2.5 秒内完整撤除注入样式并还原英文界面。
+- **`updateSourceDir` / `tokenPricing`**：可选指定本地源码仓路径供应用内一键热同步，或覆写 Token 统计面板的离线参考 API 单价。
 - **`themeVars`**：注入至 `#ag-user-theme-vars`（`--ag-dark-*` 作用于黑夜模式，`--ag-*` 作用于 `:root, body`，普通色彩变量仅作用于白天模式）。
 
 ### 2. 追加 CSS / 覆盖汉化 / 编写自定义 JS
