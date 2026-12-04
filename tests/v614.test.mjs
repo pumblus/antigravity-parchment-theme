@@ -202,9 +202,9 @@ test('v614 external CLI pill renderer produces compact badge, hover tooltip, and
   assert.equal(disabledHelpers.buildExtCliTooltipHtml(runningSnap, false, true), '');
 });
 
-test('v614 upstream fusion removes home data-ag-page-type flip, keeps div.agy-home anchor, and preserves offline cost pricing + Amark bridge', () => {
+test('v614 upstream fusion removes home data-ag-page-type flip, drops beforeCard tray divider hack, and preserves offline cost pricing + Amark bridge', () => {
   assert.doesNotMatch(themeCss, /html\[data-ag-page-type="home"\]/);
-  assert.match(themeCss, /div\.agy-home\s+:is\(#antigravity/);
+  assert.doesNotMatch(themeCss, /:nth-child\(1 of div:not\(\.surface-composer-card\)/);
   assert.match(themeCss, /#ag-ta-cursor-tip\s*\{/);
   assert.match(themeCss, /\.ag-ext-cli-badge/);
   assert.match(runtimeSrc, /function taResolveModelPricing/);

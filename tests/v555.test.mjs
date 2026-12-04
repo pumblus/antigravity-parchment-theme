@@ -12,8 +12,8 @@ test('v555 adds 2.34.0 Orchestrator localization entries without collisions', ()
   const dict = JSON.parse(raw);
   const keys = [...raw.matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map((m) => JSON.parse(m[1]));
 
-  assert.equal(Object.keys(dict).length, 2474);
-  assert.equal(keys.length, 2474);
+  assert.equal(Object.keys(dict).length, 2493);
+  assert.equal(keys.length, 2493);
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(keys.map((k) => k.toLowerCase().replace(/[\u2018\u2019]/g, "'"))).size, keys.length);
 

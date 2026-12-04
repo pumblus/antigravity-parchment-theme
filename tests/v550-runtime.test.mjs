@@ -27,7 +27,8 @@ for(const mode of ['light','dark'])test(`v550 runtime bare 2.33 host retains leg
   if(focus)await page.locator('#focus').focus();
   await page.waitForTimeout(220);
   const modern=await snapshot(page);
-  assert.deepEqual(modern.geometry,['12px','11px','10px','10px','4px']);
+  assert.deepEqual(modern.geometry,['','99px','99px','','']);
+  assert.equal(modern['.surface-composer-card'].borderRadius,'99px');
   assert.match(modern.body.fontFamily,/Anthropic Sans/);assert.match(modern.body.fontFamily,/PingFang SC/);
   assert.match(modern['.prose'].fontFamily,/Anthropic Serif/);assert.match(modern['.prose code'].fontFamily,/Anthropic Mono/);
   for(const selector of ['.surface-composer-card','.agy-sidebar-row']){assert.equal(modern[selector].boxShadow,'none');assert.notEqual(modern[selector].backgroundColor,'rgb(255, 0, 0)');}

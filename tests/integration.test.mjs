@@ -41,7 +41,7 @@ test('core manifest matches every shipped byte', () => {
   }
 });
 test('dictionary keeps upstream coverage and clear permission labels without case duplicates', () => {
-  assert.equal(Object.keys(dict).length, 2474);
+  assert.equal(Object.keys(dict).length, 2493);
   const keys = [...read('core/i18n.json').matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map(m => JSON.parse(m[1]));
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(keys.map(k => k.toLowerCase().replace(/[‘’]/g, "'"))).size, keys.length);
@@ -80,7 +80,7 @@ test('translation units resolve exact, dynamic and permission labels safely', ()
     ['unknown text', null], ['中文原文', null], ['__proto__', null]]) assert.equal(tr(input, null), expected, input);
   assert.equal(ctx.api.resolveAttrTranslation('Permission mode selector, current: Turbo'), '权限模式，当前：完全模式（Turbo）');
   assert.match(ctx.api.resolveAttrTranslation('Permission mode: Turbo (Cannot be changed mid-conversation)'), /完全模式.*对话中途无法更改/);
-  ctx.DICT.literal = '$& $1 中文'; assert.equal(tr(' literal ', null), '$& $1 中文');
+  ctx.DICT.literal = '$& $1 中文'; assert.equal(tr(' literal ', null), ' $& $1 中文 ');
 });
 test('translation units preserve Turbo risk semantics and support 2.32.0 templates', () => {
   const { api } = translationUnit();
@@ -255,7 +255,7 @@ test('translation review audits all 32 divergent and 16 supplemental entries', (
  const review=JSON.parse(read('translation-review.json'));
  assert.equal(review.sameKeyDifferences,32);assert.equal(review.additionalKeys,16);assert.equal(review.entries.length,48);
  for(const item of review.entries)assert.equal(dict[item.key],item.chosen,item.key);
- assert.equal(Object.keys(dict).length,2474);
+ assert.equal(Object.keys(dict).length,2493);
  for(const key of ['Notice','Display'])assert.equal(dict[key],key==='Notice'?'提示':'显示');
  assert.equal(dict['At mention code block'],'提及代码块（@）');
  assert.equal(dict['Agent response'],'Agent 回复');

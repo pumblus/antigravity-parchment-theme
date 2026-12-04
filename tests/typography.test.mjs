@@ -318,29 +318,27 @@ for (const mode of ['light', 'dark']) {
       assert.equal(await styleOf('user-bubble', 'boxShadow'), 'none');
       assert.equal(await styleOf('ag-live-metrics-tooltip', 'boxShadow'), 'none');
 
-      // macOS HIG concentric border-radius hierarchy & continuous corner curvature (preserving rounded-full pills).
-      assert.equal(await styleOf('modal-dialog', 'borderRadius'), '12px');
-      assert.equal(await composerTray.evaluate(el => getComputedStyle(el).borderRadius), '12px');
-      assert.equal(await styleOf('composer-card', 'borderRadius'), '11px');
-      assert.equal(await styleOf('user-bubble', 'borderRadius'), '10px');
-      assert.equal(await styleOf('dialog-card', 'borderRadius'), '10px');
-      assert.equal(await styleOf('markdown-pre', 'borderRadius'), '10px');
-      assert.equal(await styleOf('context-menu', 'borderRadius'), '10px');
+      // Host UI border-radius & corner-shape are delegated to native AGY (--nux-*); own widgets retain B-class radii.
+      assert.equal(await styleOf('modal-dialog', 'borderRadius'), '0px');
+      assert.equal(await composerTray.evaluate(el => getComputedStyle(el).borderRadius), '0px');
+      assert.equal(await styleOf('composer-card', 'borderRadius'), '0px');
+      assert.equal(await styleOf('user-bubble', 'borderRadius'), '0px');
+      assert.equal(await styleOf('dialog-card', 'borderRadius'), '0px');
+      assert.equal(await styleOf('markdown-pre', 'borderRadius'), '0px');
+      assert.equal(await styleOf('context-menu', 'borderRadius'), '0px');
       assert.equal(await styleOf('ag-live-metrics-tooltip', 'borderRadius'), '10px');
-      assert.equal(await styleOf('menu-item', 'borderRadius'), '6px');
-      assert.equal(await styleOf('sidebar-row', 'borderRadius'), '6px');
-      assert.equal(await styleOf('text-input', 'borderRadius'), '6px');
-      assert.equal(await styleOf('markdown-code', 'borderRadius'), '4px');
-      assert.equal(await styleOf('markdown-kbd', 'borderRadius'), '4px');
+      assert.equal(await styleOf('menu-item', 'borderRadius'), '0px');
+      assert.equal(await styleOf('sidebar-row', 'borderRadius'), '0px');
+      assert.equal(await styleOf('text-input', 'borderRadius'), '0px');
+      assert.equal(await styleOf('markdown-code', 'borderRadius'), '0px');
+      assert.equal(await styleOf('markdown-kbd', 'borderRadius'), '0px');
       assert.equal(await styleOf('model-pill', 'borderRadius'), '9999px');
       assert.equal(await styleOf('send-btn', 'borderRadius'), '9999px');
 
       const supportsContinuous = await page.evaluate(() => CSS.supports('corner-shape', 'superellipse(1.5)'));
       if (supportsContinuous) {
-        assert.equal(await styleOf('composer-card', 'cornerShape'), 'superellipse(1.5)');
-        assert.equal(await styleOf('context-menu', 'cornerShape'), 'superellipse(1.5)');
-        // Chromium may serialize superellipse(1) as its equivalent named shape, round.
-        for (const id of ['model-pill', 'send-btn']) {
+        assert.equal(await styleOf('ag-live-metrics-tooltip', 'cornerShape'), 'superellipse(1.5)');
+        for (const id of ['composer-card', 'context-menu', 'model-pill', 'send-btn']) {
           assert.ok(['superellipse(1)', 'round'].includes(await styleOf(id, 'cornerShape')));
         }
       }

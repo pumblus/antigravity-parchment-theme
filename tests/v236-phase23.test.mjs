@@ -308,6 +308,8 @@ test('Phase 2A + Phase 3 real Chrome DOM: 2.36.0 floating composer corners, casc
         <head>
           <style>
             :root { --background: #232A2E; --card: #2D353B; --foreground: #D3C6AA; --border: #475258; --muted: #343F44; --muted-foreground: #859289; --secondary-foreground: #9DA9A0; --sidebar-secondary: #3D484D; }
+            .surface-composer { border-radius: 21px; }
+            .surface-composer-card { border-radius: 20px; }
           </style>
         </head>
         <body data-agy-theme="default">
@@ -378,41 +380,56 @@ test('Phase 2A + Phase 3 real Chrome DOM: 2.36.0 floating composer corners, casc
       )
     );
 
-  // 1) Theme ON: verify expanded floating composer top corners are 11px (NOT 0px!) and wrapper has zero border-bottom
+  // 1) Theme ON: verify outer .surface-composer carries tray bg, inner cards keep native 20px corners without flattening, and shelf wrapper stays transparent with 0px divider
   await inject({ theme: true });
   const geomClosed = await page.evaluate(() => {
+    const expOuter = getComputedStyle(document.querySelector('[data-test-floating="1"]'));
     const expCard = getComputedStyle(document.getElementById('expanded-card'));
     const expWrap = getComputedStyle(document.getElementById('expanded-shelf-wrapper'));
     const pillCard = getComputedStyle(document.getElementById('pill-card'));
+    const regOuter = getComputedStyle(document.getElementById('regular-composer'));
+    const regTray = getComputedStyle(document.querySelector('#regular-composer .queued-tray'));
     const regCard = getComputedStyle(document.querySelector('#regular-composer .surface-composer-card'));
     return {
+      expOuterBg: expOuter.backgroundColor,
+      expOuterRadius: expOuter.borderTopLeftRadius,
       expTopLeft: expCard.borderTopLeftRadius,
       expTopRight: expCard.borderTopRightRadius,
+      expCardBg: expCard.backgroundColor,
       expWrapBorderB: expWrap.borderBottomWidth,
       expWrapBg: expWrap.backgroundColor,
       pillTopLeft: pillCard.borderTopLeftRadius,
+      regOuterBg: regOuter.backgroundColor,
+      regTrayBg: regTray.backgroundColor,
+      regTrayBorderB: regTray.borderBottomWidth,
       regTopLeft: regCard.borderTopLeftRadius
     };
   });
-  assert.equal(geomClosed.expTopLeft, '11px', 'expanded floating composer inner top-left must remain 11px when shelf is closed');
-  assert.equal(geomClosed.expTopRight, '11px', 'expanded floating composer inner top-right must remain 11px when shelf is closed');
+  assert.equal(geomClosed.expOuterBg, 'rgb(240, 238, 230)', 'outer .surface-composer carries warm parchment tray bg');
+  assert.equal(geomClosed.expOuterRadius, '21px', 'outer .surface-composer preserves official 21px frame radius');
+  assert.equal(geomClosed.expTopLeft, '20px', 'expanded floating composer inner top-left preserves native 20px radius');
+  assert.equal(geomClosed.expTopRight, '20px', 'expanded floating composer inner top-right preserves native 20px radius');
+  assert.equal(geomClosed.expCardBg, 'rgb(250, 249, 245)', 'inner card uses parchment card bg');
   assert.equal(geomClosed.expWrapBorderB, '0px', '0px shelf wrapper must not draw a bottom border line');
   assert.equal(geomClosed.expWrapBg, 'rgba(0, 0, 0, 0)', '0px shelf wrapper must stay transparent');
-  assert.equal(geomClosed.pillTopLeft, '11px', 'collapsed floating pill inner top-left must be 11px');
-  assert.equal(geomClosed.regTopLeft, '0px', 'regular composer with real queued tray still flattens card top corners');
+  assert.equal(geomClosed.pillTopLeft, '20px', 'collapsed floating pill inner top-left preserves native 20px radius');
+  assert.equal(geomClosed.regOuterBg, 'rgb(240, 238, 230)', 'regular composer outer frame carries tray bg for queued tray');
+  assert.equal(geomClosed.regTrayBg, 'rgba(0, 0, 0, 0)', 'queued tray child stays transparent on outer tray backing');
+  assert.equal(geomClosed.regTrayBorderB, '0px', 'queued tray child does not inject forced bottom divider');
+  assert.equal(geomClosed.regTopLeft, '20px', 'regular composer inner card preserves native 20px top corners');
 
-  // 2) Shelf opens (data-open="true"): shelf itself gets warm tray bg + 1px divider + 11px top radius
+  // 2) Shelf opens (data-open="true"): sits transparently over outer .surface-composer tray bg without forced divider/radius
   const geomOpen = await page.evaluate(() => {
     const shelf = document.getElementById('expanded-shelf');
     shelf.setAttribute('data-open', 'true');
     shelf.setAttribute('aria-hidden', 'false');
     const cs = getComputedStyle(shelf);
-    return { bg: cs.backgroundColor, borderB: cs.borderBottomWidth, tl: cs.borderTopLeftRadius, tr: cs.borderTopRightRadius };
+    const outerCs = getComputedStyle(document.querySelector('[data-test-floating="1"]'));
+    return { bg: cs.backgroundColor, borderB: cs.borderBottomWidth, outerBg: outerCs.backgroundColor };
   });
-  assert.equal(geomOpen.bg, 'rgb(240, 238, 230)', 'open floating shelf uses parchment tray bg');
-  assert.equal(geomOpen.borderB, '1px', 'open floating shelf gets 1px bottom divider');
-  assert.equal(geomOpen.tl, '11px');
-  assert.equal(geomOpen.tr, '11px');
+  assert.equal(geomOpen.bg, 'rgba(0, 0, 0, 0)', 'open floating shelf stays transparent over outer frame backing');
+  assert.equal(geomOpen.borderB, '0px', 'open floating shelf has no forced straight divider above rounded card');
+  assert.equal(geomOpen.outerBg, 'rgb(240, 238, 230)', 'outer frame provides parchment tray bg behind open shelf');
 
   // 3) Floating expanded composer resolves active cascadeId even with totalBoxes === 2 and receives live metrics
   const metricsBound = await page.evaluate((cid) => {
