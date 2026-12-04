@@ -106,7 +106,7 @@
     }
   }
 
-  const PATCH_VERSION = boot.version || '20261202-v6.1.7-eric.1';
+  const PATCH_VERSION = boot.version || '20261204-v6.1.7-eric.2';
   const DETECTED_OS = 'darwin';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
@@ -1942,7 +1942,7 @@
       drawer.innerHTML = '';
       drawer.hidden = !(hasRemoteUpdate && hasChangelog && updateChangelogOpen);
 
-      const curVer = st.currentVersion || '6.1.7-eric.1';
+      const curVer = st.currentVersion || '6.1.7-eric.2';
       const latVer = st.latestVersion || curVer;
       const isCurPrerelease = /-(?:rc|beta|alpha)(?:[0-9A-Za-z.-]*)/i.test(curVer);
       const checkedTime = formatUpdateCheckedTime(st.checkedAt);

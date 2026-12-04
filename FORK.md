@@ -3,7 +3,7 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.1.7-eric.1`，已追加 Antigravity `2.38.0` 完整适配与输入框微浮起改版）。
+- 当前基线：`main`（清单版本 `6.1.7-eric.2`，已完成 Antigravity `2.38.0` 完整适配与输入框微浮起改版）。
 - 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.1.7` / `17cbe58`（跳过 `v6.1.0` 莫兰迪皮肤、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。

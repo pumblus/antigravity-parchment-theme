@@ -2,7 +2,7 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
-## Unreleased（`main` · Antigravity `2.38.0` 适配 · 2026-12-04）
+## 6.1.7-eric.2（2026-12-04 · macOS 专用 · Antigravity `2.38.0` 适配）
 
 - **视觉与圆角体系（`core/theme.css`）**：
   - **全面交回 AGY `2.38.0` 官方原生圆角**：移除对宿主原生 UI（主画布、弹窗、菜单、侧栏、用户气泡、代码块、输入框外框/内卡与浮动胶囊）的全部 `border-radius`、`--nux-*` 与宿主 `superellipse` 覆写，仅保留自家注入挂件的 B 类圆角；
