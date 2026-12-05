@@ -43,8 +43,8 @@ test('v555 ships MIT LICENSE, packs it in dist zip, and keeps macOS-only daemon 
 
   const daemonSrc = read('core/daemon.mjs');
   const runtimeSrc = read('core/runtime.js');
-  assert.match(daemonSrc, /const BASE_VERSION = '20261204-v6\.1\.7-eric\.2';/);
-  assert.match(runtimeSrc, /const PATCH_VERSION = boot\.version \|\| '20261204-v6\.1\.7-eric\.2';/);
+  assert.match(daemonSrc, /const BASE_VERSION = '20261205-v6\.1\.7-eric\.3';/);
+  assert.match(runtimeSrc, /const PATCH_VERSION = boot\.version \|\| '20261205-v6\.1\.7-eric\.3';/);
   assert.doesNotMatch(daemonSrc, /KEEP_ALIVE_ONLY|ag-theme-daemon\.log/);
   assert.doesNotMatch(installSrc, /inspectWindowsTaskXmlTriggers|inspectWindowsKeepAliveTask/);
 });

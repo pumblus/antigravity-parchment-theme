@@ -2,6 +2,13 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.1.7-eric.3（2026-12-05 · macOS 专用 · Antigravity `2.38.0` 全量汉化与原生小窗性能分区）
+
+- **Antigravity `2.38.0` 全量汉化（`core/i18n.json` / `core/runtime.js`）**：静态词典扩充 `271` 条至 **`2,764` 条**（零大小写与弯直引号碰撞），补全 `2.38.0` 用量、设置、插件市场、审批与上下文面板文案及相关动态规则。
+- **方案 B 原生上下文小窗「性能」分区（`core/daemon.mjs` / `core/runtime.js` / `core/theme.css`）**：在 AGY `2.38.0` 原生上下文点击小窗底部追加本机只读 SQLite「性能」分区（生成速度 + 缓存命中率），字号、间距、圆环与亮/暗主前景色标签像素级对齐官方用量区块（`modules.theme: false` 无孤儿变量）。
+- **移除旧版底栏胶囊与后台 Fiber 配额轮询（`core/daemon.mjs` / `core/runtime.js` / `core/theme.css`）**：停用后台 React Fiber 配额主动轮询并移除旧底栏指标/配额常驻胶囊，默认 `modules.quota: false`（保留配置字段兼容不报错），配额与上下文回归 AGY `2.38.0` 原生指示器。
+- **外部 CLI 空闲隐藏临时徽标（`core/runtime.js` / `core/theme.css`）**：`modules.externalCliStatus` 独立运行，空闲时 0 DOM 占位；仅在检测到本机 `model-dispatch` 外部 CLI（Codex / Claude Code）活跃或 5 分钟内刚结束任务时临时浮现紧凑状态徽标并支持悬停摘要，过期自动隐藏。详见 [FORK.md](FORK.md)。
+
 ## 6.1.7-eric.2（2026-12-04 · macOS 专用 · Antigravity `2.38.0` 适配）
 
 - **视觉与圆角体系（`core/theme.css`）**：

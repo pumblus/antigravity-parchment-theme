@@ -2,7 +2,7 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（融合版 v6.1.7-eric.2 · macOS 专用 · AGY Plugin Sidecar 托管）：
+ * 架构特性（融合版 v6.1.7-eric.3 · macOS 专用 · AGY Plugin Sidecar 托管）：
  * 1. 动态 Node 分级：
  *    - Node >= 22.0：完整启用昼夜双模式独立主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、仿 Claude 右键浮窗卡片与 macOS 外部 IDE / 本地浏览器白名单安全桥接、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与实验性冷启动普通重载（默认关闭）及 curtainView/Swarm 适配。
  *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁底部实时会话指标胶囊（O(1) 增量尾行解析）与设置弹窗「Token 统计」增量归因分析；低版本优雅降级绝不崩溃。
@@ -159,7 +159,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261204-v6.1.7-eric.2';
+const BASE_VERSION = '20261205-v6.1.7-eric.3';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -416,7 +416,7 @@ let updateCheckState = {
 function getProcessBaseVersion() {
   const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
   const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
-  return m ? m[1] : '6.1.7-eric.2';
+  return m ? m[1] : '6.1.7-eric.3';
 }
 
 function getInstalledCurrentVersion() {

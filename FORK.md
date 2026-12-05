@@ -3,7 +3,7 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.1.7-eric.2`，已完成 Antigravity `2.38.0` 完整适配与输入框微浮起改版）。
+- 当前基线：`main`（清单版本 `6.1.7-eric.3`，已完成 Antigravity `2.38.0` 全量汉化、原生上下文小窗「性能」分区与外部 CLI 空闲隐藏临时徽标改造）。
 - 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.1.7` / `17cbe58`（跳过 `v6.1.0` 莫兰迪皮肤、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
@@ -16,10 +16,17 @@
 | **视觉与几何规范** | 莫兰迪默认 + 7 槽主题切换 + 系统自动跟随 + 润墨效果 | 类 Anthropic 暖纸 / 暖墨黑：零 `#FFFFFF`、零 `:has()`、零 `inset #FFFFFF` 冷白高光；宿主圆角归还 AGY 2.38.0 原生 `--nux-*`，输入框采用类官方 4px 外托环微浮起（`--ag-composer-{frame,card}-elev*`），其余区域与自家挂件保持扁平零投影；`#D97757` 仅保留给发送主 CTA 与热力图色阶 |
 | **字体排印** | Google Sans Flex / Anthropic / 更纱黑体 | Anthropic 三族（`Sans` / `Serif` / `Serif Display` / `Mono` 离散字重与真斜体）+ 中文优先 `PingFang SC` |
 | **更新与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | GitHub Releases OTA + 本地源码仓一键热同步（`--from-local`）；Sidecar + 4 重守卫与双态冷却的冷启动/AGY 升级后安全 CDP 自动接力（支持 `modules.cdpAutoRelaunch: false` 关闭与 Zero-CDP Idle Gate） |
-| **底栏配额与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | 内置底部配额显示（`modules.quota` 可关，对齐 2.37.0 `<= 20%` 预警）+ `model-dispatch` 外部 CLI 状态只读联动（`modules.externalCliStatus`） |
+| **底栏性能与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | AGY 2.38.0 原生上下文点击小窗内嵌只读 SQLite「性能」分区（生成速度 + 缓存命中率，已移除旧底栏胶囊并停用后台 Fiber 配额轮询）+ `model-dispatch` 外部 CLI 空闲 0 占位临时徽标（`modules.externalCliStatus`） |
 | **明确排除的上游项** | `--sync-user`、商业字体镜像自动下载、`v6.1.0` 莫兰迪新肤与 7 槽切换器、`coldBootHealer` 强刷、外部中文标题脚本 | 均不带入：保留原有 `user/` 字节不覆盖，不改写桌面快捷方式或 `argv.json`，不调用仓库外脚本 |
 
-## 2026-12-04（`main` 未发版增量：`eafe168` / `1014931` / `a4c4e22`）Antigravity `2.38.0` 适配、归还官方圆角与方案 B 输入框微浮起
+## 6.1.7-eric.3 Antigravity `2.38.0` 全量汉化、原生上下文小窗「性能」分区与外部 CLI 临时徽标（2026-12-05）
+
+- **Antigravity `2.38.0` 全量静态与动态汉化补齐（`b0ab3f8`，`core/i18n.json` / `core/runtime.js`）**：静态词典新增 `271` 条至 **`2,764` 条**（零重复、零大小写与弯直引号碰撞），完整覆盖 `2.38.0` 用量面板、设置页、插件市场、权限审批与上下文弹窗文案，并同步补齐动态正则规则。
+- **方案 B 原生上下文小窗「性能」分区（`b0ab3f8` / `4e86003` / `e1a7763`，`core/daemon.mjs` / `core/runtime.js` / `core/theme.css`）**：点击 AGY `2.38.0` 原生上下文指示器时，于原生弹窗底部按官方用量区块像素级排版（12px/16px 字号、原生字体、主前景色行标签、柔和数值、间距与进度圆环，亮/暗自适应且零孤儿变量）内嵌只读 SQLite「性能」分区，实时展示本轮生成速度（`tok/s`、首字耗时与总耗时）与缓存命中率（本轮 + 本会话）。
+- **移除旧版底栏胶囊并彻底停用后台 React Fiber 配额轮询（`b0ab3f8`，`core/daemon.mjs` / `core/runtime.js` / `core/theme.css`）**：交由 AGY `2.38.0` 原生上下文与配额 UI 承接，默认 `modules.quota: false`（保留配置字段兼容不报错），显著降低 DOM 注入与后台轮询开销并进一步收窄合规灰区。
+- **`model-dispatch` 外部 CLI 空闲隐藏临时徽标（`b0ab3f8`，`core/runtime.js` / `core/theme.css`）**：解耦独立于 `modules.metrics`，空闲时在输入框底栏保持 `0` 节点 / `0` 像素占位；仅在检测到本机外部 Codex / Claude Code CLI 活跃或 `5` 分钟内刚结束的任务时临时出现紧凑状态徽标（悬停展示最多 `4` 条任务摘要），过期自动归零隐藏。
+
+## 6.1.7-eric.2（2026-12-04：`eafe168` / `1014931` / `a4c4e22`）Antigravity `2.38.0` 适配、归还官方圆角与方案 B 输入框微浮起
 
 - **1. Antigravity `2.38.0` 全面适配、归还原生圆角与模型档位修复（`eafe168`）**：
   - **归还全部宿主圆角，保留 B 类自家挂件圆角（`core/theme.css`）**：删除 PART I `--ag-radius-*`、宿主 `--nux-*` 圆角/inset 变量、用户气泡/卡片/inset-shell/行内 `code`/`kbd`/`pre`/输入框外框与内卡圆角、Section 7 弹窗/菜单/侧栏圆角、宿主 `@supports (corner-shape: superellipse(1.5))` 覆写块，以及浮动胶囊 `22px/18px` 与顶部托盘削平/反削平补丁；全面交回 AGY 2.38.0 官方 `--nux-*` 同心圆角体系，仅保留 PART IV–VI 自家注入挂件（胶囊/浮卡/Token 统计/自绘右键）的 B 类圆角。

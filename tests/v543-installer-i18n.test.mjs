@@ -52,6 +52,6 @@ test('v543 diagnostics report disabled extension state and retain nonhost classi
   assert.equal(result.ctxPopoverExtReady,false); assert.equal(result.extCliPillCount,0); assert.equal(result.extCliText,null); assert.equal(result.__isHost,false);
 });
 test('v543 installer records fusion version and never restores sync-user', () => {
-  assert.match(source,/const PATCH_VERSION = '6\.1\.7-eric\.2';/);
+  assert.match(source,/const PATCH_VERSION = '6\.1\.7-eric\.3';/);
   assert.doesNotMatch(source,/hasFlag\(['"]--sync-user/);
 });
