@@ -633,10 +633,12 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
             method: 'Runtime.evaluate',
             params: {
               expression: `(() => {
-                const pills = typeof document !== 'undefined' && typeof document.querySelectorAll === 'function'
-                  ? Array.from(document.querySelectorAll('[data-ag-metrics-pill="1"], #ag-live-metrics-pill'))
+                const extCliPills = typeof document !== 'undefined' && typeof document.querySelectorAll === 'function'
+                  ? Array.from(document.querySelectorAll('[data-ag-ext-cli-pill="1"]'))
                   : [];
-                const primaryPill = (typeof document !== 'undefined' && document.getElementById('ag-live-metrics-pill')) || pills[0] || null;
+                const nativePerfSections = typeof document !== 'undefined' && typeof document.querySelectorAll === 'function'
+                  ? Array.from(document.querySelectorAll('[data-ag-native-ctx-ext="1"]'))
+                  : [];
                 return {
                   __isHost: !!(
                     (window.location && window.location.protocol === 'vscode-file:') ||
@@ -658,9 +660,10 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
                   waxSeal: document.documentElement ? document.documentElement.getAttribute('data-ag-wax-seal') : null,
                   dictCount: window.__ag_i18n_dict ? Object.keys(window.__ag_i18n_dict).length : 0,
                   protoSafe: window.__ag_i18n_dict ? Object.getPrototypeOf(window.__ag_i18n_dict) === null : false,
-                  pillMounted: pills.length > 0,
-                  pillCount: pills.length,
-                  pillText: primaryPill ? (primaryPill.textContent || null) : null
+                  ctxPopoverExtReady: window.__ag_ctx_popover_ext_ready === true,
+                  nativePerfMounted: nativePerfSections.length > 0,
+                  extCliPillCount: extCliPills.length,
+                  extCliText: extCliPills[0] ? (extCliPills[0].textContent || null) : null
                 };
               })()`,
               returnByValue: true

@@ -612,8 +612,8 @@ test('v612 Blink CSS optimizer unwraps rightmost :is() with identical specificit
 
 test('v612 i18n expands to 2,397 entries with 2.36.0 dynamic rules, MENU_SCOPED_SHORT_WORDS, and plugin-ui shield', () => {
   const keys = [...i18nRaw.matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map((m) => JSON.parse(m[1]));
-  assert.equal(Object.keys(i18nDict).length, 2493);
-  assert.equal(keys.length, 2493);
+  assert.equal(Object.keys(i18nDict).length, 2764);
+  assert.equal(keys.length, 2764);
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(keys.map((k) => k.toLowerCase().replace(/[\u2018\u2019]/g, "'"))).size, keys.length);
 

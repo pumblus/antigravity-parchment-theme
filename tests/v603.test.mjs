@@ -49,7 +49,7 @@ test('v603 CSS enforces single-layer composer, zero :has(), 3-way split markers,
   assert.ok(!/claude-warm|morandi|Google Sans Flex/i.test(uncommented), 'fork theme.css must stay Anthropic-only');
   assert.ok(uncommented.includes('[data-testid="conversation-list-sidebar"]'));
   assert.ok(uncommented.includes('[data-ag-lang-toggle-group="1"]'));
-  assert.ok(uncommented.includes('.ag-ctx-ring'));
+  assert.ok(uncommented.includes('.ag-np-ring'));
   assert.ok(uncommented.includes('.ag-ta-list--model'));
   assert.ok(uncommented.includes('container-type: inline-size'));
 
@@ -188,6 +188,11 @@ test('v603 daemon supports compact SVG ring, Claude merged-thinking, wake-turn S
   assert.match(compactRes.inlineHtml, /<svg class="ag-ctx-ring/);
   assert.match(compactRes.inlineHtml, /stroke-dashoffset="27\.33"/);
   assert.match(compactRes.inlineHtml, /250 tok\/s/);
+  assert.equal(compactRes.perf.tps, 250);
+  assert.equal(compactRes.perf.ttftSec, 1);
+  assert.equal(compactRes.perf.totalSec, 3);
+  assert.equal(compactRes.perf.cachePct, 80);
+  assert.equal(compactRes.perf.sessionCachePct, 80);
   assert.match(compactRes.tooltipHtml, /25%/);
   assert.match(compactRes.tooltipHtml, /已含思考|合并计入/);
   assert.match(compactRes.tooltipHtml, /1 次唤醒/);
@@ -213,7 +218,7 @@ test('v603 daemon supports compact SVG ring, Claude merged-thinking, wake-turn S
 });
 
 test('v603 i18n covers 2.35.1 dynamic rules, breadcrumb protection, subagent plural guard, and colon/ellipsis fallbacks', () => {
-  assert.equal(Object.keys(dict).length, 2493);
+  assert.equal(Object.keys(dict).length, 2764);
   const lookupCode =
     sliceBetween(runtimeSrc, '  const SWARM_FRAME_ONLY_DICT =', '  let scanBodyFn = null;') +
     '\n' +

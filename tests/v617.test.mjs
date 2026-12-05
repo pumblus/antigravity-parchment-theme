@@ -526,8 +526,8 @@ test('v617 2.37.0 i18n dictionary (2,474 entries), user overrides, Swarm dedup, 
   const rawKeys = [...i18nRaw.matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map((m) => JSON.parse(m[1]));
 
   // 1) Zero duplicates, zero case/curly-quote collisions, exact 2,474 count
-  assert.equal(rawKeys.length, 2493);
-  assert.equal(Object.keys(dict).length, 2493);
+  assert.equal(rawKeys.length, 2764);
+  assert.equal(Object.keys(dict).length, 2764);
   assert.equal(new Set(rawKeys).size, rawKeys.length);
   assert.equal(
     new Set(rawKeys.map((k) => k.toLowerCase().replace(/[\u2018\u2019]/g, "'"))).size,

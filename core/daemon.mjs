@@ -218,7 +218,7 @@ let activeConfig = {
     theme: true,
     i18n: true,
     metrics: true,
-    quota: true,
+    quota: false,
     externalCliStatus: true,
     tokenAnalytics: true,
     contextMenu: true,
@@ -2605,7 +2605,7 @@ function rebuildBundleIfNeeded(opts = {}) {
       theme: true,
       i18n: true,
       metrics: true,
-      quota: true,
+      quota: false,
       externalCliStatus: true,
       tokenAnalytics: true,
       contextMenu: true,
@@ -4130,6 +4130,27 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
           ].join('');
     }
 
+    const perfTps = Number.isFinite(displayTps) && displayTps > 0 ? Number(displayTps.toFixed(1)) : 0;
+    const perfTtftSec = Number.isFinite(last.ttft) && last.ttft >= 0 ? Number(last.ttft.toFixed(1)) : null;
+    const perfTotalSec = Number.isFinite(last.totDur) && last.totDur > 0 ? Number(last.totDur.toFixed(1)) : null;
+    const perfCachePct =
+      last.ctx > 0 ? Math.max(0, Math.min(100, Math.round((last.cacheRead / last.ctx) * 100))) : null;
+    const perfSessionCachePct =
+      totalIn + totalCache > 0
+        ? Math.max(0, Math.min(100, Math.round((totalCache / (totalIn + totalCache)) * 100)))
+        : null;
+    const perf = {
+      tps: perfTps,
+      useStream: Boolean(useStream),
+      ttftSec: perfTtftSec,
+      totalSec: perfTotalSec,
+      cachePct: perfCachePct,
+      sessionCachePct: perfSessionCachePct,
+      turns: userStepsCount,
+      calls: valid.length,
+      childCount
+    };
+
     const payload = {
       cascadeId,
       hasData: true,
@@ -4137,6 +4158,7 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
       sig: compositeSig,
       isDraining,
       partialStale,
+      perf,
       inlineHtml,
       tooltipHtml
     };
@@ -6863,7 +6885,7 @@ function attachTarget(target, endpoint) {
             if (force && payload?.cachedPayload) pendingUpdates.push({ cid, payload: payload.cachedPayload });
             continue;
           }
-          const renderedSig = `${payload.hasData ? '1' : '0'}:${payload.dbFound ? '1' : '0'}\n${payload.inlineHtml || ''}\n${payload.tooltipHtml || ''}`;
+          const renderedSig = `${payload.hasData ? '1' : '0'}:${payload.dbFound ? '1' : '0'}\n${JSON.stringify(payload.perf || null)}\n${payload.inlineHtml || ''}\n${payload.tooltipHtml || ''}`;
           if (force || renderedSig !== state.lastRenderedSig) {
             pendingUpdates.push({ cid, payload, state, renderedSig, sessionKey, canCommitHash: !payload.isDraining && !payload.partialStale });
           } else state.lastPushedHash = !payload.isDraining && !payload.partialStale ? sessionKey : '';

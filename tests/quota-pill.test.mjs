@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const cssSrc = read('core/theme.css');
 const runtimeSrc = read('core/runtime.js');
+const daemonSrc = read('core/daemon.mjs');
 
 function sliceBetween(src, startMarker, endMarker) {
   const s = src.indexOf(startMarker);
@@ -19,133 +20,99 @@ function sliceBetween(src, startMarker, endMarker) {
   return src.slice(s, e);
 }
 
-test('quota parser and renderers handle protobuf timestamps, warning tones, full status, and bilingual formats', () => {
-  const quotaCode = sliceBetween(
+test('native popover performance formatter handles speed, optional total time, cache hit tiers, empty fallback, and EN/ZH labels', () => {
+  const perfCode = sliceBetween(
     runtimeSrc,
-    '  function parseQuotaResetTimeMs(rt)',
-    '  function composePillTooltipHtml(pill, nowMs = Date.now())'
+    '  const NP_RING_CIRCUM =',
+    '  // 3.5.2 model-dispatch'
   );
   const ctx = vm.createContext({});
   vm.runInContext(
-    `${quotaCode}\nglobalThis.api = { parseQuotaResetTimeMs, parseQuotaSummaryResponse, getQuotaTone, formatQuotaReset, formatQuotaSyncAge, buildQuotaInlineHtml, buildQuotaTooltipHtml };`,
+    `${perfCode}\nglobalThis.api = { normalizePerfData, getCacheHitTone, buildNativePerfSectionHtml };`,
     ctx
   );
-  const {
-    parseQuotaResetTimeMs,
-    parseQuotaSummaryResponse,
-    getQuotaTone,
-    formatQuotaReset,
-    buildQuotaInlineHtml,
-    buildQuotaTooltipHtml
-  } = ctx.api;
+  const { normalizePerfData, getCacheHitTone, buildNativePerfSectionHtml } = ctx.api;
 
-  const nowMs = 1795584000000;
-  // Protobuf seconds string, number, BigInt, ISO string
-  assert.equal(parseQuotaResetTimeMs({ seconds: '1795589767', nanos: 0 }), 1795589767000);
-  assert.equal(parseQuotaResetTimeMs({ seconds: 1795589767n, nanos: 500000000 }), 1795589767500);
-  assert.equal(parseQuotaResetTimeMs('2026-11-25T15:00:00Z'), Date.parse('2026-11-25T15:00:00Z'));
+  assert.equal(getCacheHitTone(92), 'good');
+  assert.equal(getCacheHitTone(80), 'good');
+  assert.equal(getCacheHitTone(79), 'warn');
+  assert.equal(getCacheHitTone(50), 'warn');
+  assert.equal(getCacheHitTone(49), 'crit');
+  assert.equal(getCacheHitTone(0), 'crit');
 
-  const raw = {
-    response: {
-      groups: [
-        {
-          displayName: 'Gemini Models',
-          buckets: [
-            {
-              bucketId: 'gemini-weekly',
-              window: 'weekly',
-              remaining: { case: 'remainingFraction', value: 0.67379695 },
-              resetTime: { seconds: String(Math.floor((nowMs + (5 * 24 + 21) * 3600000) / 1000)), nanos: 0 }
-            },
-            {
-              bucketId: 'gemini-5h',
-              window: '5h',
-              remaining: { case: 'remainingFraction', value: 0.78823143 },
-              resetTime: { seconds: String(Math.floor((nowMs + 95 * 60000) / 1000)), nanos: 0 }
-            }
-          ]
-        },
-        {
-          displayName: 'Claude and GPT models',
-          buckets: [
-            {
-              bucketId: '3p-weekly',
-              window: 'weekly',
-              remaining: { case: 'remainingFraction', value: 0.09249432 },
-              resetTime: { seconds: String(Math.floor((nowMs + 27 * 3600000) / 1000)), nanos: 0 }
-            },
-            {
-              bucketId: '3p-5h',
-              window: '5h',
-              remaining: { case: 'remainingFraction', value: 1 },
-              resetTime: { seconds: String(Math.floor((nowMs + 5 * 3600000) / 1000)), nanos: 0 }
-            }
-          ]
-        }
-      ]
-    }
-  };
+  const norm = normalizePerfData({
+    hasData: true,
+    perf: { tps: 128.4, ttftSec: 1.2, totalSec: 4.5, cachePct: 86, sessionCachePct: 91 }
+  });
+  assert.deepEqual({ ...norm }, { tps: 128.4, ttftSec: 1.2, totalSec: 4.5, cachePct: 86, sessionCachePct: 91 });
+  assert.equal(normalizePerfData({ hasData: false }), null);
 
-  const snap = parseQuotaSummaryResponse(raw, nowMs);
-  assert.ok(snap);
-  assert.equal(snap.gemini.h5.pct, 79);
-  assert.equal(snap.gemini.weekly.pct, 67);
-  assert.equal(snap.claude.h5.pct, 100);
-  assert.equal(snap.claude.weekly.pct, 9);
+  // Full ZH output
+  const zhFull = buildNativePerfSectionHtml(norm, false);
+  assert.match(zhFull, /<div class="ag-np-hdr">性能<\/div>/);
+  assert.match(zhFull, /生成速度/);
+  assert.match(zhFull, /128\.4 tok\/s/);
+  assert.match(zhFull, /首字 1\.2s · 耗时 4\.5s/);
+  assert.match(zhFull, /缓存命中/);
+  assert.match(zhFull, /ag-np-tone-good">86%/);
+  assert.match(zhFull, /ag-np-ring-good/);
+  assert.match(zhFull, /会话均 91%/);
 
-  assert.equal(getQuotaTone(79), 'ok');
-  assert.equal(getQuotaTone(21), 'ok');
-  assert.equal(getQuotaTone(20), 'warn');
-  assert.equal(getQuotaTone(10), 'crit');
-  assert.equal(getQuotaTone(0), 'crit');
+  // Missing totalSec -> shows only TTFT, no session avg -> omits sub row
+  const zhTtftOnly = buildNativePerfSectionHtml(
+    { tps: 42.0, ttftSec: 0.8, totalSec: null, cachePct: 62, sessionCachePct: null },
+    false
+  );
+  assert.match(zhTtftOnly, /首字 0\.8s/);
+  assert.doesNotMatch(zhTtftOnly, /耗时/);
+  assert.match(zhTtftOnly, /ag-np-tone-warn">62%/);
+  assert.doesNotMatch(zhTtftOnly, /会话均/);
 
-  assert.equal(formatQuotaReset(snap.gemini.h5, false, nowMs), '1h 35m 后重置');
-  assert.equal(formatQuotaReset(snap.gemini.weekly, false, nowMs), '5d 21h 后重置');
-  assert.equal(formatQuotaReset(snap.claude.h5, false, nowMs), '满额');
-  assert.equal(formatQuotaReset(snap.claude.h5, true, nowMs), 'Full');
-  assert.equal(formatQuotaReset(snap.claude.weekly, true, nowMs), '1d 3h');
+  // Low cache (<50%) -> crit tone
+  const zhCrit = buildNativePerfSectionHtml(
+    { tps: 18.5, ttftSec: 2.1, totalSec: 9.0, cachePct: 35, sessionCachePct: 48 },
+    false
+  );
+  assert.match(zhCrit, /ag-np-tone-crit">35%/);
+  assert.match(zhCrit, /ag-np-ring-crit/);
 
-  // Inline bottom pill only contains Gemini 5h & weekly in minimal slash notation
-  const inlineZh = buildQuotaInlineHtml(snap, false);
-  assert.match(inlineZh, /5h<\/span><span class="ag-q-num ag-q-ok">79%<\/span>/);
-  assert.match(inlineZh, /周<\/span><span class="ag-q-num ag-q-ok">67%<\/span>/);
-  assert.doesNotMatch(inlineZh, /Claude|>9%|100%/);
+  // Empty / no data -> gentle fallback + gray ring + em dash
+  const zhEmpty = buildNativePerfSectionHtml(null, false);
+  assert.match(zhEmpty, /暂无本轮数据/);
+  assert.match(zhEmpty, /ag-np-val--empty">—<\/span>/);
+  assert.match(zhEmpty, /ag-np-ring--empty/);
+  assert.doesNotMatch(zhEmpty, /ag-np-ring-fill/);
 
-  const inlineEn = buildQuotaInlineHtml(snap, true);
-  assert.match(inlineEn, /7d<\/span><span class="ag-q-num ag-q-ok">67%<\/span>/);
-
-  // Tooltip contains dual-column concentric cards for both Gemini and Claude & GPT
-  const ttZh = buildQuotaTooltipHtml(snap, false, true, nowMs);
-  assert.match(ttZh, /模型用量/);
-  assert.match(ttZh, /ag-tt-quota-grid/);
-  assert.match(ttZh, /Gemini/);
-  assert.match(ttZh, /Claude 与 GPT/);
-  assert.match(ttZh, /ag-q-crit">9%/);
-  assert.match(ttZh, /满额/);
-
-  const ttEn = buildQuotaTooltipHtml(snap, true, false, nowMs);
-  assert.match(ttEn, /Model Quota/);
-  assert.match(ttEn, /Claude &amp; GPT/);
-  assert.match(ttEn, /Full/);
-  assert.doesNotMatch(ttEn, /ag-tt-sec/);
+  // English mode
+  const enFull = buildNativePerfSectionHtml(norm, true);
+  assert.match(enFull, />Performance</);
+  assert.match(enFull, />Speed</);
+  assert.match(enFull, /TTFT 1\.2s · Total 4\.5s/);
+  assert.match(enFull, />Cache hit</);
+  assert.match(enFull, /Session avg 91%/);
 });
 
-test('quota CSS adheres strictly to Anthropic flat parchment/Slate Dark palette with zero #FFFFFF or box-shadow', () => {
-  const quotaCss = sliceBetween(
+test('native popover CSS & runtime invariants: zero #FFFFFF, zero :has(), zero box-shadow, Fiber quota polling removed, quota defaults false', () => {
+  const partIvCss = sliceBetween(
     cssSrc,
-    '/* 底部常驻 Gemini 配额数字（极简斜杠）',
+    '/* __AG_CORE_WIDGETS_CSS_START__ */',
     '/* __AG_TOKEN_ANALYTICS_CSS_START__ */'
   ).replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(!/#FFFFFF\b/i.test(quotaCss), 'quota CSS must not contain #FFFFFF');
-  assert.ok(!/box-shadow\s*:/i.test(quotaCss), 'quota CSS must remain flat without box-shadow');
-  assert.ok(quotaCss.includes('.ag-quota-inline'));
-  assert.ok(quotaCss.includes('.ag-tt-quota-grid'));
-  assert.ok(quotaCss.includes('.ag-tt-qcard'));
-  assert.ok(quotaCss.includes('#F0EEE6'));
-  assert.ok(quotaCss.includes('#191917'));
+
+  assert.ok(!/#FFFFFF\b/i.test(partIvCss), 'PART IV CSS must not contain #FFFFFF');
+  assert.ok(!/:has\(/i.test(partIvCss), 'PART IV CSS must not use :has()');
+  assert.ok(!/box-shadow\s*:\s*(?!\s*none\b)/i.test(partIvCss), 'PART IV CSS must stay flat without drop shadows');
+  assert.ok(partIvCss.includes('[data-ag-ctx-popover-scroll="1"]'), 'must widen context popover scroll height via attribute');
+  assert.ok(partIvCss.includes('max-height: min(580px, 78vh)'), 'context popover height should fit all 3 sections without scrolling');
+  assert.ok(partIvCss.includes('.ag-native-perf-sec'));
+  assert.ok(partIvCss.includes('.ag-ext-cli-pill'));
+  assert.ok(partIvCss.includes('#ag-ext-cli-tooltip'));
+
+  assert.doesNotMatch(runtimeSrc, /retrieveUserQuotaSummary|findQuotaService/, 'background React Fiber quota polling must be removed');
+  assert.match(daemonSrc, /quota:\s*false/, 'daemon default modules.quota must be false');
 });
 
-test('runtime discovers React Fiber retrieveUserQuotaSummary, renders Gemini slash pill + dual-card hover tooltip, supports empty chat, live lang switch, warning colors, and teardown', async (t) => {
+test('runtime injects Style-1 Performance section into native AGY 2.38.0 context popover (idempotent, tail-anchored, light/dark colors, widened height, multi-pane, EN/ZH, no Fiber calls, clean teardown)', async (t) => {
   const { chromium } = require('playwright');
   const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const browser = await chromium.launch({
@@ -156,205 +123,268 @@ test('runtime discovers React Fiber retrieveUserQuotaSummary, renders Gemini sla
   });
   t.after(() => browser.close());
 
-  const page = await browser.newPage({ viewport: { width: 960, height: 700 } });
+  const cidA = '11111111-2222-4333-8444-555555555551';
+  const cidB = '11111111-2222-4333-8444-555555555552';
+  const cidC = '11111111-2222-4333-8444-555555555553';
+
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   await page.route('**/*', (route) =>
     route.fulfill({
       contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html><head><title>Antigravity</title></head><body data-agy-theme="1">
-        <div id="antigravity.agentSidePanelInputBox" style="width: 680px; margin: 320px auto 0; padding: 8px;">
-          <div class="agy-composer-footer" style="display:flex; width:100%; align-items:center; justify-content:space-between;">
-            <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 auto;">
-              <button type="button" data-testid="model-selector-trigger" aria-disabled="true">Gemini 4 Neon High</button>
-            </div>
-            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-              <button type="button" data-testid="input-cancel-button">Cancel</button>
+      body: `<!doctype html><html><head><title>Antigravity</title><style>
+        .max-h-96 { max-height: 384px; overflow-y: auto; }
+        .w-80 { width: 320px; }
+      </style></head><body data-agy-theme="1">
+        <section data-pane-id="pane-a" data-testid="conversation-view" data-cascade-id="${cidA}">
+          <div id="antigravity.agentSidePanelInputBox" style="width: 560px;">
+            <div class="agy-composer-footer" style="display:flex;justify-content:space-between;">
+              <div><button type="button" data-testid="model-selector-trigger">Gemini 4 Neon</button></div>
+              <div>
+                <button type="button" id="ind-a" data-testid="context-usage-indicator">ctxA</button>
+                <button type="button" data-testid="send-button">Send</button>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
+        <section data-pane-id="pane-b" data-testid="conversation-view" data-cascade-id="${cidB}">
+          <div id="antigravity.agentSidePanelInputBox" style="width: 560px;">
+            <div class="agy-composer-footer" style="display:flex;justify-content:space-between;">
+              <div><button type="button" data-testid="model-selector-trigger">Claude Opus</button></div>
+              <div>
+                <button type="button" id="ind-b" data-testid="context-usage-indicator">ctxB</button>
+                <button type="button" data-testid="send-button">Send</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section data-pane-id="pane-c" data-testid="conversation-view" data-cascade-id="${cidC}">
+          <div id="antigravity.agentSidePanelInputBox" style="width: 560px;">
+            <div class="agy-composer-footer" style="display:flex;justify-content:space-between;">
+              <div><button type="button" data-testid="model-selector-trigger">Model C</button></div>
+              <div>
+                <button type="button" id="ind-c" data-testid="context-usage-indicator">ctxC</button>
+                <button type="button" data-testid="send-button">Send</button>
+              </div>
+            </div>
+          </div>
+        </section>
       </body></html>`
     })
   );
 
-  const cid = '11111111-2222-4333-8444-555555555555';
-  await page.goto(`http://127.0.0.1:41998/c/${cid}`);
+  await page.goto(`http://127.0.0.1:41998/c/${cidA}+${cidB}+${cidC}?focused=${cidB}`);
 
-  // Attach mock React Fiber mirroring Antigravity's Gdd -> Fdd.Provider -> Edd hook structure
+  // Attach mock Fiber with retrieveUserQuotaSummary to prove it is NEVER invoked even if legacy config has quota: true
   await page.evaluate(() => {
-    const nowSec = Math.floor(Date.now() / 1000);
     window.__mockQuotaCalls = 0;
-    window.__mockQuotaData = {
-      response: {
-        groups: [
-          {
-            displayName: 'Gemini Models',
-            buckets: [
-              {
-                bucketId: 'gemini-weekly',
-                window: 'weekly',
-                remaining: { case: 'remainingFraction', value: 0.673 },
-                resetTime: { seconds: String(nowSec + (5 * 24 + 21) * 3600), nanos: 0 }
-              },
-              {
-                bucketId: 'gemini-5h',
-                window: '5h',
-                remaining: { case: 'remainingFraction', value: 0.788 },
-                resetTime: { seconds: String(nowSec + 95 * 60), nanos: 0 }
-              }
-            ]
-          },
-          {
-            displayName: 'Claude and GPT models',
-            buckets: [
-              {
-                bucketId: '3p-weekly',
-                window: 'weekly',
-                remaining: { case: 'remainingFraction', value: 0.092 },
-                resetTime: { seconds: String(nowSec + 27 * 3600), nanos: 0 }
-              },
-              {
-                bucketId: '3p-5h',
-                window: '5h',
-                remaining: { case: 'remainingFraction', value: 1 },
-                resetTime: { seconds: String(nowSec + 5 * 3600), nanos: 0 }
-              }
-            ]
-          }
-        ]
-      }
-    };
+    window.__metricsRequests = [];
+    window.__agRequestMetrics = (json) => window.__metricsRequests.push(json);
     const svc = {
       retrieveUserQuotaSummary: async () => {
         window.__mockQuotaCalls += 1;
-        return window.__mockQuotaData;
+        return { response: { groups: [] } };
       }
     };
-    const eddFiber = { memoizedState: { memoizedState: [svc, [svc, false]], next: null } };
-    const providerFiber = { child: eddFiber };
-    const gddFiber = { child: providerFiber, return: null };
     const btn = document.querySelector('[data-testid="model-selector-trigger"]');
-    btn.__reactFiber$test = { return: { return: gddFiber } };
+    btn.__reactFiber$test = { return: { memoizedProps: { value: svc } } };
+
+    window.__mountNativePopover = (withQuota = true) => {
+      document.getElementById('mock-portal')?.remove();
+      const portal = document.createElement('div');
+      portal.id = 'mock-portal';
+      portal.innerHTML = `<div data-popover-popup="" role="dialog" class="agy-overlay w-80 !p-0">
+        <div id="mock-scroll" class="overflow-y-auto overscroll-y-none w-full max-h-96 flex flex-col gap-px scrollbar-none">
+          <div data-testid="context-usage-panel" class="flex flex-col gap-2 p-3 text-sm">
+            <div>Context Window</div><div>42% used</div>
+          </div>
+          ${withQuota ? '<div id="mock-quota-wrap" class="border-t border-border px-1 py-2"><div data-testid="model-quota-panel">Usage</div></div>' : ''}
+        </div>
+      </div>`;
+      document.body.appendChild(portal);
+    };
   });
 
   const bootPayload = {
-    version: '20261125-v6.0.3-eric.1',
+    version: '20261205-v6.1.7-eric.2',
+    platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',
     installedLocale: 'zh-CN',
     cssText: cssSrc,
     i18nDict: {},
-    modules: { i18n: true, metrics: true, quota: true, tokenAnalytics: false, coldBootHealer: false }
+    // Legacy user/config.json with quota: true must remain tolerated without errors or Fiber calls
+    modules: { theme: true, i18n: true, metrics: true, quota: true, externalCliStatus: true, tokenAnalytics: false, deadlockHealer: false, zoomShortcuts: false }
   };
 
   await page.evaluate(
     ({ src, payload }) => {
-      const fn = new Function(src.replace('__AG_BOOT_PAYLOAD__', JSON.stringify(payload)));
+      const fn = new Function(src.replace('__AG_BOOT_PAYLOAD__', () => JSON.stringify(payload)));
       fn();
     },
     { src: runtimeSrc, payload: bootPayload }
   );
 
-  // 1) Even before any conversation metrics arrive, quota-only pill mounts with Gemini 5h/weekly
-  await page.waitForFunction(() => {
-    const p = document.getElementById('ag-live-metrics-pill');
-    return p && p.style.display === 'inline-flex' && p.textContent.includes('79%');
-  });
+  // 1) Legacy bottom pill must not exist & zero Fiber quota calls
+  assert.equal(await page.locator('#ag-live-metrics-pill, .ag-live-metrics-pill').count(), 0);
+  assert.equal(await page.locator('[data-ag-ext-cli-pill="1"]').count(), 0, 'idle external CLI must take 0 DOM');
+  assert.equal(await page.evaluate(() => window.__mockQuotaCalls), 0, 'Fiber retrieveUserQuotaSummary must never be called');
+  assert.equal(await page.evaluate(() => window.__ag_ctx_popover_ext_ready), true);
 
-  const emptyChatPill = await page.evaluate(() => {
-    const p = document.getElementById('ag-live-metrics-pill');
+  // Seed structured perf metrics for pane A (good >=80%) and pane B (warn 50-79%, no totalSec); pane C has no data
+  await page.evaluate(
+    ({ a, b }) => {
+      window.__ag_render_metrics({
+        cascadeId: a,
+        hasData: true,
+        dbFound: true,
+        perf: { tps: 128.4, ttftSec: 1.2, totalSec: 4.5, cachePct: 86, sessionCachePct: 91 }
+      });
+      window.__ag_render_metrics({
+        cascadeId: b,
+        hasData: true,
+        dbFound: true,
+        perf: { tps: 54.0, ttftSec: 0.9, totalSec: null, cachePct: 62, sessionCachePct: null }
+      });
+    },
+    { a: cidA, b: cidB }
+  );
+
+  // 2) Click pane A indicator (even though focused query param is B) -> open portal -> verifies multi-pane match, tail position, widened height, light colors
+  await page.locator('#ind-a').click();
+  await page.evaluate(() => window.__mountNativePopover(true));
+  await page.waitForSelector('[data-ag-native-ctx-ext="1"]');
+
+  const stateA = await page.evaluate(() => {
+    const scroll = document.getElementById('mock-scroll');
+    const sec = scroll.querySelector('[data-ag-native-ctx-ext="1"]');
+    const children = Array.from(scroll.children);
+    const fill = sec.querySelector('.ag-np-ring-fill');
     return {
-      text: p.textContent,
-      hasDivider: !!p.querySelector('.ag-quota-div'),
-      calls: window.__mockQuotaCalls
+      count: document.querySelectorAll('[data-ag-native-ctx-ext="1"]').length,
+      isLastChild: children[children.length - 1] === sec,
+      indexOfPanel: children.findIndex((c) => c.getAttribute('data-testid') === 'context-usage-panel'),
+      indexOfQuota: children.findIndex((c) => c.id === 'mock-quota-wrap'),
+      indexOfPerf: children.indexOf(sec),
+      scrollAttr: scroll.getAttribute('data-ag-ctx-popover-scroll'),
+      scrollMaxHeight: getComputedStyle(scroll).maxHeight,
+      noI18n: sec.getAttribute('data-ag-no-i18n'),
+      cid: sec.getAttribute('data-ag-cascade-id'),
+      text: sec.textContent,
+      fillTone: fill?.getAttribute('data-ag-cache-tone'),
+      fillStroke: fill ? getComputedStyle(fill).stroke : '',
+      boxShadow: getComputedStyle(sec).boxShadow
     };
   });
-  assert.equal(emptyChatPill.hasDivider, false, 'quota-only pill should not show leading divider');
-  assert.match(emptyChatPill.text, /5h79%\/周67%/);
-  assert.ok(emptyChatPill.calls >= 1);
+  assert.equal(stateA.count, 1);
+  assert.equal(stateA.isLastChild, true, 'perf section must stay strictly at tail after [Nyd, Blc]');
+  assert.ok(stateA.indexOfPanel < stateA.indexOfQuota && stateA.indexOfQuota < stateA.indexOfPerf);
+  assert.equal(stateA.scrollAttr, '1');
+  assert.equal(stateA.scrollMaxHeight, '580px', 'context popover scroll container max-height widened from 384px');
+  assert.equal(stateA.noI18n, '1');
+  assert.equal(stateA.cid, cidA);
+  assert.match(stateA.text, /性能/);
+  assert.match(stateA.text, /生成速度.*128\.4 tok\/s.*首字 1\.2s · 耗时 4\.5s/);
+  assert.match(stateA.text, /缓存命中.*86%.*会话均 91%/);
+  assert.equal(stateA.fillTone, 'good');
+  assert.equal(stateA.fillStroke, 'rgb(47, 111, 78)'); // #2F6F4E light good
+  assert.equal(stateA.boxShadow, 'none');
 
-  // Hover pill to verify quota-only dual-column concentric cards
-  await page.hover('#ag-live-metrics-pill');
-  await page.waitForFunction(() => {
-    const tt = document.getElementById('ag-live-metrics-tooltip');
-    return tt && tt.getAttribute('data-visible') === '1';
-  });
-  const ttEmpty = await page.evaluate(() => {
-    const tt = document.getElementById('ag-live-metrics-tooltip');
-    const cards = [...tt.querySelectorAll('.ag-tt-qcard')];
-    const critEl = tt.querySelector('.ag-tt-qpct.ag-q-crit');
-    return {
-      cardCount: cards.length,
-      text: tt.textContent,
-      cardBg: getComputedStyle(cards[0]).backgroundColor,
-      boxShadow: getComputedStyle(tt).boxShadow,
-      critColor: critEl ? getComputedStyle(critEl).color : ''
-    };
-  });
-  assert.equal(ttEmpty.cardCount, 2);
-  assert.match(ttEmpty.text, /模型用量/);
-  assert.match(ttEmpty.text, /Gemini/);
-  assert.match(ttEmpty.text, /Claude 与 GPT/);
-  assert.match(ttEmpty.text, /9%/);
-  assert.match(ttEmpty.text, /满额/);
-  assert.equal(ttEmpty.cardBg, 'rgb(240, 238, 230)'); // #F0EEE6 Ivory Medium
-  assert.equal(ttEmpty.boxShadow, 'none');
-  assert.equal(ttEmpty.critColor, 'rgb(184, 66, 57)'); // #B84239
-
-  // 2) Render real conversation metrics -> divider + quota appended cleanly, tooltip has both metrics & quota
-  await page.evaluate((id) => {
-    window.__ag_render_metrics({
-      cascadeId: id,
-      hasData: true,
-      dbFound: true,
-      sig: 'sig-1',
-      inlineHtml: '<svg class="ag-ctx-ring ag-ctx-ok" width="13" height="13"></svg><span class="ag-ring-after">128 tok/s</span><span class="ag-sep">·</span><span>TTFT 5.1s</span>',
-      tooltipHtml: '<div class="ag-tt-hdr"><span>当前轮次</span></div><div class="ag-tt-row"><span class="ag-tt-lbl">生成速度</span><span class="ag-tt-val">128 tok/s</span></div>'
-    });
-  }, cid);
-
-  const combinedState = await page.evaluate(() => {
-    const p = document.getElementById('ag-live-metrics-pill');
-    const tt = document.getElementById('ag-live-metrics-tooltip');
-    return {
-      pillText: p.textContent,
-      hasDivider: !!p.querySelector('.ag-quota-div'),
-      ttText: tt.textContent,
-      hasQuotaSecHeader: !!tt.querySelector('.ag-tt-hdr.ag-tt-sec')
-    };
-  });
-  assert.equal(combinedState.hasDivider, true);
-  assert.match(combinedState.pillText, /128 tok\/s·TTFT 5\.1s5h79%\/周67%/);
-  assert.match(combinedState.ttText, /当前轮次/);
-  assert.match(combinedState.ttText, /模型用量/);
-  assert.equal(combinedState.hasQuotaSecHeader, true);
-
-  // 3) Live switch to English without reinjection updates pill & open tooltip immediately
-  await page.evaluate(() => window.__ag_set_host_ui_lang('en'));
-  const enState = await page.evaluate(() => ({
-    pillText: document.getElementById('ag-live-metrics-pill').textContent,
-    ttText: document.getElementById('ag-live-metrics-tooltip').textContent
-  }));
-  assert.match(enState.pillText, /7d67%/);
-  assert.match(enState.ttText, /Model Quota/);
-  assert.match(enState.ttText, /Claude & GPT/);
-  assert.match(enState.ttText, /Full/);
-
-  // 4) Switch to dark mode & verify concentric card Slate Dark surface
+  // 3) Simulate React asynchronously appending another sibling inside scroll container -> tail observer moves perf back to end without duplicating
   await page.evaluate(() => {
+    const scroll = document.getElementById('mock-scroll');
+    const asyncReactChild = document.createElement('div');
+    asyncReactChild.id = 'async-quota-update';
+    scroll.appendChild(asyncReactChild);
+  });
+  await page.waitForFunction(() => {
+    const scroll = document.getElementById('mock-scroll');
+    return scroll.lastElementChild?.getAttribute('data-ag-native-ctx-ext') === '1';
+  });
+  assert.equal(await page.locator('[data-ag-native-ctx-ext="1"]').count(), 1);
+
+  // 4) Close popover, click pane B indicator -> mount new popover -> shows pane B warn tone (62%) and TTFT-only subtext
+  await page.evaluate(() => document.getElementById('mock-portal')?.remove());
+  await page.locator('#ind-b').click();
+  await page.evaluate(() => window.__mountNativePopover(true));
+  await page.waitForSelector('[data-ag-native-ctx-ext="1"]');
+
+  const stateB = await page.evaluate(() => {
+    const sec = document.querySelector('[data-ag-native-ctx-ext="1"]');
+    const fill = sec.querySelector('.ag-np-ring-fill');
+    return {
+      cid: sec.getAttribute('data-ag-cascade-id'),
+      text: sec.textContent,
+      tone: fill?.getAttribute('data-ag-cache-tone'),
+      stroke: fill ? getComputedStyle(fill).stroke : ''
+    };
+  });
+  assert.equal(stateB.cid, cidB);
+  assert.match(stateB.text, /54\.0 tok\/s/);
+  assert.match(stateB.text, /首字 0\.9s/);
+  assert.doesNotMatch(stateB.text, /耗时/);
+  assert.equal(stateB.tone, 'warn');
+  assert.equal(stateB.stroke, 'rgb(159, 107, 25)'); // #9F6B19 light warn
+
+  // 5) Live update to low cache (<50% crit) + Dark Slate theme color verification + EN live switch
+  await page.evaluate((b) => {
     document.documentElement.setAttribute('data-ag-theme-mode', 'dark');
     document.body.classList.add('dark');
-  });
-  const darkCardBg = await page.evaluate(() => getComputedStyle(document.querySelector('#ag-live-metrics-tooltip .ag-tt-qcard')).backgroundColor);
-  assert.equal(darkCardBg, 'rgb(25, 25, 23)'); // #191917
+    window.__ag_render_metrics({
+      cascadeId: b,
+      hasData: true,
+      dbFound: true,
+      perf: { tps: 22.3, ttftSec: 1.5, totalSec: 6.2, cachePct: 35, sessionCachePct: 44 }
+    });
+  }, cidB);
 
-  // 5) Clean teardown when enabled: false
+  const darkCrit = await page.evaluate(() => {
+    const sec = document.querySelector('[data-ag-native-ctx-ext="1"]');
+    const fill = sec.querySelector('.ag-np-ring-fill');
+    return {
+      text: sec.textContent,
+      tone: fill?.getAttribute('data-ag-cache-tone'),
+      stroke: fill ? getComputedStyle(fill).stroke : ''
+    };
+  });
+  assert.equal(darkCrit.tone, 'crit');
+  assert.equal(darkCrit.stroke, 'rgb(217, 96, 85)'); // #D96055 dark crit
+
+  await page.evaluate(() => window.__ag_set_host_ui_lang('en'));
+  const enText = await page.locator('[data-ag-native-ctx-ext="1"]').textContent();
+  assert.match(enText, /Performance/);
+  assert.match(enText, /Speed.*22\.3 tok\/s.*TTFT 1\.5s · Total 6\.2s/);
+  assert.match(enText, /Cache hit.*35%.*Session avg 44%/);
+
+  // 6) Pane C (no data) -> gentle fallback & gray ring without colored fill
+  await page.evaluate(() => {
+    window.__ag_set_host_ui_lang('target');
+    document.getElementById('mock-portal')?.remove();
+  });
+  await page.locator('#ind-c').click();
+  await page.evaluate(() => window.__mountNativePopover(false));
+  await page.waitForSelector('[data-ag-native-ctx-ext="1"]');
+  const stateC = await page.evaluate(() => {
+    const sec = document.querySelector('[data-ag-native-ctx-ext="1"]');
+    return {
+      text: sec.textContent,
+      hasEmptyRing: !!sec.querySelector('.ag-np-ring--empty'),
+      hasColoredFill: !!sec.querySelector('.ag-np-ring-fill')
+    };
+  });
+  assert.match(stateC.text, /暂无本轮数据/);
+  assert.equal(stateC.hasEmptyRing, true);
+  assert.equal(stateC.hasColoredFill, false);
+
+  // 7) Clean teardown when enabled: false
   await page.evaluate(
     ({ src, payload }) => {
-      const fn = new Function(src.replace('__AG_BOOT_PAYLOAD__', JSON.stringify(payload)));
+      const fn = new Function(src.replace('__AG_BOOT_PAYLOAD__', () => JSON.stringify(payload)));
       fn();
     },
     { src: runtimeSrc, payload: { ...bootPayload, enabled: false } }
   );
-  assert.equal(await page.locator('#ag-live-metrics-pill').count(), 0);
-  assert.equal(await page.locator('#ag-live-metrics-tooltip').count(), 0);
-  assert.equal(await page.evaluate(() => window.__ag_quota_snapshot), null);
+  assert.equal(await page.locator('[data-ag-native-ctx-ext="1"]').count(), 0);
+  assert.equal(await page.locator('[data-ag-ctx-popover-scroll="1"]').count(), 0);
+  assert.equal(await page.evaluate(() => window.__ag_ctx_popover_ext_ready), false);
+  assert.equal(await page.evaluate(() => window.__mockQuotaCalls), 0);
 });

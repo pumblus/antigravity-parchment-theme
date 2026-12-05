@@ -285,7 +285,7 @@ test('Phase 3 daemon: modules.theme=false strips core theme/font CSS while prese
   vm.runInContext(api.getScript(), bootCtx);
   assert.equal(bootCtx.__boot.modules.theme, false);
   assert.ok(bootCtx.__boot.cssText.startsWith('/* __AG_WIDGETS_CSS_START__ */'), 'theme/font CSS stripped before widget marker');
-  assert.ok(bootCtx.__boot.cssText.includes('#ag-live-metrics-pill'), 'widget CSS preserved');
+  assert.ok(bootCtx.__boot.cssText.includes('.ag-native-perf-sec'), 'widget CSS preserved');
   assert.ok(!bootCtx.__boot.cssText.includes('@font-face'), 'font-face rules omitted when modules.theme=false');
 });
 
@@ -348,7 +348,7 @@ test('Phase 2A + Phase 3 real Chrome DOM: 2.36.0 floating composer corners, casc
               <div id="expanded-card" class="surface-composer-card">
                 <div class="agy-composer-footer" style="display:flex;justify-content:space-between;width:540px;">
                   <div style="display:flex;"><span>Gemini 4 Neon</span></div>
-                  <div><button data-testid="send-button">Send</button></div>
+                  <div><button id="floating-ctx-ind" data-testid="context-usage-indicator">ctx</button><button data-testid="send-button">Send</button></div>
                 </div>
               </div>
             </div>
@@ -431,20 +431,24 @@ test('Phase 2A + Phase 3 real Chrome DOM: 2.36.0 floating composer corners, casc
   assert.equal(geomOpen.borderB, '0px', 'open floating shelf has no forced straight divider above rounded card');
   assert.equal(geomOpen.outerBg, 'rgb(240, 238, 230)', 'outer frame provides parchment tray bg behind open shelf');
 
-  // 3) Floating expanded composer resolves active cascadeId even with totalBoxes === 2 and receives live metrics
+  // 3) Floating expanded composer resolves active cascadeId even with totalBoxes === 2 and feeds native context popover perf section
+  await page.locator('#floating-ctx-ind').click();
   const metricsBound = await page.evaluate((cid) => {
     window.__ag_render_metrics?.({
       cascadeId: cid,
       hasData: true,
       sig: 'sig-floating-1',
-      inlineHtml: '<span class="ag-ring-after">34% · 128 tok/s · TTFT 1.1s</span>',
-      tooltipHtml: '<div>Detail</div>'
+      perf: { tps: 128.0, ttftSec: 1.1, totalSec: 3.4, cachePct: 88, sessionCachePct: 90 }
     });
-    const floatingBox = document.querySelector('[data-test-floating="1"]');
-    const pill = floatingBox?.querySelector('.ag-live-metrics-pill');
-    return pill ? pill.textContent : '';
+    const portal = document.createElement('div');
+    portal.id = 'floating-ctx-portal';
+    portal.innerHTML = `<div data-popover-popup="" role="dialog"><div class="overflow-y-auto max-h-96"><div data-testid="context-usage-panel">Context Window</div></div></div>`;
+    document.body.appendChild(portal);
+    window.__ag_rerender_native_perf_fn?.();
+    const sec = portal.querySelector('[data-ag-native-ctx-ext="1"]');
+    return sec ? sec.textContent : '';
   }, activeCid);
-  assert.match(metricsBound, /128 tok\/s/, 'expanded floating composer binds to active conversation live metrics');
+  assert.match(metricsBound, /128\.0 tok\/s/, 'expanded floating composer binds to active conversation live metrics');
 
   // 4) Hot-toggle modules.theme=false: strips theme styles, restores native Everforest-like host palette & curtain color once, preserves widgets
   const widgetsOnlyCss = cssSrc.slice(cssSrc.indexOf('/* __AG_WIDGETS_CSS_START__ */'));

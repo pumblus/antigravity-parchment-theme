@@ -117,7 +117,8 @@
       theme: true,
       i18n: true,
       metrics: true,
-      quota: true,
+      quota: false,
+      externalCliStatus: true,
       tokenAnalytics: true,
       contextMenu: true,
       composerWaxSeal: true,
@@ -245,7 +246,7 @@
   }
 
   const DEFAULT_EXCLUDE_I18N =
-    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .pdf-sdk-root, .code-line .line-content, .code-line .token, [class*="onyx-key"], .prose, .markdown, .group\\/file-title, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid^="conversation-group-"], [data-testid^="conversation-project-"], [data-testid^="sidebar-agent-row-"] span.truncate, [data-testid="sidebar-agent-hover-card-title"], [data-testid="coordinator-hover-card-title"], [data-testid="coordinator-card-title"], [data-testid="coordinator-card-latest-line"], [data-testid="context-provider-hover-card-title"], [data-testid="ask-question-header-text"], [data-testid="ask-question-option-text"], [data-testid="doc-row-title"], [data-testid="conversation-navigator-turn"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, #ag-token-nav-section, #ag-token-analytics-panel, #ag-ta-tooltip, #ag-ta-cursor-tip, [data-ag-token-ui], [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], [data-agy-ext-root], [data-agy-powertools-root], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop';
+    'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .pdf-sdk-root, .code-line .line-content, .code-line .token, [class*="onyx-key"], .prose, .markdown, .group\\/file-title, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid^="conversation-group-"], [data-testid^="conversation-project-"], [data-testid^="sidebar-agent-row-"] span.truncate, [data-testid="sidebar-agent-hover-card-title"], [data-testid="coordinator-hover-card-title"], [data-testid="coordinator-card-title"], [data-testid="coordinator-card-latest-line"], [data-testid="context-provider-hover-card-title"], [data-testid="ask-question-header-text"], [data-testid="ask-question-option-text"], [data-testid="doc-row-title"], [data-testid="conversation-navigator-turn"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], #ag-ext-cli-tooltip, #ag-token-nav-section, #ag-token-analytics-panel, #ag-ta-tooltip, #ag-ta-cursor-tip, [data-ag-token-ui], [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], [data-agy-ext-root], [data-agy-powertools-root], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop';
 
   function cleanupContextMenuDom() {
     try {
@@ -331,13 +332,18 @@
   }
   window.__ag_watched_cascade_sig = undefined;
   try {
-    document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill]').forEach((el) => {
+    document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill]').forEach((el) => {
       el.remove();
     });
-    const staleTt = document.getElementById('ag-live-metrics-tooltip');
-    if (staleTt) {
-      staleTt.remove();
+    document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach((el) => {
+      el.removeAttribute('data-ag-ctx-popover-scroll');
+    });
+    for (const staleId of ['ag-live-metrics-tooltip', 'ag-ext-cli-tooltip']) {
+      const staleTt = document.getElementById(staleId);
+      if (staleTt) staleTt.remove();
     }
+    window.__ag_quota_snapshot = null;
+    window.__ag_ctx_popover_ext_ready = false;
     cleanupTokenAnalyticsDom();
     cleanupContextMenuDom();
   } catch (e) {}
@@ -521,11 +527,6 @@
     } else {
       document.documentElement.removeAttribute('data-ag-custom-font-size');
     }
-    if (typeof document.querySelectorAll === 'function') {
-      document.querySelectorAll('.ag-live-metrics-pill').forEach((p) => {
-        p.__ag_cached_needed_w = 0;
-      });
-    }
   }
 
   // Antigravity 2.31.2+ BaseWindow + curtainView 底色同步与宿主内联色彩亮度解析
@@ -651,7 +652,8 @@
       const sEl = document.getElementById(styleId);
       if (sEl) sEl.remove();
     }
-    document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill]').forEach(el => el.remove());
+    document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill]').forEach(el => el.remove());
+    document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach(el => el.removeAttribute('data-ag-ctx-popover-scroll'));
     document.querySelectorAll('[data-ag-row-mode]').forEach(el => el.removeAttribute('data-ag-row-mode'));
     document.querySelectorAll('[data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"]').forEach(el => el.remove());
     window.__ag_on_update_status = null;
@@ -678,8 +680,13 @@
     window.__ag_check_route_fn = null;
     window.__ag_trigger_route_check_fn = null;
     window.__agRequestMetrics?.('[]');
-    const tt = document.getElementById('ag-live-metrics-tooltip');
-    if (tt) tt.remove();
+    for (const ttId of ['ag-live-metrics-tooltip', 'ag-ext-cli-tooltip']) {
+      const tt = document.getElementById(ttId);
+      if (tt) tt.remove();
+    }
+    window.__ag_ctx_popover_ext_ready = false;
+    window.__ag_rerender_native_perf_fn = null;
+    window.__ag_rerender_ext_cli_fn = null;
     if (window.__ag_i18n_observer) {
       try {
         window.__ag_i18n_observer.disconnect();
@@ -1701,11 +1708,6 @@
     }
 
     function refreshSelfOwnedUiLang() {
-      if (typeof document.querySelectorAll === 'function') {
-        document.querySelectorAll('.ag-live-metrics-pill').forEach((p) => {
-          p.__ag_cached_needed_w = 0;
-        });
-      }
       syncAppearanceLangToggle();
       if (typeof syncAllAppearanceUpdateUi === 'function') {
         syncAllAppearanceUpdateUi();
@@ -1715,9 +1717,14 @@
           window.__ag_rerender_token_analytics_lang();
         } catch (e) {}
       }
-      if (typeof window.__ag_rerender_quota_fn === 'function') {
+      if (typeof window.__ag_rerender_native_perf_fn === 'function') {
         try {
-          window.__ag_rerender_quota_fn();
+          window.__ag_rerender_native_perf_fn();
+        } catch (e) {}
+      }
+      if (typeof window.__ag_rerender_ext_cli_fn === 'function') {
+        try {
+          window.__ag_rerender_ext_cli_fn();
         } catch (e) {}
       }
       if (typeof window.__ag_check_route_fn === 'function') {
@@ -2378,7 +2385,7 @@
     }
     if (typeof MutationObserver !== 'undefined') {
       const APPEARANCE_SKIP_SELECTOR =
-        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
+        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
       const scheduleAppearanceGroupScan = () => {
         if (document.hidden || typeof requestAnimationFrame !== 'function') {
           if (!window.__ag_appearance_scan_timer) {
@@ -2442,14 +2449,12 @@
   }
 
   // ============================================================================
-  // 3.5 模型名称同行实时指标胶囊 (Scheme C: TPS · TTFT · Ctx/256k · Out + Hover 详情卡)
-  // 支持多窗格/多分屏与 /btw 独立挂载、动态宽度折行；不包含标题外挂。
+  // 3.5 原生上下文小窗「性能」分区注入（方案 B · 样式 1）与外部 CLI 临时状态徽标
+  // 移除旧底栏指标/配额胶囊与后台 Fiber 配额轮询，复用 SQLite gen_metadata 结构化指标
   // ============================================================================
   const metricsGeneration = Symbol('metrics-payload');
   window.__ag_metrics_generation = metricsGeneration;
   const metricsIsCurrent = () => window.__ag_metrics_generation === metricsGeneration;
-  const MIDDLE_ENTER_BOTTOM_PX = 165;
-  const MIDDLE_EXIT_BOTTOM_PX = 180;
   const CASCADE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const AUX_CONVO_TAB_RE =
     /^(?:side_question|subagent_convo)__([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
@@ -2457,31 +2462,18 @@
     const m = String(raw || '').trim().match(AUX_CONVO_TAB_RE);
     return m ? m[1].toLowerCase() : '';
   }
-  function isWeakMapInstance(v) {
-    return (
-      v instanceof WeakMap ||
-      !!(
-        v &&
-        typeof v.get === 'function' &&
-        typeof v.set === 'function' &&
-        typeof v.delete === 'function' &&
-        typeof v.has === 'function'
-      )
-    );
-  }
-  if (!isWeakMapInstance(window.__ag_pill_tooltip_map)) {
-    window.__ag_pill_tooltip_map = new WeakMap();
-  }
-  const pillTooltipMap = window.__ag_pill_tooltip_map;
-  const rowStateMap = new WeakMap();
+
   const activeMetricsObservers = new Set();
-  const activeMetricsRows = new Map();
+  const activeScrollObservers = new Map();
   const activeMetricsRafs = new Set();
   const metricsRouteTimers = new Set();
-  const pendingPillLayoutBoxes = new Set();
-  const deferredAnimBoxes = new Set();
-  let pillLayoutRafId = 0;
   let routeCheckRafId = 0;
+  let metricsDomCheckRafId = 0;
+  let popoverPortalObserverStarted = false;
+  let deferredRouteMountAfterAnim = false;
+  let lastIndicatorClickCid = '';
+  let lastIndicatorClickAt = 0;
+  let lastMetricsReqAt = 0;
 
   function scheduleTrackedHandle(trackSet, schedulerFn, callback) {
     let settled = false;
@@ -2495,42 +2487,9 @@
     return settled ? 0 : handle;
   }
 
-  function scheduleDeferredPillLayout(box) {
-    if (!box || IS_SWARM_PLUGIN_FRAME || !MODULES.metrics || !metricsIsCurrent()) return;
-    if (MODULES.perfShield !== false && window.__ag_is_pane_animating === true) {
-      deferredAnimBoxes.add(box);
-      return;
-    }
-    pendingPillLayoutBoxes.add(box);
-    if (pillLayoutRafId) return;
-    pillLayoutRafId = scheduleTrackedHandle(activeMetricsRafs, requestAnimationFrame, () => {
-      pillLayoutRafId = 0;
-      if (pendingPillLayoutBoxes.size === 0) return;
-      const queued = Array.from(pendingPillLayoutBoxes);
-      pendingPillLayoutBoxes.clear();
-      for (let i = 0; i < queued.length; i++) {
-        const b = queued[i];
-        if (b && b.isConnected) {
-          ensureMetricsPillForBox(b, true, false);
-        }
-      }
-    });
-  }
-
-  let deferredRouteMountAfterAnim = false;
   window.__ag_flush_deferred_pill_after_pane_anim = () => {
     const needRouteMount = deferredRouteMountAfterAnim;
     deferredRouteMountAfterAnim = false;
-    if (deferredAnimBoxes.size > 0) {
-      const queued = Array.from(deferredAnimBoxes);
-      deferredAnimBoxes.clear();
-      for (let i = 0; i < queued.length; i++) {
-        const b = queued[i];
-        if (b && b.isConnected) {
-          scheduleDeferredPillLayout(b);
-        }
-      }
-    }
     if (needRouteMount && typeof window.__ag_check_route_fn === 'function') {
       window.__ag_check_route_fn();
     }
@@ -2541,247 +2500,96 @@
     window.__ag_metrics_cache_ver = PATCH_VERSION;
   }
   const metricsById = window.__ag_metrics_by_id;
-  const pendingRunUntilByCid = Object.create(null);
-  let lastMetricsReqAt = 0;
-  let metricsDomCheckRafId = 0;
-  let metricsDomObserverStarted = false;
-  const PENDING_RING_SVG =
-    '<svg class="ag-ctx-ring ag-ctx-ok" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle class="ag-ctx-ring-track" cx="8" cy="8" r="5.8" fill="none" stroke-width="2.1"/><circle class="ag-ctx-ring-fill" cx="8" cy="8" r="5.8" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="36.44" stroke-dashoffset="32.80" transform="rotate(-90 8 8)"/></svg>';
 
-  // 3.5.1 模型配额实时模块（读取页面 React 既有 retrieveUserQuotaSummary 服务；底栏常驻 Gemini 极简斜杠，悬浮详情卡双列同心卡）
-  const QUOTA_ENABLED = !IS_SWARM_PLUGIN_FRAME && MODULES.metrics && MODULES.quota !== false;
-  const QUOTA_MIN_FETCH_INTERVAL_MS = 20000;
-  const QUOTA_STALE_HOVER_MS = 45000;
-  const QUOTA_POLL_INTERVAL_MS = 120000;
-  const QUOTA_STEP_DEBOUNCE_MS = 3500;
-  const QUOTA_INIT_RETRY_DELAYS_MS = [800, 2500, 6000];
-  let quotaState =
-    QUOTA_ENABLED && window.__ag_quota_snapshot && typeof window.__ag_quota_snapshot === 'object'
-      ? window.__ag_quota_snapshot
-      : null;
-  let cachedQuotaService = null;
-  let quotaFetchInFlight = null;
-  let quotaLastAttemptAt = 0;
-  let quotaInitStarted = false;
-  let quotaStepTimer = null;
-  const quotaRetryTimers = new Set();
+  // 3.5.1 原生上下文小窗「性能」分区格式化与渲染（样式 1：原生列表风）
+  const NP_RING_CIRCUM = 2 * Math.PI * 13;
 
-  function parseQuotaResetTimeMs(rt) {
-    if (rt === null || rt === undefined) return 0;
-    if (typeof rt === 'number') {
-      if (!Number.isFinite(rt) || rt <= 0) return 0;
-      return rt > 1e12 ? rt : Math.round(rt * 1000);
-    }
-    if (typeof rt === 'bigint') {
-      const n = Number(rt);
-      return Number.isFinite(n) && n > 0 ? (n > 1e12 ? n : Math.round(n * 1000)) : 0;
-    }
-    if (typeof rt === 'string') {
-      const trimmed = rt.trim();
-      if (!trimmed) return 0;
-      if (/^\d+$/.test(trimmed)) {
-        const n = Number(trimmed);
-        return Number.isFinite(n) && n > 0 ? (n > 1e12 ? n : Math.round(n * 1000)) : 0;
-      }
-      const parsed = Date.parse(trimmed);
-      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-    }
-    if (typeof rt === 'object' && rt.seconds !== undefined && rt.seconds !== null) {
-      const sec = Number(rt.seconds);
-      const nanos = Number(rt.nanos || 0);
-      if (!Number.isFinite(sec) || sec <= 0) return 0;
-      return Math.round(sec * 1000 + (Number.isFinite(nanos) ? nanos / 1e6 : 0));
-    }
-    return 0;
-  }
-
-  function parseQuotaBucketFraction(bucket) {
-    if (!bucket || typeof bucket !== 'object') return null;
-    if (bucket.remaining && typeof bucket.remaining === 'object') {
-      const val = Number(bucket.remaining.value);
-      if (Number.isFinite(val)) return Math.max(0, Math.min(1, val));
-    }
-    if (typeof bucket.remainingFraction === 'number' && Number.isFinite(bucket.remainingFraction)) {
-      return Math.max(0, Math.min(1, bucket.remainingFraction));
-    }
-    return null;
-  }
-
-  function parseQuotaSummaryResponse(raw, nowMs = Date.now()) {
-    if (!raw || typeof raw !== 'object') return null;
-    const body = raw.response && typeof raw.response === 'object' ? raw.response : raw;
-    const groups = Array.isArray(body.groups) ? body.groups : [];
-    const gemini = { h5: null, weekly: null };
-    const claude = { h5: null, weekly: null };
-
-    const assignBucket = (target, bucket) => {
-      if (!bucket || typeof bucket !== 'object') return;
-      const frac = parseQuotaBucketFraction(bucket);
-      if (frac === null) return;
-      const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
-      const resetMs = parseQuotaResetTimeMs(bucket.resetTime);
-      const win = String(bucket.window || '').trim().toLowerCase();
-      const bid = String(bucket.bucketId || '').trim().toLowerCase();
-      const dname = String(bucket.displayName || '').trim().toLowerCase();
-      const item = { pct, fraction: frac, resetMs };
-      if (win === '5h' || /5h|five[\s-]*hour/.test(bid) || /5[\s-]*h|five[\s-]*hour/.test(dname)) {
-        target.h5 = item;
-      } else if (win === 'weekly' || /week|7d/.test(bid) || /weekly/.test(dname)) {
-        target.weekly = item;
-      }
-    };
-
-    for (let i = 0; i < groups.length; i++) {
-      const g = groups[i];
-      if (!g || typeof g !== 'object') continue;
-      const buckets = Array.isArray(g.buckets) ? g.buckets : [];
-      const gName = String(g.displayName || '').toLowerCase();
-      const hasGeminiId = buckets.some((b) => /^gemini[-_]/i.test(String(b?.bucketId || '')));
-      const has3pId = buckets.some((b) => /^(?:3p|claude|gpt)[-_]/i.test(String(b?.bucketId || '')));
-      const target =
-        /gemini/.test(gName) || hasGeminiId
-          ? gemini
-          : /claude|gpt|3p/.test(gName) || has3pId
-            ? claude
-            : null;
-      if (!target) continue;
-      for (let j = 0; j < buckets.length; j++) {
-        assignBucket(target, buckets[j]);
-      }
-    }
-
-    if (!gemini.h5 && !gemini.weekly && !claude.h5 && !claude.weekly) {
+  function normalizePerfData(payload) {
+    if (!payload || typeof payload !== 'object' || !payload.hasData) return null;
+    const src = payload.perf && typeof payload.perf === 'object' ? payload.perf : payload;
+    const tps = typeof src.tps === 'number' && Number.isFinite(src.tps) && src.tps > 0 ? src.tps : null;
+    const ttftSec =
+      typeof src.ttftSec === 'number' && Number.isFinite(src.ttftSec) && src.ttftSec >= 0 ? src.ttftSec : null;
+    const totalSec =
+      typeof src.totalSec === 'number' && Number.isFinite(src.totalSec) && src.totalSec > 0 ? src.totalSec : null;
+    const cachePct =
+      typeof src.cachePct === 'number' && Number.isFinite(src.cachePct)
+        ? Math.max(0, Math.min(100, Math.round(src.cachePct)))
+        : null;
+    const sessionCachePct =
+      typeof src.sessionCachePct === 'number' && Number.isFinite(src.sessionCachePct)
+        ? Math.max(0, Math.min(100, Math.round(src.sessionCachePct)))
+        : null;
+    if (tps === null && ttftSec === null && totalSec === null && cachePct === null && sessionCachePct === null) {
       return null;
     }
-    return {
-      gemini,
-      claude,
-      fetchedAt: nowMs
-    };
+    return { tps, ttftSec, totalSec, cachePct, sessionCachePct };
   }
 
-  function getQuotaTone(pct) {
-    if (pct <= 10) return 'crit';
-    if (pct <= 20) return 'warn';
-    return 'ok';
+  function getCacheHitTone(pct) {
+    if (pct >= 80) return 'good';
+    if (pct >= 50) return 'warn';
+    return 'crit';
   }
 
-  function formatQuotaReset(bucket, isEn, nowMs = Date.now()) {
-    if (!bucket) return '--';
-    if (bucket.pct >= 100 || bucket.fraction >= 0.999) {
-      return isEn ? 'Full' : '满额';
-    }
-    if (!bucket.resetMs || bucket.resetMs <= nowMs) {
-      return isEn ? 'Resetting' : '即将重置';
-    }
-    const diffMin = Math.max(0, Math.round((bucket.resetMs - nowMs) / 60000));
-    if (diffMin < 1) {
-      return isEn ? '<1m' : '<1m 后重置';
-    }
-    let dur = '';
-    if (diffMin < 60) {
-      dur = `${diffMin}m`;
-    } else if (diffMin < 1440) {
-      const h = Math.floor(diffMin / 60);
-      const m = diffMin % 60;
-      dur = m > 0 ? `${h}h ${m}m` : `${h}h`;
-    } else {
-      const d = Math.floor(diffMin / 1440);
-      const h = Math.floor((diffMin % 1440) / 60);
-      dur = h > 0 ? `${d}d ${h}h` : `${d}d`;
-    }
-    return isEn ? dur : `${dur} 后重置`;
-  }
+  function buildNativePerfSectionHtml(perf, isEn) {
+    const hdr = isEn ? 'Performance' : '性能';
+    const speedLabel = isEn ? 'Speed' : '生成速度';
+    const cacheLabel = isEn ? 'Cache hit' : '缓存命中';
+    const emptySub = isEn ? 'No data yet' : '暂无本轮数据';
 
-  function formatQuotaSyncAge(fetchedAt, isEn, nowMs = Date.now()) {
-    const ageMs = Math.max(0, nowMs - (Number(fetchedAt) || nowMs));
-    const mins = Math.floor(ageMs / 60000);
-    if (mins < 1) {
-      return isEn ? 'Remaining · just now' : '剩余额度 · 刚刚同步';
+    let speedValHtml = '<span class="ag-np-val ag-np-val--empty">—</span>';
+    let speedSub = emptySub;
+    if (perf) {
+      if (perf.tps !== null) {
+        speedValHtml = `<span class="ag-np-val">${perf.tps.toFixed(1)} tok/s</span>`;
+      }
+      const subParts = [];
+      if (perf.ttftSec !== null) {
+        subParts.push(isEn ? `TTFT ${perf.ttftSec.toFixed(1)}s` : `首字 ${perf.ttftSec.toFixed(1)}s`);
+      }
+      if (perf.totalSec !== null) {
+        subParts.push(isEn ? `Total ${perf.totalSec.toFixed(1)}s` : `耗时 ${perf.totalSec.toFixed(1)}s`);
+      }
+      if (subParts.length > 0) speedSub = subParts.join(' · ');
     }
-    if (mins < 60) {
-      return isEn ? `Remaining · ${mins}m ago` : `剩余额度 · ${mins}分钟前`;
+
+    let cacheRightHtml =
+      '<span class="ag-np-val ag-np-val--empty">—</span>' +
+      '<span class="ag-np-ring ag-np-ring--empty" aria-hidden="true"><svg viewBox="0 0 32 32" width="16" height="16" shape-rendering="geometricPrecision"><circle class="ag-np-ring-track" cx="16" cy="16" r="13" fill="none" stroke-width="3"/></svg></span>';
+    if (perf && perf.cachePct !== null) {
+      const pct = perf.cachePct;
+      const tone = getCacheHitTone(pct);
+      const offset = (NP_RING_CIRCUM * (1 - pct / 100)).toFixed(2);
+      cacheRightHtml =
+        `<span class="ag-np-val ag-np-tone-${tone}">${pct}%</span>` +
+        `<span class="ag-np-ring" aria-hidden="true"><svg viewBox="0 0 32 32" width="16" height="16" shape-rendering="geometricPrecision">` +
+        `<circle class="ag-np-ring-track" cx="16" cy="16" r="13" fill="none" stroke-width="3"/>` +
+        `<circle class="ag-np-ring-fill ag-np-ring-${tone}" data-ag-cache-tone="${tone}" cx="16" cy="16" r="13" fill="none" stroke-width="4" stroke-dasharray="${NP_RING_CIRCUM.toFixed(2)}" stroke-dashoffset="${offset}" stroke-linecap="butt"/>` +
+        `</svg></span>`;
     }
-    const hrs = Math.floor(mins / 60);
-    return isEn ? `Remaining · ${hrs}h ago` : `剩余额度 · ${hrs}小时前`;
-  }
-
-  function getQuotaRenderSig(snap, isEn) {
-    if (!snap) return '';
-    const g = snap.gemini || {};
-    const c = snap.claude || {};
-    return [
-      isEn ? 'en' : 'zh',
-      g.h5 ? `${g.h5.pct}@${g.h5.resetMs}` : '-',
-      g.weekly ? `${g.weekly.pct}@${g.weekly.resetMs}` : '-',
-      c.h5 ? `${c.h5.pct}@${c.h5.resetMs}` : '-',
-      c.weekly ? `${c.weekly.pct}@${c.weekly.resetMs}` : '-',
-      snap.fetchedAt || 0
-    ].join(':');
-  }
-
-  function buildQuotaInlineHtml(snap, isEn) {
-    if (!snap || !snap.gemini) return '';
-    const { h5, weekly } = snap.gemini;
-    if (!h5 && !weekly) return '';
-    const parts = [];
-    if (h5) {
-      parts.push(
-        `<span class="ag-q-lbl">5h</span><span class="ag-q-num ag-q-${getQuotaTone(h5.pct)}">${h5.pct}%</span>`
-      );
-    }
-    if (weekly) {
-      parts.push(
-        `<span class="ag-q-lbl">${isEn ? '7d' : '周'}</span><span class="ag-q-num ag-q-${getQuotaTone(weekly.pct)}">${weekly.pct}%</span>`
-      );
-    }
-    return `<span class="ag-quota-inline">${parts.join('<span class="ag-q-slash">/</span>')}</span>`;
-  }
-
-  function buildQuotaTooltipCardHtml(title, pool, isEn, nowMs) {
-    if (!pool || (!pool.h5 && !pool.weekly)) return '';
-    const renderItem = (label, bucket) => {
-      if (!bucket) return '';
-      const tone = getQuotaTone(bucket.pct);
-      const resetTxt = formatQuotaReset(bucket, isEn, nowMs);
-      return `<div class="ag-tt-qitem"><div class="ag-tt-qrow"><span class="ag-tt-qmeta">${label} <span class="ag-tt-qreset">· ${resetTxt}</span></span><span class="ag-tt-qpct ag-q-${tone}">${bucket.pct}%</span></div><span class="ag-tt-qtrack"><span class="ag-tt-qfill ag-q-${tone}" style="width:${bucket.pct}%"></span></span></div>`;
-    };
-    const rows = [
-      renderItem('5h', pool.h5),
-      renderItem(isEn ? 'Weekly' : '周', pool.weekly)
-    ].filter(Boolean).join('');
-    if (!rows) return '';
-    return `<div class="ag-tt-qcard"><div class="ag-tt-qcard-title">${title}</div>${rows}</div>`;
-  }
-
-  function buildQuotaTooltipHtml(snap, isEn, hasMetricsAbove, nowMs = Date.now()) {
-    if (!snap) return '';
-    const cards = [
-      buildQuotaTooltipCardHtml('Gemini', snap.gemini, isEn, nowMs),
-      buildQuotaTooltipCardHtml(isEn ? 'Claude &amp; GPT' : 'Claude 与 GPT', snap.claude, isEn, nowMs)
-    ].filter(Boolean);
-    if (cards.length === 0) return '';
-    const title = isEn ? 'Model Quota' : '模型用量';
-    const meta = formatQuotaSyncAge(snap.fetchedAt, isEn, nowMs);
-    const gridCls = cards.length === 1 ? 'ag-tt-quota-grid ag-tt-quota-grid--single' : 'ag-tt-quota-grid';
-    return `<div class="ag-tt-hdr${hasMetricsAbove ? ' ag-tt-sec' : ''}"><span>${title}</span><span class="ag-tt-hdr-meta">${meta}</span></div><div class="${gridCls}">${cards.join('')}</div>`;
-  }
-
-  function composePillTooltipHtml(pill, nowMs = Date.now()) {
-    const baseMetricsHtml = pill && pill.__ag_metrics_tooltip_html ? String(pill.__ag_metrics_tooltip_html) : '';
-    const hasMetricsAbove = Boolean(baseMetricsHtml);
-    const quotaHtml = QUOTA_ENABLED && quotaState ? buildQuotaTooltipHtml(quotaState, isUiEnglish(), hasMetricsAbove, nowMs) : '';
-    const hasAboveExt = hasMetricsAbove || Boolean(quotaHtml);
-    const extCliHtml =
-      typeof EXT_CLI_ENABLED !== 'undefined' && EXT_CLI_ENABLED && typeof buildExtCliTooltipHtml === 'function'
-        ? buildExtCliTooltipHtml(extCliState, isUiEnglish(), hasAboveExt)
+    const cacheSubHtml =
+      perf && perf.sessionCachePct !== null
+        ? `<span class="ag-np-sub">${isEn ? `Session avg ${perf.sessionCachePct}%` : `会话均 ${perf.sessionCachePct}%`}</span>`
         : '';
-    if (!hasMetricsAbove && !quotaHtml && !extCliHtml) return '';
-    return baseMetricsHtml + quotaHtml + extCliHtml;
+
+    return (
+      `<div class="ag-np-hdr">${hdr}</div>` +
+      `<div class="ag-np-row" data-ag-np-row="speed">` +
+      `<span class="ag-np-lbl">${speedLabel}</span>` +
+      `<span class="ag-np-right">${speedValHtml}</span>` +
+      `<span class="ag-np-sub">${speedSub}</span>` +
+      `</div>` +
+      `<div class="ag-np-row" data-ag-np-row="cache">` +
+      `<span class="ag-np-lbl">${cacheLabel}</span>` +
+      `<span class="ag-np-right">${cacheRightHtml}</span>` +
+      cacheSubHtml +
+      `</div>`
+    );
   }
 
-  // 3.5.2 model-dispatch 外部 CLI（Codex / Claude Code）状态只读展示（空闲零占位）
-  const EXT_CLI_ENABLED = !IS_SWARM_PLUGIN_FRAME && MODULES.metrics && MODULES.externalCliStatus !== false;
+  // 3.5.2 model-dispatch 外部 CLI（Codex / Claude Code）独立临时状态徽标（空闲 0 DOM 占位）
+  const EXT_CLI_ENABLED = !IS_SWARM_PLUGIN_FRAME && MODULES.externalCliStatus !== false;
   let extCliState =
     EXT_CLI_ENABLED && boot.externalCliState && typeof boot.externalCliState === 'object'
       ? boot.externalCliState
@@ -2887,270 +2695,150 @@
         : { activeCount: 0, workers: [], sig: 'empty' };
     window.__ag_ext_cli_snapshot = extCliState;
     try {
-      ensureMetricsPill(false, false);
+      syncExternalCliUi();
     } catch (e) {}
     return true;
   };
 
-  function extractQuotaSvcFromHooks(fiber) {
-    if (!fiber) return null;
-    let h = fiber.memoizedState;
-    for (let i = 0; i < 16 && h; i++) {
-      const mv = h.memoizedState;
-      const cand = Array.isArray(mv) ? mv[0] : mv;
-      if (cand && typeof cand === 'object' && typeof cand.retrieveUserQuotaSummary === 'function') {
-        return cand;
-      }
-      h = h.next;
-    }
-    return null;
-  }
+  let extCliTtShowTimer = null;
+  let extCliTtHideTimer = null;
+  let activeExtCliPill = null;
 
-  function checkFiberForQuotaService(fiber) {
-    if (!fiber) return null;
-    const p = fiber.memoizedProps;
-    if (p && p.value && typeof p.value === 'object') {
-      if (typeof p.value.retrieveUserQuotaSummary === 'function') return p.value;
-      const keys = Object.keys(p.value);
-      for (let i = 0; i < keys.length; i++) {
-        const sub = p.value[keys[i]];
-        if (sub && typeof sub === 'object' && typeof sub.retrieveUserQuotaSummary === 'function') {
-          return sub;
-        }
-      }
-    }
-    const direct = extractQuotaSvcFromHooks(fiber);
-    if (direct) return direct;
-    const ch1 = fiber.child;
-    if (ch1) {
-      const fromCh1 = extractQuotaSvcFromHooks(ch1);
-      if (fromCh1) return fromCh1;
-      const ch2 = ch1.child;
-      if (ch2) {
-        const fromCh2 = extractQuotaSvcFromHooks(ch2);
-        if (fromCh2) return fromCh2;
-        if (ch2.sibling) {
-          const fromSib = extractQuotaSvcFromHooks(ch2.sibling);
-          if (fromSib) return fromSib;
-        }
-      }
-    }
-    return null;
-  }
-
-  function findQuotaService() {
-    if (cachedQuotaService && typeof cachedQuotaService.retrieveUserQuotaSummary === 'function') {
-      return cachedQuotaService;
-    }
-    try {
-      const anchors = [];
-      const trigger = document.querySelector('[data-testid="model-selector-trigger"]');
-      if (trigger) anchors.push(trigger);
-      const boxes = getAllInputBoxes();
-      for (let i = 0; i < boxes.length && anchors.length < 4; i++) {
-        anchors.push(boxes[i]);
-        const btn = boxes[i].querySelector && boxes[i].querySelector('button');
-        if (btn) anchors.push(btn);
-      }
-      for (let a = 0; a < anchors.length; a++) {
-        const el = anchors[a];
-        if (!el) continue;
-        const fk = Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
-        if (!fk) continue;
-        let cur = el[fk];
-        for (let depth = 0; depth < 35 && cur; depth++) {
-          const svc = checkFiberForQuotaService(cur);
-          if (svc) {
-            cachedQuotaService = svc;
-            return svc;
-          }
-          cur = cur.return;
-        }
-      }
-    } catch (e) {}
-    return null;
-  }
-
-  function hasExpiredQuotaReset(snap, nowMs = Date.now()) {
-    if (!snap) return false;
-    const buckets = [snap.gemini?.h5, snap.gemini?.weekly, snap.claude?.h5, snap.claude?.weekly];
-    for (let i = 0; i < buckets.length; i++) {
-      const b = buckets[i];
-      if (b && b.pct < 100 && b.resetMs > 0 && b.resetMs <= nowMs) return true;
-    }
-    return false;
-  }
-
-  function rerenderAllPillsForQuota() {
-    if (!metricsIsCurrent() || !MODULES.metrics || IS_SWARM_PLUGIN_FRAME) return;
-    try {
-      const boxes = getAllInputBoxes();
-      const totalBoxes = boxes.length;
-      const resolvedIds = boxes.map((box) => resolveBoxCascadeId(box, totalBoxes));
-      const allowed = new Set([...new Set(resolvedIds.filter(Boolean))].slice(0, 12));
-      for (let i = 0; i < boxes.length; i++) {
-        const box = boxes[i];
-        const pill = findPillInBox(box) || ensureMetricsPillForBox(box, false, false);
-        if (pill) {
-          const cid = resolvedIds[i];
-          syncPillForResolvedCascade(box, pill, allowed.has(cid) ? cid : '');
-        }
-      }
-      const activePill = window.__ag_active_tooltip_pill;
-      if (activePill && activePill.isConnected) {
-        const tt = document.getElementById('ag-live-metrics-tooltip');
-        if (tt && tt.getAttribute('data-visible') === '1') {
-          const freshTt = composePillTooltipHtml(activePill);
-          if (freshTt && tt.innerHTML !== freshTt) {
-            tt.innerHTML = freshTt;
-          }
-        }
-      }
-    } catch (e) {}
-  }
-
-  function refreshQuotaSummary(reason = 'poll') {
-    if (!QUOTA_ENABLED || !metricsIsCurrent()) return Promise.resolve(false);
-    if (quotaFetchInFlight) return quotaFetchInFlight;
-    const now = Date.now();
-    if (reason !== 'init' && now - quotaLastAttemptAt < QUOTA_MIN_FETCH_INTERVAL_MS) {
-      return Promise.resolve(false);
-    }
-    const svc = findQuotaService();
-    if (!svc) return Promise.resolve(false);
-    quotaLastAttemptAt = now;
-    quotaFetchInFlight = Promise.resolve()
-      .then(() => svc.retrieveUserQuotaSummary())
-      .then((res) => {
-        if (!metricsIsCurrent()) return false;
-        const parsed = parseQuotaSummaryResponse(res, Date.now());
-        if (!parsed) return false;
-        quotaState = parsed;
-        window.__ag_quota_snapshot = parsed;
-        rerenderAllPillsForQuota();
-        return true;
-      })
-      .catch(() => false)
-      .finally(() => {
-        quotaFetchInFlight = null;
-      });
-    return quotaFetchInFlight;
-  }
-
-  function scheduleQuotaRefreshAfterStep() {
-    if (!QUOTA_ENABLED || !metricsIsCurrent()) return;
-    if (quotaStepTimer) {
+  function clearExtCliTimers() {
+    if (extCliTtShowTimer) {
       try {
-        clearTimeout(quotaStepTimer);
+        clearTimeout(extCliTtShowTimer);
       } catch (e) {}
-      quotaStepTimer = null;
+      extCliTtShowTimer = null;
     }
-    quotaStepTimer = setTimeout(() => {
-      quotaStepTimer = null;
-      if (metricsIsCurrent() && !document.hidden) {
-        refreshQuotaSummary('step');
-      }
-    }, QUOTA_STEP_DEBOUNCE_MS);
+    if (extCliTtHideTimer) {
+      try {
+        clearTimeout(extCliTtHideTimer);
+      } catch (e) {}
+      extCliTtHideTimer = null;
+    }
   }
 
-  function maybeScheduleQuotaRefresh(reason = 'route') {
-    if (!QUOTA_ENABLED || !metricsIsCurrent() || document.hidden) return;
-    const now = Date.now();
-    if (!quotaState) {
-      if (!quotaInitStarted) {
-        quotaInitStarted = true;
-        refreshQuotaSummary('init').then((ok) => {
-          if (ok || !metricsIsCurrent() || quotaState) return;
-          for (const delay of QUOTA_INIT_RETRY_DELAYS_MS) {
-            scheduleTrackedHandle(quotaRetryTimers, (cb) => setTimeout(cb, delay), () => {
-              if (!quotaState && !document.hidden) refreshQuotaSummary('init');
-            });
-          }
-        });
-      } else if (now - quotaLastAttemptAt >= QUOTA_MIN_FETCH_INTERVAL_MS) {
-        refreshQuotaSummary('retry');
-      }
+  function hideExtCliTooltip(removeEl = false) {
+    clearExtCliTimers();
+    activeExtCliPill = null;
+    const tt = document.getElementById('ag-ext-cli-tooltip');
+    if (tt) {
+      tt.removeAttribute('data-visible');
+      if (removeEl) tt.remove();
+    }
+  }
+
+  function scheduleExtCliTooltipHide(delayMs = 120) {
+    if (extCliTtHideTimer) clearTimeout(extCliTtHideTimer);
+    extCliTtHideTimer = setTimeout(() => {
+      extCliTtHideTimer = null;
+      const tt = document.getElementById('ag-ext-cli-tooltip');
+      if (tt) tt.removeAttribute('data-visible');
+      activeExtCliPill = null;
+    }, delayMs);
+  }
+
+  function ensureExtCliTooltip() {
+    let tt = document.getElementById('ag-ext-cli-tooltip');
+    if (tt && tt.getAttribute('data-ag-tt-ver') !== PATCH_VERSION) {
+      try {
+        tt.remove();
+      } catch (e) {}
+      tt = null;
+    }
+    if (!tt && document.body) {
+      tt = document.createElement('div');
+      tt.id = 'ag-ext-cli-tooltip';
+      tt.setAttribute('data-ag-no-i18n', '1');
+      tt.setAttribute('data-ag-tt-ver', PATCH_VERSION);
+      document.body.appendChild(tt);
+    }
+    if (tt && !tt.__ag_ext_tt_bound) {
+      tt.__ag_ext_tt_bound = true;
+      tt.addEventListener('mouseenter', () => {
+        if (extCliTtHideTimer) {
+          clearTimeout(extCliTtHideTimer);
+          extCliTtHideTimer = null;
+        }
+      });
+      tt.addEventListener('mouseleave', () => {
+        scheduleExtCliTooltipHide(120);
+      });
+    }
+    return tt;
+  }
+
+  function showExtCliTooltipForPill(pill) {
+    if (!pill || !pill.isConnected) return;
+    const html = buildExtCliTooltipHtml(extCliState, isUiEnglish(), false);
+    if (!html) {
+      hideExtCliTooltip(true);
       return;
     }
-    if (
-      now - quotaState.fetchedAt >= QUOTA_POLL_INTERVAL_MS ||
-      (hasExpiredQuotaReset(quotaState, now) && now - quotaLastAttemptAt >= QUOTA_MIN_FETCH_INTERVAL_MS)
-    ) {
-      refreshQuotaSummary(reason);
-    }
+    const tt = ensureExtCliTooltip();
+    if (!tt) return;
+    if (tt.innerHTML !== html) tt.innerHTML = html;
+    activeExtCliPill = pill;
+    const r = pill.getBoundingClientRect();
+    const ttWidth = Math.min(420, Math.max(300, tt.offsetWidth || 340));
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - ttWidth - 16));
+    const bottomPx = Math.min(window.innerHeight - r.top + 8, window.innerHeight - (tt.offsetHeight || 120) - 12);
+    tt.style.left = left + 'px';
+    tt.style.bottom = Math.max(8, bottomPx) + 'px';
+    tt.setAttribute('data-visible', '1');
   }
 
-  window.__ag_cleanup_fns.push(() => {
-    if (metricsIsCurrent()) window.__ag_metrics_generation = null;
-    for (const ro of activeMetricsObservers) {
-      try {
-        ro.disconnect();
-      } catch (e) {}
-    }
-    activeMetricsObservers.clear();
-    activeMetricsRows.clear();
-    for (const rafId of activeMetricsRafs) {
-      try {
-        cancelAnimationFrame(rafId);
-      } catch (e) {}
-    }
-    activeMetricsRafs.clear();
-    pillLayoutRafId = 0;
-    routeCheckRafId = 0;
-    metricsDomCheckRafId = 0;
-    metricsDomObserverStarted = false;
-    pendingPillLayoutBoxes.clear();
-    deferredAnimBoxes.clear();
-    for (const tid of metricsRouteTimers) {
-      try {
-        clearTimeout(tid);
-      } catch (e) {}
-    }
-    metricsRouteTimers.clear();
-    if (quotaStepTimer) {
-      try {
-        clearTimeout(quotaStepTimer);
-      } catch (e) {}
-      quotaStepTimer = null;
-    }
-    for (const tid of quotaRetryTimers) {
-      try {
-        clearTimeout(tid);
-      } catch (e) {}
-    }
-    quotaRetryTimers.clear();
-    cachedQuotaService = null;
-    quotaFetchInFlight = null;
-    window.__ag_metrics_focusin_fn = null;
-    window.__ag_metrics_click_fn = null;
-    window.__ag_trigger_route_check_fn = null;
-    window.__ag_flush_deferred_pill_after_pane_anim = null;
-    window.__ag_sync_page_type_immediate_fn = null;
-    window.__ag_sync_visibility_fn = null;
-    window.__ag_check_route_fn = null;
-    window.__ag_render_metrics = null;
-    window.__ag_ensure_metrics_pill_fn = null;
-    window.__ag_rerender_quota_fn = null;
-    if (window.__ag_metrics_tt_hide_timer) clearTimeout(window.__ag_metrics_tt_hide_timer);
-    window.__ag_metrics_tt_hide_timer = null;
-    clearMetricsTooltipShowTimer();
-    hideMetricsTooltipIfOwner(null);
-  });
-  window.__ag_rerender_quota_fn = rerenderAllPillsForQuota;
-
-  function isPillNode(el) {
-    return !!(
-      el &&
-      el.nodeType === 1 &&
-      (el.id === 'ag-live-metrics-pill' ||
-        el.hasAttribute('data-ag-metrics-pill') ||
-        (el.classList && el.classList.contains('ag-live-metrics-pill')))
-    );
+  function createExtCliPillElement() {
+    const pill = document.createElement('div');
+    pill.className = 'ag-ext-cli-pill';
+    pill.setAttribute('data-ag-ext-cli-pill', '1');
+    pill.setAttribute('data-ag-no-i18n', '1');
+    pill.setAttribute('data-ag-pill-ver', PATCH_VERSION);
+    pill.addEventListener('mouseenter', () => {
+      pill.__ag_pointer_inside = true;
+      if (extCliTtHideTimer) {
+        clearTimeout(extCliTtHideTimer);
+        extCliTtHideTimer = null;
+      }
+      if (extCliTtShowTimer) clearTimeout(extCliTtShowTimer);
+      extCliTtShowTimer = setTimeout(() => {
+        extCliTtShowTimer = null;
+        if (pill.isConnected && pill.__ag_pointer_inside) {
+          showExtCliTooltipForPill(pill);
+        }
+      }, 180);
+    });
+    pill.addEventListener('mouseleave', () => {
+      pill.__ag_pointer_inside = false;
+      if (extCliTtShowTimer) {
+        clearTimeout(extCliTtShowTimer);
+        extCliTtShowTimer = null;
+      }
+      scheduleExtCliTooltipHide(120);
+    });
+    return pill;
   }
 
-  function getPillTextEl(pill) {
-    if (!pill || !pill.querySelector) return null;
-    return pill.querySelector('[data-ag-metrics-text="1"], .ag-live-metrics-text, #ag-live-metrics-text');
+  function findFooterRow(box) {
+    if (!box) return null;
+    const directFooter = box.querySelector('.agy-composer-footer');
+    if (directFooter && directFooter.children.length >= 2) {
+      return directFooter;
+    }
+    const rows = box.querySelectorAll('div.flex.w-full.items-center.justify-between');
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
+      if (r.getAttribute('data-testid') === 'input-box-bottom-toolbar') continue;
+      if (r.querySelector('[data-testid="model-selector-trigger"], [data-testid="send-button"]')) {
+        return r;
+      }
+    }
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
+      if (r.getAttribute('data-testid') !== 'input-box-bottom-toolbar') return r;
+    }
+    return directFooter || null;
   }
 
   const ESCAPED_INPUT_BOX_ID = String(SELECTORS.inputBoxId || '').trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -3164,13 +2852,59 @@
   function getAllInputBoxes() {
     try {
       if (!INPUT_BOX_SELECTOR || typeof document.querySelectorAll !== 'function') return [];
-      return Array.from(document.querySelectorAll(INPUT_BOX_SELECTOR)).filter(box =>
-        box.isConnected && !box.closest('[hidden], [aria-hidden="true"], [inert]') && box.getClientRects().length > 0
+      return Array.from(document.querySelectorAll(INPUT_BOX_SELECTOR)).filter(
+        (box) => box.isConnected && !box.closest('[hidden], [aria-hidden="true"], [inert]') && box.getClientRects().length > 0
       );
     } catch (e) {
       return [];
     }
   }
+
+  function pickPrimaryInputBox(boxes) {
+    if (!Array.isArray(boxes) || boxes.length === 0) return null;
+    for (let i = 0; i < boxes.length; i++) {
+      if (!(boxes[i].closest && boxes[i].closest('[data-pane-unfocused]'))) return boxes[i];
+    }
+    return boxes[0];
+  }
+
+  function syncExternalCliUi() {
+    if (IS_SWARM_PLUGIN_FRAME || !metricsIsCurrent()) return;
+    const inlineHtml = EXT_CLI_ENABLED ? buildExtCliInlineHtml(extCliState) : '';
+    if (!inlineHtml) {
+      document.querySelectorAll('[data-ag-ext-cli-pill="1"]').forEach((el) => el.remove());
+      hideExtCliTooltip(true);
+      return;
+    }
+    const boxes = getAllInputBoxes();
+    const targetBox = pickPrimaryInputBox(boxes);
+    const footer = targetBox ? findFooterRow(targetBox) : null;
+    const leftGroup = footer && footer.children && footer.children[0] ? footer.children[0] : null;
+    if (!leftGroup) {
+      document.querySelectorAll('[data-ag-ext-cli-pill="1"]').forEach((el) => el.remove());
+      hideExtCliTooltip(true);
+      return;
+    }
+    let pill = leftGroup.querySelector('[data-ag-ext-cli-pill="1"]');
+    if (!pill) {
+      pill = createExtCliPillElement();
+      leftGroup.appendChild(pill);
+    }
+    document.querySelectorAll('[data-ag-ext-cli-pill="1"]').forEach((el) => {
+      if (el !== pill) el.remove();
+    });
+    if (pill.innerHTML !== inlineHtml) {
+      pill.innerHTML = inlineHtml;
+    }
+    if (activeExtCliPill === pill) {
+      const tt = document.getElementById('ag-ext-cli-tooltip');
+      if (tt && tt.getAttribute('data-visible') === '1') {
+        const nextTt = buildExtCliTooltipHtml(extCliState, isUiEnglish(), false);
+        if (nextTt && tt.innerHTML !== nextTt) tt.innerHTML = nextTt;
+      }
+    }
+  }
+  window.__ag_rerender_ext_cli_fn = syncExternalCliUi;
 
   function extractAllPathnameCascadeIds() {
     const out = [];
@@ -3297,769 +3031,145 @@
     return '';
   }
 
-  const METRICS_HOVER_INTENT_MS = 260;
-
-  function clearMetricsTooltipShowTimer() {
-    if (window.__ag_metrics_tt_show_timer) {
-      try {
-        clearTimeout(window.__ag_metrics_tt_show_timer);
-      } catch (e) {}
-      window.__ag_metrics_tt_show_timer = null;
-    }
-    window.__ag_metrics_tt_intent_pill = null;
-  }
-
-  function clearMetricsTooltipHideTimer() {
-    if (window.__ag_metrics_tt_hide_timer) {
-      try {
-        clearTimeout(window.__ag_metrics_tt_hide_timer);
-      } catch (e) {}
-      window.__ag_metrics_tt_hide_timer = null;
-    }
-  }
-
-  function scheduleMetricsTooltipHide(delayMs = 160) {
-    clearMetricsTooltipHideTimer();
-    window.__ag_metrics_tt_hide_timer = setTimeout(() => {
-      window.__ag_metrics_tt_hide_timer = null;
-      const tt = document.getElementById('ag-live-metrics-tooltip');
-      if (tt) tt.removeAttribute('data-visible');
-      window.__ag_active_tooltip_pill = null;
-    }, delayMs);
-  }
-
-  function ensureMetricsTooltip() {
-    let tt = document.getElementById('ag-live-metrics-tooltip');
-    if (tt && tt.getAttribute('data-ag-tt-ver') !== PATCH_VERSION) {
-      try {
-        tt.remove();
-      } catch (e) {}
-      tt = null;
-    }
-    if (!tt && document.body) {
-      tt = document.createElement('div');
-      tt.id = 'ag-live-metrics-tooltip';
-      tt.setAttribute('data-ag-tt-ver', PATCH_VERSION);
-      document.body.appendChild(tt);
-    } else if (tt && tt.parentElement !== document.body && document.body) {
-      document.body.appendChild(tt);
-    }
-    if (tt && !tt.__ag_tt_interactive_bound) {
-      tt.__ag_tt_interactive_bound = true;
-      tt.addEventListener('mouseenter', () => {
-        clearMetricsTooltipHideTimer();
-      });
-      tt.addEventListener('mouseleave', () => {
-        scheduleMetricsTooltipHide(120);
-      });
-
-    }
-    return tt;
-  }
-
-  function hideMetricsTooltipIfOwner(pill) {
-    if (!pill || window.__ag_metrics_tt_intent_pill === pill) {
-      clearMetricsTooltipShowTimer();
-    }
-    if (!pill || window.__ag_active_tooltip_pill === pill) {
-      clearMetricsTooltipHideTimer();
-      const tt = document.getElementById('ag-live-metrics-tooltip');
-      if (tt) tt.removeAttribute('data-visible');
-      if (!pill || window.__ag_active_tooltip_pill === pill) {
-        window.__ag_active_tooltip_pill = null;
-      }
-    }
-  }
-
-  function findFooterRow(box) {
-    if (!box) return null;
-    const directFooter = box.querySelector('.agy-composer-footer');
-    if (directFooter && directFooter.children.length >= 2) {
-      return directFooter;
-    }
-    const rows = box.querySelectorAll('div.flex.w-full.items-center.justify-between');
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const r = rows[i];
-      if (r.getAttribute('data-testid') === 'input-box-bottom-toolbar') continue;
-      if (r.querySelector('[data-testid="model-selector-trigger"], [data-testid="send-button"]')) {
-        return r;
-      }
-    }
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const r = rows[i];
-      if (r.getAttribute('data-testid') !== 'input-box-bottom-toolbar') return r;
-    }
-    return directFooter || null;
-  }
-
-  function findPillInBox(box) {
-    if (!box || !box.querySelector) return null;
-    return box.querySelector('[data-ag-metrics-pill="1"], .ag-live-metrics-pill, #ag-live-metrics-pill');
-  }
-
-  function measureNaturalLeftWidth(leftGroup, cachedBorderW) {
-    let w = 0;
-    for (let i = 0; i < leftGroup.children.length; i++) {
-      const ch = leftGroup.children[i];
-      if (isPillNode(ch)) continue;
-      let cw = cachedBorderW ? cachedBorderW.get(ch) : undefined;
-      if (typeof cw !== 'number' || cw <= 0) {
-        cw = Math.max(ch.offsetWidth || 0, ch.scrollWidth || 0);
-        if (cachedBorderW && cw > 0) cachedBorderW.set(ch, cw);
-      }
-      if (cw > 0) w += cw;
-    }
-    return w;
-  }
-
-  function computeNeededPillWidth(pill) {
-    if (!pill || pill.style.display === 'none') return 0;
-    if (typeof pill.__ag_cached_needed_w === 'number' && pill.__ag_cached_needed_w > 0) {
-      return pill.__ag_cached_needed_w;
-    }
-    const textEl = getPillTextEl(pill);
-    const textScrollW = textEl ? textEl.scrollWidth || 0 : 0;
-    const needed = textScrollW > 0 ? Math.ceil(textScrollW + 12) : 0;
-    if (needed > 0) {
-      pill.__ag_cached_needed_w = needed;
-    }
-    return needed;
-  }
-
-  function syncMetricsResizeObserver(box, bottomRow, leftGroup, rightGroup) {
-    if (typeof ResizeObserver === 'undefined' || !bottomRow) return null;
-    let state = rowStateMap.get(bottomRow);
-    if (!state || state.ver !== PATCH_VERSION) {
-      if (state && state.ro) {
-        try {
-          state.ro.disconnect();
-        } catch (e) {}
-        activeMetricsObservers.delete(state.ro);
-      }
-      if (state && state.rafId) {
-        try {
-          cancelAnimationFrame(state.rafId);
-        } catch (e) {}
-        activeMetricsRafs.delete(state.rafId);
-      }
-      state = {
-        ver: PATCH_VERSION,
-        observed: new WeakSet(),
-        cachedBorderW: new WeakMap(),
-        cachedContentW: new WeakMap(),
-        rafId: 0,
-        lastSig: '',
-        lastRowW: 0,
-        ro: null
-      };
-      const ro = new ResizeObserver((entries) => {
-        if (entries && entries.length) {
-          for (let i = 0; i < entries.length; i++) {
-            const ent = entries[i];
-            if (!ent || !ent.target) continue;
-            const cw = ent.contentRect ? Math.round(ent.contentRect.width) : 0;
-            if (cw > 0) state.cachedContentW.set(ent.target, cw);
-            let bw = 0;
-            if (ent.borderBoxSize && ent.borderBoxSize[0] && typeof ent.borderBoxSize[0].inlineSize === 'number') {
-              bw = Math.round(ent.borderBoxSize[0].inlineSize);
-            } else if (cw > 0) {
-              bw = cw;
-            }
-            if (bw > 0) state.cachedBorderW.set(ent.target, bw);
-          }
-        }
-        if (MODULES.perfShield !== false && window.__ag_is_pane_animating === true) {
-          deferredAnimBoxes.add(box);
-          return;
-        }
-        if (state.rafId) return;
-        state.rafId = scheduleTrackedHandle(activeMetricsRafs, requestAnimationFrame, () => {
-          state.rafId = 0;
-          if (!bottomRow.isConnected || !box.isConnected) {
-            try {
-              ro.disconnect();
-            } catch (e) {}
-            activeMetricsObservers.delete(ro);
-            return;
-          }
-          if (MODULES.perfShield !== false && window.__ag_is_pane_animating === true) {
-            deferredAnimBoxes.add(box);
-            return;
-          }
-          const curLeft = bottomRow.children[0];
-          if (!curLeft) return;
-          const curRight = bottomRow.children[1] || null;
-          const rw = state.cachedBorderW.get(bottomRow) || bottomRow.offsetWidth || bottomRow.clientWidth || 0;
-          if (rw <= 0) return;
-          const lw = measureNaturalLeftWidth(curLeft, state.cachedBorderW);
-          const rgw = curRight ? state.cachedBorderW.get(curRight) || curRight.offsetWidth || 0 : 0;
-          const curPill = findPillInBox(box);
-          const nw = computeNeededPillWidth(curPill);
-          const sig = rw + ':' + lw + ':' + rgw + ':' + nw;
-          if (sig !== state.lastSig) {
-            ensureMetricsPillForBox(box, true, false);
-          }
-        });
-      });
-      state.ro = ro;
-      activeMetricsObservers.add(ro);
-      rowStateMap.set(bottomRow, state);
-      activeMetricsRows.set(bottomRow, {box, state});
-    }
-    const ro = state.ro;
-    const seen = state.observed;
-    const observeOnce = (el) => {
-      if (el && el.nodeType === 1 && !seen.has(el)) {
-        seen.add(el);
-        try {
-          ro.observe(el);
-        } catch (e) {}
-      }
-    };
-    observeOnce(bottomRow);
-    if (rightGroup) observeOnce(rightGroup);
-    if (leftGroup) {
-      for (let i = 0; i < leftGroup.children.length; i++) {
-        const ch = leftGroup.children[i];
-        if (!isPillNode(ch)) observeOnce(ch);
-      }
-    }
-    return state;
-  }
-
-  function showMetricsTooltipForPill(pill) {
-    if (!pill || !pill.isConnected) return;
-    const map = isWeakMapInstance(window.__ag_pill_tooltip_map) ? window.__ag_pill_tooltip_map : pillTooltipMap;
-    const composedTt = composePillTooltipHtml(pill);
-    const ttHtml = composedTt || map.get(pill);
-    if (!ttHtml) return;
-    if (composedTt) map.set(pill, composedTt);
-    const tt = ensureMetricsTooltip();
-    if (!tt) return;
-    if (tt.innerHTML !== ttHtml) {
-      tt.innerHTML = ttHtml;
-    }
-    window.__ag_active_tooltip_pill = pill;
-    const r = pill.getBoundingClientRect();
-    const ttWidth = Math.min(450, Math.max(370, tt.offsetWidth || 400));
-    const left = Math.max(12, Math.min(r.left, window.innerWidth - ttWidth - 16));
-    const bottomPx = Math.min(window.innerHeight - r.top + 8, window.innerHeight - (tt.offsetHeight || 220) - 12);
-    tt.style.left = left + 'px';
-    tt.style.bottom = Math.max(8, bottomPx) + 'px';
-    tt.setAttribute('data-visible', '1');
-    if (QUOTA_ENABLED && (!quotaState || Date.now() - quotaState.fetchedAt >= QUOTA_STALE_HOVER_MS)) {
-      refreshQuotaSummary('hover');
-    }
-  }
-
-  function createPillElement() {
-    const pill = document.createElement('div');
-    pill.className = 'ag-live-metrics-pill';
-    pill.setAttribute('data-ag-metrics-pill', '1');
-    pill.setAttribute('data-ag-pill-ver', PATCH_VERSION);
-    const span = document.createElement('span');
-    span.className = 'ag-live-metrics-text';
-    span.setAttribute('data-ag-metrics-text', '1');
-    pill.appendChild(span);
-    pill.addEventListener('mouseenter', () => {
-      pill.__ag_pointer_inside = true;
-      const tt = document.getElementById('ag-live-metrics-tooltip');
-      const ttVisible = !!(tt && tt.getAttribute('data-visible') === '1');
-      if (ttVisible && window.__ag_active_tooltip_pill === pill) {
-        clearMetricsTooltipHideTimer();
-        showMetricsTooltipForPill(pill);
-        return;
-      }
-      if (!ttVisible) {
-        clearMetricsTooltipHideTimer();
-      }
-      if (window.__ag_metrics_tt_show_timer && window.__ag_metrics_tt_intent_pill === pill) {
-        return;
-      }
-      clearMetricsTooltipShowTimer();
-      window.__ag_metrics_tt_intent_pill = pill;
-      window.__ag_metrics_tt_show_timer = setTimeout(() => {
-        window.__ag_metrics_tt_show_timer = null;
-        window.__ag_metrics_tt_intent_pill = null;
-        if (!pill.isConnected || !pill.__ag_pointer_inside || pill.style.display === 'none') return;
-        clearMetricsTooltipHideTimer();
-        showMetricsTooltipForPill(pill);
-      }, METRICS_HOVER_INTENT_MS);
-    });
-    pill.addEventListener('mouseleave', () => {
-      pill.__ag_pointer_inside = false;
-      if (window.__ag_metrics_tt_intent_pill === pill) {
-        clearMetricsTooltipShowTimer();
-      }
-      if (window.__ag_active_tooltip_pill !== pill) {
-        const tt = document.getElementById('ag-live-metrics-tooltip');
-        if (
-          tt &&
-          tt.getAttribute('data-visible') === '1' &&
-          !window.__ag_metrics_tt_hide_timer &&
-          !(typeof tt.matches === 'function' && tt.matches(':hover'))
-        ) {
-          scheduleMetricsTooltipHide(120);
-        }
-        return;
-      }
-      scheduleMetricsTooltipHide(120);
-    });
-    return pill;
-  }
-
-  function ensureMetricsPillForBox(box, forceLayout = false, resetHysteresis = false) {
-    if (!metricsIsCurrent() || !MODULES.metrics || !box) return null;
-    const bottomRow = findFooterRow(box);
-    if (!bottomRow || !bottomRow.children[0]) return null;
-    const leftGroup = bottomRow.children[0];
-    const rightGroup = bottomRow.children[1] || null;
-
-    let pill = findPillInBox(box);
-    let isNewPill = false;
-    if (!pill) {
-      isNewPill = true;
-      pill = createPillElement();
-    } else if (!pill.hasAttribute('data-ag-metrics-pill')) {
-      pill.setAttribute('data-ag-metrics-pill', '1');
-      pill.setAttribute('data-ag-pill-ver', PATCH_VERSION);
-      if (pill.classList && !pill.classList.contains('ag-live-metrics-pill')) {
-        pill.classList.add('ag-live-metrics-pill');
-      }
-      const textEl = getPillTextEl(pill);
-      if (textEl) {
-        if (textEl.classList && !textEl.classList.contains('ag-live-metrics-text')) {
-          textEl.classList.add('ag-live-metrics-text');
-        }
-        textEl.setAttribute('data-ag-metrics-text', '1');
-      }
-    }
-
-    const rowState = syncMetricsResizeObserver(box, bottomRow, leftGroup, rightGroup);
-
-    const isMountedHere =
-      pill.parentElement === leftGroup || (bottomRow.parentElement && pill.parentElement === bottomRow.parentElement);
-    if (!forceLayout && !resetHysteresis && !isNewPill && isMountedHere && rowState && rowState.lastSig) {
-      return pill;
-    }
-    if (
-      MODULES.perfShield !== false &&
-      !isNewPill &&
-      isMountedHere &&
-      window.__ag_is_pane_animating === true
-    ) {
-      deferredAnimBoxes.add(box);
-      return pill;
-    }
-
-    const rowW = (rowState && rowState.cachedBorderW.get(bottomRow)) || bottomRow.offsetWidth || bottomRow.clientWidth || 0;
-    if (rowW <= 0) {
-      if (!isMountedHere) {
-        leftGroup.appendChild(pill);
-      }
-      return pill;
-    }
-    const leftW = measureNaturalLeftWidth(leftGroup, rowState ? rowState.cachedBorderW : null);
-    const rightW = rightGroup
-      ? (rowState && rowState.cachedBorderW.get(rightGroup)) || rightGroup.offsetWidth || 0
-      : 0;
-    const neededPillW = computeNeededPillWidth(pill);
-    const curLayoutSig = rowW + ':' + leftW + ':' + rightW + ':' + neededPillW;
-
-    if (!forceLayout && !isNewPill && isMountedHere && rowState && rowState.lastSig === curLayoutSig) {
-      return pill;
-    }
-
-    if (rowState) {
-      rowState.lastSig = curLayoutSig;
-      rowState.lastRowW = rowW;
-    }
-    const availMiddleW = rowW - leftW - rightW - 8;
-    const enterBottomPx = Math.max(MIDDLE_ENTER_BOTTOM_PX, neededPillW);
-    const exitBottomPx = Math.max(MIDDLE_EXIT_BOTTOM_PX, enterBottomPx + 16);
-
-    const prevMode = resetHysteresis ? 'middle' : pill.getAttribute('data-ag-row-mode') || 'middle';
-    const useBottomRow = prevMode === 'bottom' ? availMiddleW < exitBottomPx : availMiddleW < enterBottomPx;
-    const rowMode = useBottomRow ? 'bottom' : 'middle';
-
-    if (bottomRow.getAttribute('data-ag-row-mode') !== rowMode) {
-      bottomRow.setAttribute('data-ag-row-mode', rowMode);
-    }
-    if (pill.getAttribute('data-ag-row-mode') !== rowMode) {
-      pill.setAttribute('data-ag-row-mode', rowMode);
-    }
-
-    if (useBottomRow) {
-      const cardParent = bottomRow.parentElement;
-      if (cardParent && (pill.parentElement !== cardParent || pill.previousElementSibling !== bottomRow)) {
-        bottomRow.after(pill);
-      }
-    } else {
-      if (pill.parentElement !== leftGroup) {
-        leftGroup.appendChild(pill);
-      }
-    }
-
-    return pill;
-  }
-
-  function pruneOrphanedPills(activeBoxes) {
-    const activeSet = new Set(activeBoxes || []);
-    for (const [row, {box, state}] of activeMetricsRows) {
-      if (row.isConnected && activeSet.has(box)) continue;
-      state.ro?.disconnect();
-      activeMetricsObservers.delete(state.ro);
-      if (state.rafId) { cancelAnimationFrame(state.rafId); activeMetricsRafs.delete(state.rafId); }
-      rowStateMap.delete(row);
-      activeMetricsRows.delete(row);
-    }
-    const allPills = document.querySelectorAll('[data-ag-metrics-pill="1"], .ag-live-metrics-pill, #ag-live-metrics-pill');
-    const kept = [];
-    for (let i = 0; i < allPills.length; i++) {
-      const p = allPills[i];
-      let ownerBox = null;
-      for (let j = 0; j < activeBoxes.length; j++) {
-        if (activeBoxes[j] && activeBoxes[j].contains && activeBoxes[j].contains(p)) {
-          ownerBox = activeBoxes[j];
-          break;
-        }
-      }
-      if (!ownerBox || !activeSet.has(ownerBox)) {
-        hideMetricsTooltipIfOwner(p);
-        p.remove();
-      } else {
-        kept.push({ pill: p, box: ownerBox });
-      }
-    }
-    if (window.__ag_active_tooltip_pill && !window.__ag_active_tooltip_pill.isConnected) {
-      hideMetricsTooltipIfOwner(null);
-    }
-    return kept;
-  }
-
-  function assignPrimaryPillIds(mountedEntries, primaryCid) {
-    if (!Array.isArray(mountedEntries) || mountedEntries.length === 0) return null;
-    let primary = null;
-    for (let i = 0; i < mountedEntries.length; i++) {
-      const { pill, box } = mountedEntries[i];
-      const focused = !(box.closest && box.closest('[data-pane-unfocused]'));
-      if (focused && (!primaryCid || pill.getAttribute('data-ag-cascade-id') === primaryCid)) {
-        primary = pill;
-        break;
-      }
-    }
-    if (!primary) {
-      for (let i = 0; i < mountedEntries.length; i++) {
-        const { pill, box } = mountedEntries[i];
-        if (!(box.closest && box.closest('[data-pane-unfocused]'))) {
-          primary = pill;
-          break;
-        }
-      }
-    }
-    if (!primary && primaryCid) {
-      for (let i = 0; i < mountedEntries.length; i++) {
-        if (mountedEntries[i].pill.getAttribute('data-ag-cascade-id') === primaryCid) {
-          primary = mountedEntries[i].pill;
-          break;
-        }
-      }
-    }
-    if (!primary) primary = mountedEntries[0].pill;
-
-    for (let i = 0; i < mountedEntries.length; i++) {
-      const p = mountedEntries[i].pill;
-      const t = getPillTextEl(p);
-      if (p === primary) {
-        if (p.id !== 'ag-live-metrics-pill') p.id = 'ag-live-metrics-pill';
-        if (t && t.id !== 'ag-live-metrics-text') t.id = 'ag-live-metrics-text';
-      } else {
-        if (p.id) p.removeAttribute('id');
-        if (t && t.id) t.removeAttribute('id');
-      }
-    }
-    return primary;
-  }
-
-  function hasLocalMetricsDb(cached) {
-    if (!cached || typeof cached !== 'object') return false;
-    if (typeof cached.dbFound === 'boolean') return cached.dbFound;
-    return Boolean(cached.hasData || cached.sig);
-  }
-
-  function isBoxActivelyRunning(box) {
-    return !!(box && box.querySelector && box.querySelector('[data-testid="input-cancel-button"]'));
-  }
-
-  function shouldShowPendingForBox(box, cid) {
-    if (!cid || !CASCADE_UUID_RE.test(cid)) return false;
-    const cached = metricsById[cid];
-    if (!hasLocalMetricsDb(cached)) {
-      delete pendingRunUntilByCid[cid];
-      return false;
-    }
-    if (isBoxActivelyRunning(box)) {
-      pendingRunUntilByCid[cid] = Date.now() + 2500;
-      return true;
-    }
-    return (pendingRunUntilByCid[cid] || 0) > Date.now();
-  }
-
-  function applyPendingStateToPill(box, pill) {
-    if (!pill) return;
-    const textEl = getPillTextEl(pill);
-    const ttMap = isWeakMapInstance(window.__ag_pill_tooltip_map) ? window.__ag_pill_tooltip_map : pillTooltipMap;
-    const isEn = isUiEnglish();
-    const quotaInline = QUOTA_ENABLED ? buildQuotaInlineHtml(quotaState, isEn) : '';
-    const quotaSig = QUOTA_ENABLED ? getQuotaRenderSig(quotaState, isEn) : '';
-    const extCliInline = EXT_CLI_ENABLED ? buildExtCliInlineHtml(extCliState) : '';
-    const extCliSig = EXT_CLI_ENABLED ? getExtCliRenderSig(extCliState, isEn) : '';
-    pill.removeAttribute('data-ag-rendered-cid');
-    pill.setAttribute('data-ag-pending', '1');
-    pill.setAttribute('data-ag-quota-sig', quotaSig);
-    pill.setAttribute('data-ag-extcli-sig', extCliSig);
-    pill.__ag_metrics_tooltip_html = '';
-    const nextTooltip = composePillTooltipHtml(pill);
-    if (nextTooltip) {
-      ttMap.set(pill, nextTooltip);
-      if (window.__ag_active_tooltip_pill === pill) {
-        const tt = document.getElementById('ag-live-metrics-tooltip');
-        if (tt && tt.getAttribute('data-visible') === '1' && tt.innerHTML !== nextTooltip) {
-          tt.innerHTML = nextTooltip;
-        }
-      }
-    } else {
-      ttMap.delete(pill);
-      hideMetricsTooltipIfOwner(pill);
-    }
-    const pendingLabel = isEn ? 'Measuring\u2026' : '采样中\u2026';
-    const pendingBase = `${PENDING_RING_SVG}<span class="ag-ring-after">${pendingLabel}</span>`;
-    const nextHtml = [pendingBase, extCliInline, quotaInline]
-      .filter(Boolean)
-      .join('<span class="ag-quota-div" aria-hidden="true"></span>');
-    const textChanged = !!(textEl && textEl.innerHTML !== nextHtml);
-    if (textEl && textChanged) {
-      textEl.innerHTML = nextHtml;
-      pill.__ag_cached_needed_w = 0;
-    }
-    const wasHidden = pill.style.display !== 'inline-flex';
-    if (wasHidden) {
-      pill.style.display = 'inline-flex';
-      pill.__ag_cached_needed_w = 0;
-    }
-    if (wasHidden || textChanged) {
-      scheduleDeferredPillLayout(box);
-    }
-  }
-
-  function applyPayloadToPill(box, pill, payload) {
-    if (!pill) return;
-    const textEl = getPillTextEl(pill);
-    const ttMap = isWeakMapInstance(window.__ag_pill_tooltip_map) ? window.__ag_pill_tooltip_map : pillTooltipMap;
-    const isEn = isUiEnglish();
-    const quotaInline = QUOTA_ENABLED ? buildQuotaInlineHtml(quotaState, isEn) : '';
-    const quotaSig = QUOTA_ENABLED ? getQuotaRenderSig(quotaState, isEn) : '';
-    const extCliInline = EXT_CLI_ENABLED ? buildExtCliInlineHtml(extCliState) : '';
-    const extCliSig = EXT_CLI_ENABLED ? getExtCliRenderSig(extCliState, isEn) : '';
-    const hasMetrics = !!(payload && payload.hasData);
-
-    if (!hasMetrics && !quotaInline && !extCliInline) {
-      pill.removeAttribute('data-ag-rendered-cid');
-      pill.removeAttribute('data-ag-pending');
-      pill.removeAttribute('data-ag-quota-sig');
-      pill.removeAttribute('data-ag-extcli-sig');
-      pill.__ag_metrics_tooltip_html = '';
-      pill.__ag_cached_needed_w = 0;
-      if (textEl && textEl.innerHTML !== '') {
-        textEl.innerHTML = '';
-      }
-      if (pill.style.display !== 'none') pill.style.display = 'none';
-      ttMap.delete(pill);
-      hideMetricsTooltipIfOwner(pill);
-      return;
-    }
-
-    pill.removeAttribute('data-ag-pending');
-    pill.setAttribute('data-ag-quota-sig', quotaSig);
-    pill.setAttribute('data-ag-extcli-sig', extCliSig);
-
-    if (hasMetrics) {
-      const renderedCid = String(payload.cascadeId || pill.getAttribute('data-ag-cascade-id') || '').trim().toLowerCase();
-      if (renderedCid) {
-        delete pendingRunUntilByCid[renderedCid];
-        if (pill.getAttribute('data-ag-rendered-cid') !== renderedCid) {
-          pill.setAttribute('data-ag-rendered-cid', renderedCid);
-        }
-      } else {
-        pill.removeAttribute('data-ag-rendered-cid');
-      }
-      pill.__ag_metrics_tooltip_html = payload.tooltipHtml || '';
-    } else {
-      pill.removeAttribute('data-ag-rendered-cid');
-      pill.__ag_metrics_tooltip_html = '';
-    }
-
-    const nextTooltip = composePillTooltipHtml(pill);
-    if (nextTooltip) {
-      ttMap.set(pill, nextTooltip);
-      if (window.__ag_active_tooltip_pill === pill) {
-        const tt = document.getElementById('ag-live-metrics-tooltip');
-        if (tt && tt.getAttribute('data-visible') === '1' && tt.innerHTML !== nextTooltip) {
-          tt.innerHTML = nextTooltip;
-        }
-      }
-    } else {
-      ttMap.delete(pill);
-      hideMetricsTooltipIfOwner(pill);
-    }
-
-    const baseInline = hasMetrics ? payload.inlineHtml || '' : '';
-    const nextHtml = [baseInline, extCliInline, quotaInline]
-      .filter(Boolean)
-      .join('<span class="ag-quota-div" aria-hidden="true"></span>');
-    const textChanged = !!(textEl && textEl.innerHTML !== nextHtml);
-    if (textEl && textChanged) {
-      textEl.innerHTML = nextHtml;
-      pill.__ag_cached_needed_w = 0;
-    }
-    const wasHidden = pill.style.display !== 'inline-flex';
-    if (wasHidden) {
-      pill.style.display = 'inline-flex';
-      pill.__ag_cached_needed_w = 0;
-    }
-    if (wasHidden || textChanged) {
-      scheduleDeferredPillLayout(box);
-    }
-  }
-
-  function syncPillForResolvedCascade(box, pill, cid) {
-    if (!pill) return;
-    const isEn = isUiEnglish();
-    const curQuotaSig = QUOTA_ENABLED ? getQuotaRenderSig(quotaState, isEn) : '';
-    const renderedQuotaSig = String(pill.getAttribute('data-ag-quota-sig') || '');
-    const curExtCliSig = EXT_CLI_ENABLED ? getExtCliRenderSig(extCliState, isEn) : '';
-    const renderedExtCliSig = String(pill.getAttribute('data-ag-extcli-sig') || '');
-    const auxChanged = curQuotaSig !== renderedQuotaSig || curExtCliSig !== renderedExtCliSig;
-    const hasAuxInline = Boolean(curQuotaSig || curExtCliSig);
-    if (!cid) {
-      if (pill.hasAttribute('data-ag-cascade-id')) {
-        pill.removeAttribute('data-ag-cascade-id');
-      }
-      const renderedCid = String(pill.getAttribute('data-ag-rendered-cid') || '');
-      if (
-        renderedCid !== '' ||
-        pill.hasAttribute('data-ag-pending') ||
-        auxChanged ||
-        (hasAuxInline && pill.style.display !== 'inline-flex') ||
-        (!hasAuxInline && pill.style.display !== 'none')
-      ) {
-        applyPayloadToPill(box, pill, null);
-      }
-      return;
-    }
-    if (pill.getAttribute('data-ag-cascade-id') !== cid) {
-      pill.setAttribute('data-ag-cascade-id', cid);
-    }
-    const renderedCid = String(pill.getAttribute('data-ag-rendered-cid') || '').trim().toLowerCase();
-    const cached = metricsById[cid];
-    if (cached && cached.hasData) {
-      if (renderedCid !== cid || pill.hasAttribute('data-ag-pending') || pill.style.display !== 'inline-flex' || auxChanged) {
-        applyPayloadToPill(box, pill, cached);
-      }
-    } else if (shouldShowPendingForBox(box, cid)) {
-      applyPendingStateToPill(box, pill);
-    } else if (
-      renderedCid !== '' ||
-      pill.hasAttribute('data-ag-pending') ||
-      auxChanged ||
-      (hasAuxInline && pill.style.display !== 'inline-flex') ||
-      (!hasAuxInline && pill.style.display !== 'none')
-    ) {
-      applyPayloadToPill(box, pill, null);
-    }
-  }
-
-  function ensureMetricsPill(forceLayout = false, resetHysteresis = false) {
-    if (IS_SWARM_PLUGIN_FRAME || !metricsIsCurrent()) return null;
-    if (!MODULES.metrics) {
-      document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill]').forEach((el) => {
-        el.style.display = 'none';
-      });
-      for (const ro of activeMetricsObservers) {
-        try {
-          ro.disconnect();
-        } catch (e) {}
-      }
-      activeMetricsObservers.clear();
-      metricsDomObserverStarted = false;
-      hideMetricsTooltipIfOwner(null);
-      return null;
-    }
+  function resolveIndicatorCascadeId(indicatorEl) {
+    if (!indicatorEl) return '';
     const boxes = getAllInputBoxes();
     const totalBoxes = boxes.length;
-    const resolvedIds = boxes.map(box => resolveBoxCascadeId(box, totalBoxes));
-    const allowed = new Set([...new Set(resolvedIds.filter(Boolean))].slice(0, 12));
-    for (let i = 0; i < boxes.length; i++) {
-      const box = boxes[i];
-      const pill = ensureMetricsPillForBox(box, forceLayout, resetHysteresis);
-      if (pill) {
-        const cid = resolvedIds[i];
-        syncPillForResolvedCascade(box, pill, allowed.has(cid) ? cid : '');
-      }
+    const box =
+      (INPUT_BOX_SELECTOR && indicatorEl.closest ? indicatorEl.closest(INPUT_BOX_SELECTOR) : null) ||
+      (indicatorEl.closest
+        ? indicatorEl.closest('[data-testid="conversation-view"], [data-testid="side-question-tab-content"], [data-media-drop-scope="subpane"], [data-pane-id]')
+        : null);
+    if (box) {
+      const resolved = resolveBoxCascadeId(box, totalBoxes);
+      if (resolved) return resolved;
     }
-    const kept = pruneOrphanedPills(boxes);
-    return assignPrimaryPillIds(kept, extractFocusedOrPrimaryCascadeId());
+    return extractFocusedOrPrimaryCascadeId();
   }
 
-  window.__ag_ensure_metrics_pill_fn = ensureMetricsPill;
+  function resolveActivePopoverCascadeId(existingSec) {
+    const now = Date.now();
+    if (lastIndicatorClickCid && CASCADE_UUID_RE.test(lastIndicatorClickCid) && now - lastIndicatorClickAt < 5000) {
+      return lastIndicatorClickCid;
+    }
+    const existingCid = existingSec ? String(existingSec.getAttribute('data-ag-cascade-id') || '').trim().toLowerCase() : '';
+    if (CASCADE_UUID_RE.test(existingCid)) return existingCid;
+    const expandedBtn =
+      typeof document.querySelector === 'function'
+        ? document.querySelector('[data-testid="context-usage-indicator"][aria-expanded="true"], [data-testid="context-usage-indicator"][data-popup-open]')
+        : null;
+    if (expandedBtn) {
+      const btnCid = resolveIndicatorCascadeId(expandedBtn);
+      if (btnCid) return btnCid;
+    }
+    return extractFocusedOrPrimaryCascadeId();
+  }
 
-  window.__ag_render_metrics = function (payload) {
+  function cleanupDisconnectedScrollObservers() {
+    for (const [scrollEl, obs] of activeScrollObservers.entries()) {
+      if (!scrollEl || !scrollEl.isConnected) {
+        try {
+          obs.disconnect();
+        } catch (e) {}
+        activeScrollObservers.delete(scrollEl);
+        activeMetricsObservers.delete(obs);
+      }
+    }
+  }
+
+  function ensureScrollTailObserver(scrollEl, panelEl) {
+    if (!scrollEl || activeScrollObservers.has(scrollEl) || typeof MutationObserver !== 'function') return;
     try {
-      if (IS_SWARM_PLUGIN_FRAME || !metricsIsCurrent() || !MODULES.metrics || !payload || typeof payload !== 'object') return false;
-      const cid = String(payload.cascadeId || '').trim().toLowerCase();
-      if (!CASCADE_UUID_RE.test(cid)) return false;
-      const boxes = getAllInputBoxes();
-      const totalBoxes = boxes.length;
-      if (totalBoxes === 0) return false;
-      const resolvedIds = boxes.map(box => resolveBoxCascadeId(box, totalBoxes));
-      const allowedIds = [...new Set(resolvedIds.filter(Boolean))].slice(0, 12);
-      const targets = boxes.filter((box, i) => resolvedIds[i] === cid);
-      if (!allowedIds.includes(cid) || !targets.length) { ensureMetricsPill(false); return false; }
-      const prevSig = metricsById[cid]?.sig || '';
-      metricsById[cid] = payload;
-      if (QUOTA_ENABLED && payload.hasData && payload.sig && payload.sig !== prevSig) {
-        scheduleQuotaRefreshAfterStep();
-      }
-      const primaryCid = window.__ag_watched_cascade_id || extractFocusedOrPrimaryCascadeId();
-      if (!primaryCid || cid === primaryCid) window.__ag_last_metrics = payload;
-      let applied = false;
-      let mountedNewPill = false;
-      for (const box of targets) {
-        let pill = findPillInBox(box);
-        if (!pill) {
-          pill = ensureMetricsPillForBox(box, false, false);
-          if (!pill) continue;
-          mountedNewPill = true;
+      const obs = new MutationObserver(() => {
+        if (!metricsIsCurrent() || !MODULES.metrics) return;
+        if (!scrollEl.isConnected || !panelEl.isConnected) {
+          try {
+            obs.disconnect();
+          } catch (e) {}
+          activeScrollObservers.delete(scrollEl);
+          activeMetricsObservers.delete(obs);
+          return;
         }
-        if (pill.getAttribute('data-ag-cascade-id') !== cid) {
-          pill.setAttribute('data-ag-cascade-id', cid);
+        const secs = scrollEl.querySelectorAll('[data-ag-native-ctx-ext="1"]');
+        if (secs.length === 0) {
+          mountOrUpdateNativePerfSection(panelEl);
+          return;
         }
-        if (payload.hasData) {
-          applyPayloadToPill(box, pill, payload);
-        } else if (shouldShowPendingForBox(box, cid)) {
-          applyPendingStateToPill(box, pill);
-        } else {
-          applyPayloadToPill(box, pill, null);
+        const primary = secs[0];
+        for (let i = 1; i < secs.length; i++) secs[i].remove();
+        if (primary.parentElement !== scrollEl || primary.nextElementSibling !== null) {
+          scrollEl.appendChild(primary);
         }
-        applied = true;
+      });
+      obs.observe(scrollEl, { childList: true });
+      activeScrollObservers.set(scrollEl, obs);
+      activeMetricsObservers.add(obs);
+    } catch (e) {}
+  }
+
+  function mountOrUpdateNativePerfSection(panelEl, forcedCid = '') {
+    if (IS_SWARM_PLUGIN_FRAME || !MODULES.metrics || !metricsIsCurrent() || !panelEl || !panelEl.isConnected) return null;
+    const scrollEl = panelEl.parentElement;
+    if (!scrollEl) return null;
+
+    if (scrollEl.getAttribute('data-ag-ctx-popover-scroll') !== '1') {
+      scrollEl.setAttribute('data-ag-ctx-popover-scroll', '1');
+    }
+
+    const existingList = scrollEl.querySelectorAll('[data-ag-native-ctx-ext="1"]');
+    let sec = existingList[0] || null;
+    for (let i = 1; i < existingList.length; i++) existingList[i].remove();
+
+    const cid =
+      (forcedCid && CASCADE_UUID_RE.test(forcedCid) ? forcedCid.toLowerCase() : '') ||
+      resolveActivePopoverCascadeId(sec);
+
+    if (!sec) {
+      sec = document.createElement('div');
+      sec.className = 'ag-native-perf-sec';
+      sec.setAttribute('data-ag-native-ctx-ext', '1');
+      sec.setAttribute('data-ag-no-i18n', '1');
+      sec.setAttribute('data-ag-perf-ver', PATCH_VERSION);
+      scrollEl.appendChild(sec);
+    } else if (sec.parentElement !== scrollEl || sec.nextElementSibling !== null) {
+      scrollEl.appendChild(sec);
+    }
+
+    if (cid) {
+      if (sec.getAttribute('data-ag-cascade-id') !== cid) {
+        sec.setAttribute('data-ag-cascade-id', cid);
       }
-      if (mountedNewPill) {
-        const kept = pruneOrphanedPills(boxes);
-        assignPrimaryPillIds(kept, primaryCid);
-      }
-      return applied;
-    } catch (e) { return false; }
-  };
+    } else {
+      sec.removeAttribute('data-ag-cascade-id');
+    }
+
+    const payload = cid ? metricsById[cid] || null : null;
+    const perf = normalizePerfData(payload);
+    const isEn = isUiEnglish();
+    const renderSig = `${isEn ? 'en' : 'zh'}|${cid}|${perf ? JSON.stringify(perf) : 'empty'}`;
+    if (sec.getAttribute('data-ag-render-sig') !== renderSig) {
+      sec.setAttribute('data-ag-render-sig', renderSig);
+      sec.innerHTML = buildNativePerfSectionHtml(perf, isEn);
+    }
+
+    ensureScrollTailObserver(scrollEl, panelEl);
+    return sec;
+  }
+
+  function syncOpenNativeContextPopovers(forcedCid = '') {
+    if (IS_SWARM_PLUGIN_FRAME || !metricsIsCurrent()) return;
+    if (!MODULES.metrics) {
+      document.querySelectorAll('[data-ag-native-ctx-ext="1"]').forEach((el) => el.remove());
+      document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach((el) => el.removeAttribute('data-ag-ctx-popover-scroll'));
+      return;
+    }
+    cleanupDisconnectedScrollObservers();
+    const panels = document.querySelectorAll('[data-testid="context-usage-panel"]');
+    for (let i = 0; i < panels.length; i++) {
+      mountOrUpdateNativePerfSection(panels[i], forcedCid);
+    }
+  }
+  window.__ag_rerender_native_perf_fn = () => syncOpenNativeContextPopovers();
 
   function sendMetricsSubscription(watchedIds, watchedSig, forceRetry = false) {
     if (typeof window.__agRequestMetrics !== 'function') return false;
@@ -4092,29 +3202,13 @@
         deferredRouteMountAfterAnim = true;
         return false;
       }
-      const boxes = getAllInputBoxes();
-      const totalBoxes = boxes.length;
-      const paneCids = [];
-      const activeIds = [];
-      const seenIds = new Set();
-      for (let i = 0; i < boxes.length; i++) {
-        const boxCid = resolveBoxCascadeId(boxes[i], totalBoxes);
-        paneCids.push(boxCid);
-        if (boxCid && !seenIds.has(boxCid)) {
-          seenIds.add(boxCid);
-          activeIds.push(boxCid);
-        }
-      }
 
-      const pathname = window.location.pathname;
-      const isChatRoute = pathname.startsWith('/c/');
-      const primaryCid = extractFocusedOrPrimaryCascadeId() || activeIds[0] || '';
+      syncExternalCliUi();
 
       if (!MODULES.metrics) {
-        document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill]').forEach((el) => {
-          if (el.style.display !== 'none') el.style.display = 'none';
-        });
-        hideMetricsTooltipIfOwner(null);
+        window.__ag_ctx_popover_ext_ready = false;
+        document.querySelectorAll('[data-ag-native-ctx-ext="1"]').forEach((el) => el.remove());
+        document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach((el) => el.removeAttribute('data-ag-ctx-popover-scroll'));
         window.__ag_watched_cascade_ids = [];
         window.__ag_watched_cascade_id = '';
         if (window.__ag_watched_cascade_sig !== '') {
@@ -4124,21 +3218,26 @@
         return true;
       }
 
+      window.__ag_ctx_popover_ext_ready = true;
+      const boxes = getAllInputBoxes();
+      const totalBoxes = boxes.length;
+      const activeIds = [];
+      const seenIds = new Set();
+      for (let i = 0; i < boxes.length; i++) {
+        const boxCid = resolveBoxCascadeId(boxes[i], totalBoxes);
+        if (boxCid && !seenIds.has(boxCid)) {
+          seenIds.add(boxCid);
+          activeIds.push(boxCid);
+        }
+      }
+
+      const pathname = window.location.pathname;
+      const isChatRoute = pathname.startsWith('/c/');
+      const primaryCid = extractFocusedOrPrimaryCascadeId() || activeIds[0] || '';
       const watchedIds = (boxes.length === 0 && isChatRoute ? extractAllPathnameCascadeIds() : activeIds).slice(0, 12);
       const watchedSig = watchedIds.join(',');
       const watchedSet = new Set(watchedIds);
       for (const id of Object.keys(metricsById)) if (!watchedSet.has(id)) delete metricsById[id];
-
-      for (let i = 0; i < boxes.length; i++) {
-        const box = boxes[i];
-        const pill = ensureMetricsPillForBox(box, false, false);
-        if (pill) {
-          syncPillForResolvedCascade(box, pill, watchedSet.has(paneCids[i]) ? paneCids[i] : '');
-        }
-      }
-
-      const kept = pruneOrphanedPills(boxes);
-      assignPrimaryPillIds(kept, primaryCid);
 
       const primaryWatched = (primaryCid && seenIds.has(primaryCid) ? primaryCid : watchedIds[0]) || '';
       window.__ag_watched_cascade_ids = watchedIds;
@@ -4157,10 +3256,77 @@
       } else if (hasUnackedCid && Date.now() - lastMetricsReqAt >= 1200) {
         sendMetricsSubscription(watchedIds, watchedSig, true);
       }
-      if (QUOTA_ENABLED && boxes.length > 0) {
-        maybeScheduleQuotaRefresh('route');
-      }
+
+      syncOpenNativeContextPopovers();
       return true;
+    } catch (e) {}
+  }
+
+  function ensureMetricsPill() {
+    checkRouteAndMountMetrics();
+    return null;
+  }
+  window.__ag_ensure_metrics_pill_fn = ensureMetricsPill;
+
+  window.__ag_render_metrics = function (payload) {
+    try {
+      if (IS_SWARM_PLUGIN_FRAME || !metricsIsCurrent() || !MODULES.metrics || !payload || typeof payload !== 'object') return false;
+      const cid = String(payload.cascadeId || '').trim().toLowerCase();
+      if (!CASCADE_UUID_RE.test(cid)) return false;
+      const boxes = getAllInputBoxes();
+      const totalBoxes = boxes.length;
+      const resolvedIds = boxes.map((box) => resolveBoxCascadeId(box, totalBoxes));
+      const allowedSet = new Set([...new Set(resolvedIds.filter(Boolean))].slice(0, 12));
+      if (boxes.length === 0) {
+        for (const id of extractAllPathnameCascadeIds().slice(0, 12)) allowedSet.add(id);
+      }
+      if (lastIndicatorClickCid && Date.now() - lastIndicatorClickAt < 5000) {
+        allowedSet.add(lastIndicatorClickCid);
+      }
+      if (!allowedSet.has(cid)) return false;
+      metricsById[cid] = payload;
+      const primaryCid = window.__ag_watched_cascade_id || extractFocusedOrPrimaryCascadeId();
+      if (!primaryCid || cid === primaryCid) window.__ag_last_metrics = payload;
+      syncOpenNativeContextPopovers();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  function ensurePopoverPortalObserver() {
+    if (IS_SWARM_PLUGIN_FRAME || popoverPortalObserverStarted) return;
+    if (!document.body || typeof MutationObserver !== 'function') return;
+    try {
+      const portalObs = new MutationObserver((mutations) => {
+        if (!metricsIsCurrent()) return;
+        let sawAddedPanel = false;
+        let sawRemoval = false;
+        for (let i = 0; i < mutations.length; i++) {
+          const m = mutations[i];
+          if (m.removedNodes && m.removedNodes.length > 0) sawRemoval = true;
+          const added = m.addedNodes;
+          if (!MODULES.metrics || !added || added.length === 0) continue;
+          for (let j = 0; j < added.length; j++) {
+            const n = added[j];
+            if (!n || n.nodeType !== 1) continue;
+            if (
+              (n.matches && n.matches('[data-testid="context-usage-panel"]')) ||
+              (n.querySelector && n.querySelector('[data-testid="context-usage-panel"]'))
+            ) {
+              sawAddedPanel = true;
+              break;
+            }
+          }
+        }
+        if (sawRemoval) cleanupDisconnectedScrollObservers();
+        if (sawAddedPanel && MODULES.metrics) {
+          syncOpenNativeContextPopovers();
+        }
+      });
+      portalObs.observe(document.body, { childList: true });
+      activeMetricsObservers.add(portalObs);
+      popoverPortalObserverStarted = true;
     } catch (e) {}
   }
 
@@ -4224,23 +3390,14 @@
       }
       metricsRouteTimers.clear();
     }
-    const runCheck = (isLateFallback = false) => {
-      if (
-        isLateFallback &&
-        Array.isArray(window.__ag_watched_cascade_ids) &&
-        window.__ag_watched_cascade_ids.length > 0 &&
-        document.getElementById('ag-live-metrics-pill')
-      ) {
-        return;
-      }
+    const runCheck = () => {
       if (typeof window.__ag_check_route_fn === 'function') window.__ag_check_route_fn();
     };
     routeCheckRafId = scheduleTrackedHandle(activeMetricsRafs, requestAnimationFrame, () => {
       routeCheckRafId = 0;
-      scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 0), () => runCheck(false));
+      scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 0), runCheck);
     });
-    scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 140), () => runCheck(false));
-    scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 400), () => runCheck(true));
+    scheduleTrackedHandle(metricsRouteTimers, (cb) => setTimeout(cb, 140), runCheck);
   }
 
   let lastFocusedPaneRef = null;
@@ -4265,11 +3422,7 @@
       const activeTabId = activeTabEl ? activeTabEl.getAttribute('data-tab-id') || '' : '';
       const curKey = `${window.location.pathname || ''}|${fallbackCid}|${activeTabId}`;
       const prevPane = lastFocusedPaneRef && typeof lastFocusedPaneRef.deref === 'function' ? lastFocusedPaneRef.deref() : null;
-      if (
-        prevPane === paneScope &&
-        curKey === lastFocusedKey &&
-        document.getElementById('ag-live-metrics-pill')
-      ) {
+      if (prevPane === paneScope && curKey === lastFocusedKey) {
         return;
       }
       lastFocusedPaneRef = typeof WeakRef === 'function' ? new WeakRef(paneScope) : null;
@@ -4280,6 +3433,26 @@
   window.__ag_metrics_click_fn = (e) => {
     const t = e && e.target;
     if (!t || !t.closest) return;
+    const indicator = t.closest('[data-testid="context-usage-indicator"]');
+    if (indicator && MODULES.metrics && metricsIsCurrent()) {
+      const cid = resolveIndicatorCascadeId(indicator);
+      const now = Date.now();
+      const isDupClick = cid && cid === lastIndicatorClickCid && now - lastIndicatorClickAt < 250;
+      if (cid) {
+        lastIndicatorClickCid = cid;
+        lastIndicatorClickAt = now;
+        if (!isDupClick) {
+          const curIds = Array.isArray(window.__ag_watched_cascade_ids) ? window.__ag_watched_cascade_ids.slice() : [];
+          if (!curIds.includes(cid)) curIds.unshift(cid);
+          const nextIds = curIds.slice(0, 12);
+          sendMetricsSubscription(nextIds, nextIds.join(','), true);
+        }
+      }
+      scheduleTrackedHandle(activeMetricsRafs, requestAnimationFrame, () => {
+        syncOpenNativeContextPopovers(cid);
+      });
+      return;
+    }
     if (t.closest('[data-tab-id], [data-side-panel-strip]')) {
       scheduleRouteCheck();
     }
@@ -4299,15 +3472,13 @@
   }
   if (!IS_SWARM_PLUGIN_FRAME && !window.__ag_metrics_click_installed) {
     window.__ag_metrics_click_installed = true;
-    document.addEventListener(
-      'click',
-      (e) => {
-        if (typeof window.__ag_metrics_click_fn === 'function') {
-          window.__ag_metrics_click_fn(e);
-        }
-      },
-      true
-    );
+    const onIndicatorPointerOrClick = (e) => {
+      if (typeof window.__ag_metrics_click_fn === 'function') {
+        window.__ag_metrics_click_fn(e);
+      }
+    };
+    document.addEventListener('pointerdown', onIndicatorPointerOrClick, true);
+    document.addEventListener('click', onIndicatorPointerOrClick, true);
   }
 
   if (!IS_SWARM_PLUGIN_FRAME && !window.__ag_history_hook_installed) {
@@ -4332,102 +3503,47 @@
     });
   }
 
-  const METRICS_DOM_SKIP_SEL =
-    '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-testid="conversation-list-sidebar"]';
-
-  function isMetricsRelevantNode(node, rawInputId, watchDescendantSel) {
-    if (!node || node.nodeType !== 1) return 0;
-    if (rawInputId && node.id === rawInputId) return 1;
-    const tid = node.getAttribute && node.getAttribute('data-testid');
-    if (tid === 'input-cancel-button') return 2;
-    if (
-      tid === 'send-button' ||
-      tid === 'conversation-view' ||
-      tid === 'side-question-tab-conversation' ||
-      tid === 'subagent-tab-conversation'
-    ) {
-      return 1;
+  window.__ag_cleanup_fns.push(() => {
+    if (metricsIsCurrent()) window.__ag_metrics_generation = null;
+    for (const ro of activeMetricsObservers) {
+      try {
+        ro.disconnect();
+      } catch (e) {}
     }
-    if (node.classList && node.classList.contains('agy-composer-footer')) return 1;
-    if (node.firstElementChild && node.querySelector) {
-      if (node.querySelector('[data-testid="input-cancel-button"]')) return 2;
-      if (watchDescendantSel && node.querySelector(watchDescendantSel)) return 1;
+    activeMetricsObservers.clear();
+    activeScrollObservers.clear();
+    for (const rafId of activeMetricsRafs) {
+      try {
+        cancelAnimationFrame(rafId);
+      } catch (e) {}
     }
-    return 0;
-  }
-
-  function scheduleMetricsDomSync(forceBackendRefresh = false) {
-    if (IS_SWARM_PLUGIN_FRAME || !MODULES.metrics || !metricsIsCurrent()) return;
-    if (!metricsDomCheckRafId) {
-      metricsDomCheckRafId = scheduleTrackedHandle(activeMetricsRafs, requestAnimationFrame, () => {
-        metricsDomCheckRafId = 0;
-        checkRouteAndMountMetrics();
-      });
+    activeMetricsRafs.clear();
+    routeCheckRafId = 0;
+    metricsDomCheckRafId = 0;
+    popoverPortalObserverStarted = false;
+    for (const tid of metricsRouteTimers) {
+      try {
+        clearTimeout(tid);
+      } catch (e) {}
     }
-    if (forceBackendRefresh) {
-      for (const delay of [100, 450]) {
-        scheduleTrackedHandle(
-          metricsRouteTimers,
-          (cb) => setTimeout(cb, delay),
-          () => {
-            checkRouteAndMountMetrics();
-            const curIds = Array.isArray(window.__ag_watched_cascade_ids) ? window.__ag_watched_cascade_ids : [];
-            if (curIds.length > 0) {
-              sendMetricsSubscription(curIds, curIds.join(','), true);
-            }
-          }
-        );
-      }
-    }
-  }
-
-  function ensureMetricsDomObserver() {
-    if (IS_SWARM_PLUGIN_FRAME || !MODULES.metrics || metricsDomObserverStarted) return;
-    if (!document.body || typeof MutationObserver !== 'function') return;
-    const rawId = String(SELECTORS.inputBoxId || '').trim();
-    const escId = rawId.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const watchDescendantSel = escId
-      ? `[id="${escId}"], .agy-composer-footer, [data-testid="conversation-view"], [data-testid="side-question-tab-conversation"], [data-testid="subagent-tab-conversation"]`
-      : '.agy-composer-footer, [data-testid="conversation-view"], [data-testid="side-question-tab-conversation"], [data-testid="subagent-tab-conversation"]';
-    try {
-      const domObs = new MutationObserver((mutations) => {
-        let shouldSync = false;
-        let cancelRemoved = false;
-        for (let i = 0; i < mutations.length; i++) {
-          const m = mutations[i];
-          const t = m.target;
-          if (t && t.nodeType === 1 && t.closest && t.closest(METRICS_DOM_SKIP_SEL)) continue;
-          const added = m.addedNodes;
-          for (let j = 0; j < added.length; j++) {
-            const hit = isMetricsRelevantNode(added[j], rawId, watchDescendantSel);
-            if (hit > 0) {
-              shouldSync = true;
-              break;
-            }
-          }
-          const removed = m.removedNodes;
-          for (let k = 0; k < removed.length; k++) {
-            const hit = isMetricsRelevantNode(removed[k], rawId, watchDescendantSel);
-            if (hit === 2) {
-              shouldSync = true;
-              cancelRemoved = true;
-              break;
-            }
-            if (hit === 1) {
-              shouldSync = true;
-            }
-          }
-          if (cancelRemoved) break;
-        }
-        if (shouldSync) {
-          scheduleMetricsDomSync(cancelRemoved);
-        }
-      });
-      domObs.observe(document.body, { childList: true, subtree: true });
-      activeMetricsObservers.add(domObs);
-      metricsDomObserverStarted = true;
-    } catch (e) {}
-  }
+    metricsRouteTimers.clear();
+    hideExtCliTooltip(true);
+    document.querySelectorAll('[data-ag-native-ctx-ext="1"], [data-ag-ext-cli-pill="1"]').forEach((el) => el.remove());
+    document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach((el) => el.removeAttribute('data-ag-ctx-popover-scroll'));
+    window.__ag_ctx_popover_ext_ready = false;
+    window.__ag_metrics_focusin_fn = null;
+    window.__ag_metrics_click_fn = null;
+    window.__ag_trigger_route_check_fn = null;
+    window.__ag_flush_deferred_pill_after_pane_anim = null;
+    window.__ag_sync_page_type_immediate_fn = null;
+    window.__ag_sync_visibility_fn = null;
+    window.__ag_check_route_fn = null;
+    window.__ag_render_metrics = null;
+    window.__ag_ensure_metrics_pill_fn = null;
+    window.__ag_rerender_native_perf_fn = null;
+    window.__ag_rerender_ext_cli_fn = null;
+    window.__ag_render_ext_cli = null;
+  });
 
   window.__ag_check_route_fn = checkRouteAndMountMetrics;
 
@@ -4441,7 +3557,7 @@
     window.__ag_metrics_route_watcher = setInterval(checkRouteAndMountMetrics, 3000);
   }
   if (document.body || IS_SWARM_PLUGIN_FRAME) {
-    ensureMetricsDomObserver();
+    ensurePopoverPortalObserver();
     checkRouteAndMountMetrics();
   }
 
@@ -4510,7 +3626,14 @@
         'Message just sent': '刚发送消息',
         'Waiting on': '等待响应',
         'Latest action': '最新动作',
-        All: '全部'
+        All: '全部',
+        'not on roster': '不在花名册',
+        'No loaded posts match': '已加载发言中无匹配项',
+        'Retry loading earlier posts': '重试加载更早的发言',
+        'Searching earlier posts…': '正在搜索更早的发言…',
+        'Exporting…': '正在导出…',
+        'Swarm stalled — no agents working': '蜂群已停滞——暂无运行中的 Agent',
+        'No one is on this thread yet.': '此任务组暂无成员。'
       }
     : null;
 
@@ -4621,7 +3744,7 @@
     }
 
     const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR =
-      'code, pre, kbd, samp, style, script, noscript, [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .pdf-sdk-root, .code-line .line-content, .code-line .token, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, #ag-token-nav-section, #ag-token-analytics-panel, #ag-ta-tooltip, [data-ag-token-ui], [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop, .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title';
+      'code, pre, kbd, samp, style, script, noscript, [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .view-lines, .xterm, .pdf-sdk-root, .code-line .line-content, .code-line .token, [data-uri^="file:"], [data-uri^="vscode-"], a.inline-pill[href^="file:"], a.inline-pill[href^="vscode-"], [data-testid="side-question-followup-user"], [data-testid="comment-card-text"], [data-testid="automation-name"], [data-testid="automation-instructions-text"], [data-testid="step-plan-item"], [data-testid="live-transcript"], [data-testid="voice-transcript-summary-lead"], [data-testid="voice-transcript-summary-point"], [data-testid="project-header"] span.truncate, [data-testid^="credential-row-"] [data-testid="credential-scope-display"], [data-testid="credential-host-chips"], [data-testid="chat-credential-card-hosts"], [data-testid="chat-mention-chip"], [data-testid^="chat-mention-option-"], [data-testid="session-speaker-label"], [data-testid="session-ref-title"], #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], #ag-live-metrics-tooltip, [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], #ag-ext-cli-tooltip, #ag-token-nav-section, #ag-token-analytics-panel, #ag-ta-tooltip, [data-ag-token-ui], [data-ag-context-menu], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-ag-no-i18n], [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui], #ag-sb-recent-list-wrap, #ag-sb-kebab-menu, #ag-sb-kebab-submenu, #ag-sb-delete-backdrop, .msg-body, #raw, [data-testid="swarm-raw"], #swarm-title';
     const TEXT_IMMUTABLE_EXCLUDE_SELECTOR =
       'textarea, input, [contenteditable="true"], [data-testid="conversation-navigator-turn"], ' +
       CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR;
@@ -4782,8 +3905,26 @@
     const RE_SWARM_POSTS_SINCE_UPD = /^(\d+)\s+posts?\s+since\s+the\s+view\s+was\s+updated$/i;
     const RE_SWARM_NARRATOR_FAILED_TIP = /^The\s+narrator['\u2019]s\s+last\s+step\s+failed:\s*(.+)$/i;
     const RE_SWARM_POSTED_IN_CH = /^Posted\s+in\s+#([^\s;]+);\s*click\s+to\s+show\s+only\s+#\1$/i;
-    const RE_SWARM_GOTO_SEQ = /^Go\s+to\s+#(\d+)(?:\s*\((.+)\))?$/i;
+    const RE_SWARM_GOTO_SEQ = /^Go\s+to\s+#(\d+)(?:\s+(on\s+the\s+Board)|\s*\((.+)\))?$/i;
     const RE_SWARM_TPROG_DONE = /^(.+?)\s+done$/i;
+    const RE_SWARM_LOADING_EARLIER = /^Loading earlier posts(?:\u2026|\.\.\.)\s*\((\d+)\s+older\)$/;
+    const RE_SWARM_LOADING_N_EARLIER = /^Loading\s+(\d+)\s+earlier\s+posts?\.?$/;
+    const RE_SWARM_EARLIER_FAILED = /^(\d+)\s+earlier\s+posts?\s+could not be loaded\.?$/;
+    const RE_SWARM_RETRY_EARLIER = /^Retry loading\s+(\d+)\s+earlier\s+posts?$/;
+    const RE_SWARM_SHOW_EARLIER = /^Show\s+(\d+)\s+earlier\s+posts?\s*\((\d+)\s+older\)$/;
+    const RE_SWARM_CH_ARCHIVED = /^#([a-z0-9-]+)\s+is archived:\s*this addresses nobody$/i;
+    const RE_SWARM_CH_EVERYONE = /^Everyone in\s+#([a-z0-9-]+)$/i;
+    const RE_SWARM_RUNS_ON_OPEN = /^([^\r\n]{1,80}?)\s+runs on\s+([^\r\n;]{1,80});\s*open it there\.$/i;
+    const RE_SWARM_EXPORTING_FILE = /^Exporting\s+([^\r\n]+?)(?:\u2026|\.\.\.)$/;
+    const RE_SWARM_RENDERING_FILE = /^Rendering\s+([^\r\n]+?)(?:\u2026|\.\.\.)$/;
+    const RE_SWARM_EXPORTING_PCT = /^Exporting\s+(\d+)%$/;
+    const RE_SWARM_EXPORTED_FILE = /^Exported\s+([^\r\n(]+?)\s*\((\d+)\s+frames?,\s*([^)]+)\)$/;
+    const RE_SWARM_DOWNLOAD_FILE = /^Download\s+([^\r\n]+)$/;
+    const RE_SWARM_FRAMES_BYTES = /^(\d+)\s+frames?\s*·\s*(.+)$/;
+    const RE_SWARM_SYS_ATTN = /^(@[A-Za-z0-9._-]+)\s+(ran out of quota|looks stuck|hit an error)$/;
+    const RE_SWARM_WORKING_FOR = /^Working for\s+(@[A-Za-z0-9._-]+)$/;
+    const RE_SWARM_N_BEES = /^(\d+)\s+bees?$/i;
+    const RE_SWARM_OPEN_MEMBER = /^Open\s+(@[A-Za-z0-9._-]+)$/;
     const RE_INSTALLED_COUNT = /^(\d+)\s+installed$/i;
     const RE_ACCOUNTS_COUNT = /^(\d+)\s+accounts?$/i;
     const RE_UPDATES_COUNT = /^(\d+)\s+updates?$/i;
@@ -4808,6 +3949,71 @@
     const RE_SHOW_MORE_PAREN = /^Show\s+more\s*\((\d+)\)$/i;
     const RE_ARIA_CTX_FULL = /^Context window (?:(about)\s+)?(\d+)% full(?:,\s*(compacted since the last response))?$/i;
     const RE_ARIA_CTX_USED = /^(\d+)% of the context window used$/i;
+    const RE_BANKED_RESETS_AVAIL = /^(\d+)\s+banked\s+resets?\s+available$/i;
+    const RE_USE_BANKED_RESET_LEFT = /^Use\s+banked\s+reset\s*\((\d+)\s+left\)$/i;
+    const RE_DOT_EXPIRES_DAYS = /^·\s*Expires\s+(.+?)\s*\((\d+)d\s+left\)$/i;
+    const RE_COMMA_EXPIRES = /^,\s*expires\s+(.+)$/i;
+    const RE_REDEEMED_BANKED = /^Redeemed\s+(.+?)!\s+(.+?)\s+(?:is|are)\s+back\s+to\s+100%\.?$/i;
+    const RE_AI_CREDITS_TOGGLE_DESC =
+      /^When toggled on,\s*(.+?)\s+will use your AI credits to fulfill model requests once you['\u2019]re out of model quota\.\s*\1\s+will always use your model quota first before using AI credits\.$/i;
+    const RE_N_BANKED_RESETS = /^(\d+)\s+banked\s+resets?$/i;
+    const RE_CHANGES_RESTART_APP = /^Changes take effect after restarting\s+([^\r\n.]{1,80}?)\.?$/i;
+    const RE_SAVED_GEMINI_KEY_ENDING = /^Saved Gemini API key ending in\s+([^\r\n]{1,32})$/i;
+    const RE_LOW_CONTRAST_RATIO = /^Low contrast ratio\s*\(([\d.]+:1)\)\.\s*Text may be hard to read\.?$/i;
+    const RE_COLOR_PICKER_LABEL = /^([^\r\n]{1,40}?)\s+color picker$/i;
+    const RE_NO_SITES_MATCH = /^No sites match\s+[\u201c"]([^\r\n\u201d"]+)[\u201d"]\.?$/;
+    const RE_COOKIES_ACTION_FOR = /^(Import|Update|Delete)\s+cookies\s+for\s+([^\r\n]{1,160})$/;
+    const RE_COULD_NOT_IMPORT_COOKIES = /^Could not import cookies for\s+([^\r\n]{1,160}?)\.?$/;
+    const RE_SITE_COOKIE_COUNT = /^(\d+)\s+cookies?$/i;
+    const RE_LIVE_TAB_WAITS =
+      /^([^\r\n]{1,80}?)\s+waits while you use its tab;\s*other agents keep working\.\s*Select Done to hand the tab back\.$/;
+    const RE_LIVE_TAB_STOPPED =
+      /^([^\r\n]{1,80}?)\s+has stopped;\s*other agents keep working\.\s*The tab is yours until you select Done\.$/;
+    const RE_LIVE_TAB_OF = /^Live tab of\s+([^\r\n]{1,120})$/;
+    const RE_KEYBOARD_INPUT_FOR = /^Keyboard input for\s+([^\r\n]{1,120})$/;
+    const RE_TRUST_FOLDERS_IN = /^Trust folders in\s+([^\r\n?]{1,120})\?$/;
+    const RE_ALWAYS_ALLOW_APP = /^Always allow\s+([^\r\n(]{1,120}?)\s*\(still asks before deleting or sending\)$/;
+    const RE_NEVER_ALLOW_APP = /^Never allow\s+([^\r\n]{1,120})$/;
+    const RE_ALLOW_ACTION_Q = /^Allow\s+([^\r\n?]{1,160})\?$/;
+    const RE_VERIFIED_BY = /^Verified by\s+([^\r\n]{1,80})$/;
+    const RE_RELAUNCH_SCREEN_REC = /^Relaunch\s+([^\r\n]{1,80}?)\s+to finish Screen Recording\.?$/;
+    const RE_ALLOW_STAYS_DISABLED_UNTIL =
+      /^Allow stays disabled until\s+([^\r\n]{1,80}?)\s+verifies this app\.\s*You can wait, retry, or deny\.$/;
+    const RE_COULDNT_VERIFY_APP =
+      /^Couldn['\u2019]t verify this app with\s+([^\r\n]{1,80}?)\.\s*Allow stays disabled\s*\u2014\s*(retry or deny|deny this request)\.$/;
+    const RE_PERM_FOR_APP = /^Permission for\s+([^\r\n]{1,120})$/;
+    const RE_REQUIRED_TO_ACTION = /^Required to\s+([^\r\n:]{1,40}):\s*(.+)$/;
+    const RE_STEP_I_OF_N = /^Step\s+(\d+)\s+of\s+(\d+)$/;
+    const RE_CONNECT_ACCOUNT_OFFLINE =
+      /^Connect an account for\s+(.+?)\s+so the agent can run automations while you['\u2019]re offline\.?$/;
+    const RE_RUN_NAME_NOW = /^Run\s+([^\r\n]{1,120}?)\s+now$/;
+    const RE_EDIT_NAME_IN_CHAT = /^Edit\s+([^\r\n]{1,120}?)\s+in chat$/;
+    const RE_NO_CONNECTORS_MATCH = /^No connectors match\s+[\u201c"]([^\r\n\u201d"]+)[\u201d"]$/;
+    const RE_NO_MCP_SERVERS_FOUND = /^No MCP servers found for\s+[\u201c"]([^\r\n\u201d"]+)[\u201d"]\.?$/;
+    const RE_COMPARE_MODELS_SIDE =
+      /^Compare responses from\s+(\d+)\s+models side-by-side to find the best result\.?$/;
+    const RE_RETRYING_TRANSCRIPTION = /^Retrying transcription\s*\(attempt\s+(\d+)\)(?:\u2026|\.\.\.)$/;
+    const RE_SEND_ALL_COUNT = /^Send all\s*\((\d+)\)$/;
+    const RE_FORKED_FROM = /^Forked from\s+([^\r\n]{1,120})$/;
+    const RE_TURN_N = /^Turn\s+(\d+)$/;
+    const RE_SELECT_MODEL_WITH = /^Select model with\s+([^\r\n]{1,40})$/;
+    const RE_AGENTS_WORKING_QUIETLY =
+      /^(\d+)\s+agents?\s+(?:is|are)\s+working quietly in the background\.\s*Anything that needs your input will show up here\.?$/;
+    const RE_UPLOAD_ALL_LOCAL = /^Upload all local\s*\((\d+)\)$/;
+    const RE_MCP_ACCOUNT_USES = /^Account this MCP server uses:\s*(.+)$/;
+    const RE_SHOW_IN_SIDEBAR_FRAC = /^Show in Sidebar\s*\((\d+)\/(\d+)\)$/;
+    const RE_HIDDEN_HOSTS_COUNT = /^(\d+)\s+hidden\s+hosts?$/i;
+    const RE_SSH_SIGNIN_HOST =
+      /^You['\u2019]re signing in on\s+([^\r\n]{1,120}?)\.\s*Your sign-in stays on that machine\.?$/;
+    const RE_CSV_FILTERED_ROWS = /^(\d+)\s*\/\s*(\d+)\s+rows?$/i;
+    const RE_CSV_TOTAL_ROWS = /^(\d+)\s+rows?$/i;
+    const RE_PREVIEW_UNAVAIL_REASON = /^Preview unavailable\s*\u2014\s*(.+)$/;
+    const RE_REMOVE_CONV_FROM = /^Remove this conversation from its\s+(workspace|project)\?$/;
+    const RE_MOVE_CONV_TO = /^Move this conversation to\s+"(.+)"\?$/;
+    const RE_UPDATE_CONV_INTERRUPT =
+      /^You have\s+(\d+)\s+conversations in progress\.\s*Updating will interrupt them,\s*and they will automatically resume once the update completes\.?$/;
+    const RE_UPDATE_CONV_CANCEL =
+      /^You have\s+(\d+)\s+conversations in progress\.\s*Updating will cancel them and you['\u2019]ll need to manually restart them\.?$/;
     const RE_SWARM_WORKER_ROLE = /^Swarm\s+Worker\s*\(([^()\r\n]{1,100})\)(?:\s*\(([^()\r\n]{1,40})\))?$/i;
     const RE_OPEN_SUBAGENT = /^Open\s+Subagent:\s*(.+)$/i;
     const RE_INVOKED_SUBAGENT = /^Invoked\s+subagent:\s*(.+)$/i;
@@ -5193,6 +4399,83 @@
           return raw.replace(trimmed, 'Token');
         }
       }
+      // 0b. 2.38.0 高危短词与拆分节点严格容器作用域隔离（零全局误伤）
+      if (contextEl && contextEl.closest) {
+        if (trimmed === 'available' && contextEl.closest('[data-testid="banked-resets-count"]')) {
+          return raw.replace(trimmed, '可用');
+        }
+        if (trimmed === 'You have' && contextEl.closest('[data-testid="banked-reset-offer-hint"]')) {
+          return raw.replace(trimmed, '您有可用的');
+        }
+        if (contextEl.closest('[data-testid="banked-reset-confirm-description"]')) {
+          if (trimmed === 'This will restore your') return raw.replace(trimmed, '此操作会将您的');
+          if (trimmed === 'back to 100% using your') return raw.replace(trimmed, '恢复至 100%，并消耗您的');
+          if (trimmed === 'soonest-expiring banked reset') return raw.replace(trimmed, '最早到期的备用配额重置');
+          if (trimmed === 'banked reset') return raw.replace(trimmed, '备用配额重置');
+          if (trimmed === '). You will have') return raw.replace(trimmed, '）。之后您还将剩余');
+          if (trimmed === 'no banked resets') return raw.replace(trimmed, '0 次备用配额重置');
+          if (trimmed === 'remaining afterwards.') return raw.replace(trimmed, '。');
+          const mExp = trimmed.match(RE_COMMA_EXPIRES);
+          if (mExp) return raw.replace(trimmed, () => '，' + formatEnglishDateZh(mExp[1]).trim() + ' 到期');
+          const mNBanked = trimmed.match(RE_N_BANKED_RESETS);
+          if (mNBanked) return raw.replace(trimmed, () => mNBanked[1] + ' 次备用配额重置');
+        }
+        if (/^\d+\s+left$/i.test(trimmed) && contextEl.closest('[data-testid^="banked-reset-row-"]')) {
+          return raw.replace(/^(\s*)(\d+)\s+left(\s*)$/i, '$1剩余 $2 次$3');
+        }
+        if (trimmed === 'Active' && contextEl.closest('[data-testid="api-keys-status-badge"]')) {
+          return raw.replace(trimmed, '已启用');
+        }
+        if (trimmed === 'Reset' && contextEl.closest('[data-testid="gemini-api-key-clear-button"]')) {
+          return raw.replace(trimmed, '重置');
+        }
+        if (trimmed === 'Add' && contextEl.closest('[data-testid="api-keys-section"]')) {
+          return raw.replace(trimmed, '添加');
+        }
+        if (trimmed === 'from a plugin' && contextEl.closest('[data-testid="theme-preset-plugin-icon"]')) {
+          return raw.replace(trimmed, '来自插件');
+        }
+        if (
+          (trimmed === 'Protocol' || trimmed === 'Unknown') &&
+          contextEl.closest('[data-testid="url-security-certificate"], [data-testid="url-security-popover"]')
+        ) {
+          return raw.replace(trimmed, trimmed === 'Protocol' ? '协议' : '未知');
+        }
+        if (RE_SITE_COOKIE_COUNT.test(trimmed) && contextEl.closest('[data-testid="browser-site-data-site"]')) {
+          return raw.replace(RE_SITE_COOKIE_COUNT, '$1 个 Cookie');
+        }
+        if (
+          trimmed === 'Trust' &&
+          contextEl.closest(
+            '[data-testid="workspace-trust-banner-trust-btn"], [data-testid="workspace-trust-confirm-btn"], [data-testid="folder-trust-btn"]'
+          )
+        ) {
+          return raw.replace(trimmed, '信任');
+        }
+        if (trimmed === 'Untrust' && contextEl.closest('[data-testid="folder-untrust-btn"]')) {
+          return raw.replace(trimmed, '取消信任');
+        }
+        if (trimmed === 'Trusted' && contextEl.closest('[data-testid="folder-trust-badge"]')) {
+          return raw.replace(trimmed, '已信任');
+        }
+        if (
+          (trimmed === 'Always' || trimmed === 'Never' || trimmed === 'Ask') &&
+          contextEl.closest('[data-testid="computer-app-policies"], [data-testid^="computer-app-policy-"]')
+        ) {
+          const map = { Always: '始终允许', Never: '从不允许', Ask: '每次询问' };
+          return raw.replace(trimmed, map[trimmed]);
+        }
+        if (trimmed === 'Required' && contextEl.closest('[data-testid$="-required"]')) {
+          return raw.replace(trimmed, '必填');
+        }
+        if (trimmed === 'Paused.' && contextEl.closest('[data-testid="sidecar-detail"]')) {
+          return raw.replace(trimmed, '已暂停。');
+        }
+        if (contextEl.closest('[data-testid="csv-row-count"]')) {
+          if (RE_CSV_FILTERED_ROWS.test(trimmed)) return raw.replace(RE_CSV_FILTERED_ROWS, '$1 / $2 行');
+          if (RE_CSV_TOTAL_ROWS.test(trimmed)) return raw.replace(RE_CSV_TOTAL_ROWS, '$1 行');
+        }
+      }
 
       // 1. 无原型静态词典 O(1) 精确匹配（附句尾句号自动回退；函数式 replace 防止 $&/$1 二次展开）
       const scopedShortOk = isMenuScopedShortWordAllowed(trimmed, contextEl);
@@ -5213,6 +4496,16 @@
 
       // 3. 首字符 O(1) 分流动态正则匹配
       const c0 = trimmed.charCodeAt(0);
+      if (c0 === 183) {
+        const mDotExp = trimmed.match(RE_DOT_EXPIRES_DAYS);
+        if (mDotExp) {
+          return raw.replace(
+            trimmed,
+            () => '· ' + formatEnglishDateZh(mDotExp[1]).trim() + ' 到期（剩余 ' + mDotExp[2] + ' 天）'
+          );
+        }
+        return null;
+      }
       if (c0 === 60) {
         // 以 '<' 开头（如 '<1% left'）
         if (RE_PCT_LEFT.test(trimmed)) return raw.replace(RE_PCT_LEFT, '$1% 剩余');
@@ -5315,6 +4608,11 @@
         if (RE_POSTS_COUNT.test(trimmed)) return raw.replace(RE_POSTS_COUNT, '$1 条发言');
         if (RE_MEMBERS_COUNT.test(trimmed)) return raw.replace(RE_MEMBERS_COUNT, '$1 名成员');
         if (RE_MCP_FAILED_START.test(trimmed)) return raw.replace(RE_MCP_FAILED_START, '$1 个 MCP 服务器启动失败');
+        if (RE_BANKED_RESETS_AVAIL.test(trimmed)) return raw.replace(RE_BANKED_RESETS_AVAIL, '可用 $1 次备用配额重置');
+        if (RE_HIDDEN_HOSTS_COUNT.test(trimmed)) return raw.replace(RE_HIDDEN_HOSTS_COUNT, '$1 台已隐藏主机');
+        if (RE_AGENTS_WORKING_QUIETLY.test(trimmed)) {
+          return raw.replace(RE_AGENTS_WORKING_QUIETLY, '$1 个 Agent 正在后台静默运行，需要您处理的事项将显示于此。');
+        }
         if (IS_SWARM_PLUGIN_FRAME) {
           if (RE_SWARM_N_OF_M_DONE.test(trimmed)) return raw.replace(RE_SWARM_N_OF_M_DONE, '已完成 $1 / $2');
           if (RE_SWARM_N_WAITING_ON.test(trimmed)) return raw.replace(RE_SWARM_N_WAITING_ON, '$1 项等待 $2');
@@ -5322,6 +4620,12 @@
           if (RE_SWARM_N_NEEDS_YOU.test(trimmed)) return raw.replace(RE_SWARM_N_NEEDS_YOU, '$1 项需要您处理');
           if (RE_SWARM_N_THREADS_OPEN.test(trimmed)) return raw.replace(RE_SWARM_N_THREADS_OPEN, '$1 个任务组未完成');
           if (RE_SWARM_N_ACTIVE.test(trimmed)) return raw.replace(RE_SWARM_N_ACTIVE, '$1 项活跃');
+          if (RE_SWARM_EARLIER_FAILED.test(trimmed)) return raw.replace(RE_SWARM_EARLIER_FAILED, '无法加载更早的 $1 条发言。');
+          if (RE_SWARM_FRAMES_BYTES.test(trimmed)) return raw.replace(RE_SWARM_FRAMES_BYTES, '$1 帧 · $2');
+          if (RE_SWARM_N_BEES.test(trimmed)) return raw.replace(RE_SWARM_N_BEES, '$1 只工蜂');
+          if (trimmed.includes('runs on ') && RE_SWARM_RUNS_ON_OPEN.test(trimmed)) {
+            return raw.replace(RE_SWARM_RUNS_ON_OPEN, '$1 运行在 $2 上，请在对应机器打开。');
+          }
           if (contextEl && contextEl.closest && contextEl.closest('.o2-progt') && RE_SWARM_NUM_OF_NUM.test(trimmed)) {
             return raw.replace(RE_SWARM_NUM_OF_NUM, '$1 / $2');
           }
@@ -5340,10 +4644,36 @@
 
       const firstUpper = trimmed[0].toUpperCase();
       if (IS_SWARM_PLUGIN_FRAME) {
-        if (firstUpper === 'W' && RE_SWARM_WAITING_ON.test(trimmed)) {
-          return raw.replace(RE_SWARM_WAITING_ON, (_, target) => /^\d+$/.test(target) ? '等待 ' + target + ' 方响应' : '等待 ' + target);
+        if (c0 === 35 && RE_SWARM_CH_ARCHIVED.test(trimmed)) {
+          return raw.replace(RE_SWARM_CH_ARCHIVED, '#$1 已归档：此提及不会唤醒任何成员');
+        }
+        if (c0 === 64) {
+          const mSysAttn = trimmed.match(RE_SWARM_SYS_ATTN);
+          if (mSysAttn) {
+            const stZh =
+              mSysAttn[2] === 'ran out of quota'
+                ? ' 配额已耗尽'
+                : mSysAttn[2] === 'looks stuck'
+                  ? ' 似乎受阻'
+                  : ' 遇到错误';
+            return raw.replace(trimmed, () => mSysAttn[1] + stZh);
+          }
+        }
+        if (firstUpper === 'W') {
+          if (RE_SWARM_WORKING_FOR.test(trimmed)) {
+            return raw.replace(RE_SWARM_WORKING_FOR, '正在为 $1 工作');
+          }
+          if (RE_SWARM_WAITING_ON.test(trimmed)) {
+            return raw.replace(RE_SWARM_WAITING_ON, (_, target) => (/^\d+$/.test(target) ? '等待 ' + target + ' 方响应' : '等待 ' + target));
+          }
         }
         if (firstUpper === 'L') {
+          if (RE_SWARM_LOADING_EARLIER.test(trimmed)) {
+            return raw.replace(RE_SWARM_LOADING_EARLIER, '正在加载更早的发言…（还有 $1 条）');
+          }
+          if (RE_SWARM_LOADING_N_EARLIER.test(trimmed)) {
+            return raw.replace(RE_SWARM_LOADING_N_EARLIER, '正在加载更早的 $1 条发言。');
+          }
           const mSeen = trimmed.match(RE_SWARM_LAST_SEEN);
           if (mSeen) {
             const u = UNIT_MAP_SHORT[mSeen[2].toLowerCase()] || mSeen[2];
@@ -5354,11 +4684,37 @@
           return raw.replace(RE_SWARM_NOW_FRAC, '当前 · $1 / $2');
         }
         if (firstUpper === 'R') {
+          if (RE_SWARM_RETRY_EARLIER.test(trimmed)) {
+            return raw.replace(RE_SWARM_RETRY_EARLIER, '重试加载更早的 $1 条发言');
+          }
+          if (RE_SWARM_RENDERING_FILE.test(trimmed)) {
+            return raw.replace(RE_SWARM_RENDERING_FILE, '正在渲染 $1…');
+          }
           const mRead = trimmed.match(RE_SWARM_READ_SEQ);
           if (mRead) {
             const updPart = mRead[2] ? ' · 更新于 ' + (computeTextTranslation(mRead[2].trim(), contextEl) || mRead[2].trim()) : '';
             return raw.replace(trimmed, () => '已读 #' + mRead[1] + updPart);
           }
+        }
+        if (firstUpper === 'S' && RE_SWARM_SHOW_EARLIER.test(trimmed)) {
+          return raw.replace(RE_SWARM_SHOW_EARLIER, '显示更早的 $1 条发言（共 $2 条更早）');
+        }
+        if (firstUpper === 'E') {
+          if (RE_SWARM_CH_EVERYONE.test(trimmed)) {
+            return raw.replace(RE_SWARM_CH_EVERYONE, '#$1 中的所有成员');
+          }
+          if (RE_SWARM_EXPORTING_PCT.test(trimmed)) {
+            return raw.replace(RE_SWARM_EXPORTING_PCT, '正在导出 $1%');
+          }
+          if (RE_SWARM_EXPORTING_FILE.test(trimmed)) {
+            return raw.replace(RE_SWARM_EXPORTING_FILE, '正在导出 $1…');
+          }
+          if (RE_SWARM_EXPORTED_FILE.test(trimmed)) {
+            return raw.replace(RE_SWARM_EXPORTED_FILE, '已导出 $1（$2 帧，$3）');
+          }
+        }
+        if (firstUpper === 'D' && RE_SWARM_DOWNLOAD_FILE.test(trimmed)) {
+          return raw.replace(RE_SWARM_DOWNLOAD_FILE, '下载 $1');
         }
         if (firstUpper === 'P') {
           const mPaused = trimmed.match(RE_SWARM_PAUSED_REASON);
@@ -5367,6 +4723,9 @@
           }
         }
         if (firstUpper === 'O') {
+          if (RE_SWARM_OPEN_MEMBER.test(trimmed)) {
+            return raw.replace(RE_SWARM_OPEN_MEMBER, '打开 $1');
+          }
           const mOverDur = trimmed.match(RE_SWARM_OVER_DUR);
           if (mOverDur) {
             return raw.replace(trimmed, () => '历时 ' + formatCompactDurationZh(mOverDur[1]));
@@ -5380,6 +4739,9 @@
         }
         if (firstUpper === 'C' && RE_SWARM_HIVE_COORD_DONE.test(trimmed)) {
           return raw.replace(RE_SWARM_HIVE_COORD_DONE, '协调器 · 已完成 $1 / $2');
+        }
+        if (trimmed.includes('runs on ') && RE_SWARM_RUNS_ON_OPEN.test(trimmed)) {
+          return raw.replace(RE_SWARM_RUNS_ON_OPEN, '$1 运行在 $2 上，请在对应机器打开。');
         }
         const mHiveGrp = trimmed.match(RE_SWARM_HIVE_GROUP_TIP);
         if (mHiveGrp) {
@@ -5447,9 +4809,14 @@
           );
         }
         if (RE_SHOW_MORE_PAREN.test(trimmed)) return raw.replace(RE_SHOW_MORE_PAREN, '查看更多 ($1)');
+        if (RE_SHOW_IN_SIDEBAR_FRAC.test(trimmed)) return raw.replace(RE_SHOW_IN_SIDEBAR_FRAC, '在侧边栏显示 ($1/$2)');
         if (RE_SHOW_EARLIER_STEPS.test(trimmed)) return raw.replace(RE_SHOW_EARLIER_STEPS, '展开前 $1 个步骤');
         if (RE_SORT_FILTER_ACTIVE.test(trimmed)) return raw.replace(RE_SORT_FILTER_ACTIVE, '排序与筛选对话（已启用 $1 项）');
         if (RE_STILL_THINKING_SEC.test(trimmed)) return raw.replace(RE_STILL_THINKING_SEC, '仍在思考（$1 秒）');
+        if (RE_STEP_I_OF_N.test(trimmed)) return raw.replace(RE_STEP_I_OF_N, '第 $1 / $2 步');
+        if (RE_SEND_ALL_COUNT.test(trimmed)) return raw.replace(RE_SEND_ALL_COUNT, '全部发送 ($1)');
+        if (RE_SELECT_MODEL_WITH.test(trimmed)) return raw.replace(RE_SELECT_MODEL_WITH, '按 $1 选择模型');
+        if (RE_SAVED_GEMINI_KEY_ENDING.test(trimmed)) return raw.replace(RE_SAVED_GEMINI_KEY_ENDING, '已保存尾号为 $1 的 Gemini API 密钥');
         if (RE_SIDE_QUESTION_TITLE.test(trimmed)) return raw.replace(RE_SIDE_QUESTION_TITLE, (_, q) => '支线提问：' + q);
         if (RE_SEARCH_GOOGLE.test(trimmed)) return raw.replace(RE_SEARCH_GOOGLE, (_, q) => '使用 Google 搜索“' + q + '”');
         const mSearchMp = trimmed.match(RE_SEARCH_MARKETPLACE);
@@ -5473,6 +4840,9 @@
         if (RE_PERM_DELETE.test(trimmed)) {
           return raw.replace(RE_PERM_DELETE, (_, target, cnt) => '永久删除 ' + target + ' 及 ' + cnt + ' 个进行中的对话。');
         }
+        if (RE_PREVIEW_UNAVAIL_REASON.test(trimmed)) {
+          return raw.replace(RE_PREVIEW_UNAVAIL_REASON, '无法预览 — $1');
+        }
       } else if (firstUpper === 'W' || firstUpper === 'M') {
         const mNamed = trimmed.match(RE_NAMED_LIMIT_RESETS);
         if (mNamed) {
@@ -5480,6 +4850,13 @@
           return raw.replace(trimmed, () => pZh + '限额，' + formatCompactDurationZh(mNamed[2]) + '后重置');
         }
         if (firstUpper === 'W') {
+          const mAiCredToggle = trimmed.match(RE_AI_CREDITS_TOGGLE_DESC);
+          if (mAiCredToggle) {
+            return raw.replace(
+              trimmed,
+              () => '开启后，模型配额用尽时 ' + mAiCredToggle[1].trim() + ' 将使用您的 AI 点数完成请求，且始终优先消耗模型配额。'
+            );
+          }
           if (RE_WORKED_FOR_UPDATES.test(trimmed)) {
             return raw.replace(RE_WORKED_FOR_UPDATES, (_, dur, cnt) => '已工作 ' + formatCompactDurationZh(dur) + ' · ' + cnt + ' 条进展');
           }
@@ -5513,6 +4890,9 @@
           if (RE_MARKED_READ.test(trimmed)) {
             return raw.replace(RE_MARKED_READ, '已将 $1 个对话标为已读');
           }
+          if (RE_MOVE_CONV_TO.test(trimmed)) {
+            return raw.replace(RE_MOVE_CONV_TO, '将此对话移至“$1”？');
+          }
           const mMcpAuth = trimmed.match(RE_MCP_REQUIRES_AUTH);
           if (mMcpAuth) {
             return raw.replace(trimmed, () => 'MCP 服务器 ' + mMcpAuth[1].trim() + ' 需要身份验证');
@@ -5539,6 +4919,8 @@
         if (mTodayTime) {
           return raw.replace(trimmed, () => '今天 ' + mTodayTime[2]);
         }
+        if (RE_TURN_N.test(trimmed)) return raw.replace(RE_TURN_N, '第 $1 轮');
+        if (RE_TRUST_FOLDERS_IN.test(trimmed)) return raw.replace(RE_TRUST_FOLDERS_IN, '信任 $1 中的文件夹吗？');
         if (RE_THOUGHT_FOR.test(trimmed)) return raw.replace(RE_THOUGHT_FOR, (_, dur) => '已思考 ' + formatCompactDurationZh(dur));
         if (RE_THINKING_FOR.test(trimmed)) return raw.replace(RE_THINKING_FOR, (_, dur) => '思考中，已用时 ' + formatCompactDurationZh(dur));
         if (RE_DELETE_RECORDINGS_CONFIRM.test(trimmed)) {
@@ -5553,6 +4935,9 @@
           if (mExitOnly) {
             return raw.replace(trimmed, () => '已退出，退出码 ' + mExitOnly[1] + (mExitOnly[2] ? '。' : ''));
           }
+          if (RE_EDIT_NAME_IN_CHAT.test(trimmed)) {
+            return raw.replace(RE_EDIT_NAME_IN_CHAT, '在对话中编辑 $1');
+          }
           const mToggleToolE = trimmed.match(RE_TOGGLE_TOOL_FOR);
           if (mToggleToolE) {
             return raw.replace(
@@ -5561,7 +4946,45 @@
             );
           }
         }
+        if (firstUpper === 'L') {
+          if (RE_LOW_CONTRAST_RATIO.test(trimmed)) {
+            return raw.replace(RE_LOW_CONTRAST_RATIO, '对比度偏低（$1），文字可能难以辨认。');
+          }
+          if (RE_LIVE_TAB_OF.test(trimmed)) {
+            return raw.replace(RE_LIVE_TAB_OF, '$1 的实时标签页');
+          }
+        }
         if (firstUpper === 'R') {
+          const mRedeemed = trimmed.match(RE_REDEEMED_BANKED);
+          if (mRedeemed) {
+            const lbl = mRedeemed[1].trim();
+            return raw.replace(
+              trimmed,
+              () => '已兑换 ' + (dictLookup(lbl) || lbl) + '！' + mRedeemed[2].trim() + ' 已恢复至 100%。'
+            );
+          }
+          if (RE_RELAUNCH_SCREEN_REC.test(trimmed)) {
+            return raw.replace(RE_RELAUNCH_SCREEN_REC, '重启 $1 以完成屏幕录制权限配置。');
+          }
+          const mReqTo = trimmed.match(RE_REQUIRED_TO_ACTION);
+          if (mReqTo) {
+            const actMap = { save: '保存', create: '创建', run: '运行', start: '启动', enable: '启用' };
+            const actZh = actMap[mReqTo[1].trim().toLowerCase()] || mReqTo[1].trim();
+            return raw.replace(trimmed, () => actZh + '前需填写：' + mReqTo[2].trim());
+          }
+          if (RE_RUN_NAME_NOW.test(trimmed)) {
+            return raw.replace(RE_RUN_NAME_NOW, '立即运行 $1');
+          }
+          if (RE_RETRYING_TRANSCRIPTION.test(trimmed)) {
+            return raw.replace(RE_RETRYING_TRANSCRIPTION, '正在重试转写（第 $1 次）…');
+          }
+          const mRemConv = trimmed.match(RE_REMOVE_CONV_FROM);
+          if (mRemConv) {
+            return raw.replace(
+              trimmed,
+              () => (mRemConv[1] === 'workspace' ? '将此对话从所属工作区移除？' : '将此对话从所属项目移除？')
+            );
+          }
           if (RE_RESUME_COMMENT_DRAFTS.test(trimmed)) {
             return raw.replace(RE_RESUME_COMMENT_DRAFTS, '恢复 $1 条评论草稿');
           }
@@ -5612,6 +5035,9 @@
           const pZh = NAMED_PERIOD_MAP[mNamedD[1].toLowerCase()] || mNamedD[1];
           return raw.replace(trimmed, () => pZh + '限额，' + formatCompactDurationZh(mNamedD[2]) + '后重置');
         }
+        if (RE_COOKIES_ACTION_FOR.test(trimmed)) {
+          return raw.replace(RE_COOKIES_ACTION_FOR, '删除 $2 的 Cookie');
+        }
         if (RE_DELETED_RECORDINGS.test(trimmed)) {
           return raw.replace(RE_DELETED_RECORDINGS, '已删除 $1 条录音 ($2)');
         }
@@ -5627,6 +5053,15 @@
           );
         }
       } else if (firstUpper === 'U') {
+        if (RE_USE_BANKED_RESET_LEFT.test(trimmed)) {
+          return raw.replace(RE_USE_BANKED_RESET_LEFT, '使用备用配额重置（剩余 $1 次）');
+        }
+        if (RE_COOKIES_ACTION_FOR.test(trimmed)) {
+          return raw.replace(RE_COOKIES_ACTION_FOR, '更新 $2 的 Cookie');
+        }
+        if (RE_UPLOAD_ALL_LOCAL.test(trimmed)) {
+          return raw.replace(RE_UPLOAD_ALL_LOCAL, '上传全部本地项 ($1)');
+        }
         if (RE_USING_BROWSER_SEC.test(trimmed)) {
           return raw.replace(RE_USING_BROWSER_SEC, '正在操作浏览器（$1 秒）');
         }
@@ -5650,6 +5085,9 @@
           return raw.replace(trimmed, () => formatUpdatedAtZh(mUpd[1], mUpd[2]));
         }
       } else if (firstUpper === 'V') {
+        if (RE_VERIFIED_BY.test(trimmed)) {
+          return raw.replace(RE_VERIFIED_BY, '已由 $1 验证');
+        }
         if (RE_VIEW_SIDE_QUESTIONS.test(trimmed)) {
           return raw.replace(RE_VIEW_SIDE_QUESTIONS, '查看 $1 个支线提问');
         }
@@ -5676,6 +5114,13 @@
         if (mNoPlug) return raw.replace(trimmed, () => '未找到与“' + mNoPlug[1] + '”相关的插件。');
         const mNoApp = trimmed.match(RE_NO_APPS_FOUND);
         if (mNoApp) return raw.replace(trimmed, () => '未找到与“' + mNoApp[1] + '”相关的应用。');
+        const mNoSites = trimmed.match(RE_NO_SITES_MATCH);
+        if (mNoSites) return raw.replace(trimmed, () => '未找到匹配“' + mNoSites[1] + '”的站点。');
+        const mNoConn = trimmed.match(RE_NO_CONNECTORS_MATCH);
+        if (mNoConn) return raw.replace(trimmed, () => '未找到匹配“' + mNoConn[1] + '”的连接器');
+        const mNoMcp = trimmed.match(RE_NO_MCP_SERVERS_FOUND);
+        if (mNoMcp) return raw.replace(trimmed, () => '未找到与“' + mNoMcp[1] + '”相关的 MCP 服务器');
+        if (RE_NEVER_ALLOW_APP.test(trimmed)) return raw.replace(RE_NEVER_ALLOW_APP, '从不允许 $1');
       } else if (firstUpper === 'O') {
         if (RE_ORCHESTRATOR_MODEL.test(trimmed)) {
           return raw.replace(RE_ORCHESTRATOR_MODEL, '编排器 ($1)');
@@ -5696,10 +5141,21 @@
           return raw.replace(trimmed, () => '打开 ' + innerZh);
         }
       } else if (firstUpper === 'I') {
+        if (RE_COOKIES_ACTION_FOR.test(trimmed)) {
+          return raw.replace(RE_COOKIES_ACTION_FOR, '导入 $2 的 Cookie');
+        }
         const mInvSub = trimmed.match(RE_INVOKED_SUBAGENT);
         if (mInvSub) {
           const innerZh = translateSubagentLabel(mInvSub[1]);
           return raw.replace(trimmed, () => '已调用子 Agent：' + innerZh);
+        }
+      } else if (firstUpper === 'F') {
+        if (RE_FORKED_FROM.test(trimmed)) {
+          return raw.replace(RE_FORKED_FROM, '派生自 $1');
+        }
+      } else if (firstUpper === 'K') {
+        if (RE_KEYBOARD_INPUT_FOR.test(trimmed)) {
+          return raw.replace(RE_KEYBOARD_INPUT_FOR, '$1 的键盘输入');
         }
       } else if (firstUpper === 'B') {
         const mBrTask = trimmed.match(RE_BROWSER_TASK);
@@ -5734,6 +5190,29 @@
               '%' +
               (mCtxFull[3] ? '，自上次回复后已压缩' : '')
           );
+        }
+        if (RE_CHANGES_RESTART_APP.test(trimmed)) {
+          return raw.replace(RE_CHANGES_RESTART_APP, '重启 $1 后更改生效。');
+        }
+        if (RE_COULD_NOT_IMPORT_COOKIES.test(trimmed)) {
+          return raw.replace(RE_COULD_NOT_IMPORT_COOKIES, '无法导入 $1 的 Cookie。');
+        }
+        const mVerifyApp = trimmed.match(RE_COULDNT_VERIFY_APP);
+        if (mVerifyApp) {
+          return raw.replace(
+            trimmed,
+            () =>
+              '无法通过 ' +
+              mVerifyApp[1].trim() +
+              ' 验证此应用，“允许”保持禁用——' +
+              (mVerifyApp[2] === 'retry or deny' ? '请重试或拒绝。' : '请拒绝此请求。')
+          );
+        }
+        if (RE_CONNECT_ACCOUNT_OFFLINE.test(trimmed)) {
+          return raw.replace(RE_CONNECT_ACCOUNT_OFFLINE, '连接 $1 账号，以便 Agent 在您离线时运行自动化任务。');
+        }
+        if (RE_COMPARE_MODELS_SIDE.test(trimmed)) {
+          return raw.replace(RE_COMPARE_MODELS_SIDE, '并排对比 $1 个模型的回复，择优选择最佳结果。');
         }
       } else if (firstUpper === 'Q') {
         if (
@@ -5811,6 +5290,18 @@
         if (RE_BASELINE_QUOTA_REFRESH.test(trimmed)) {
           return raw.replace(RE_BASELINE_QUOTA_REFRESH, '您套餐的基础配额将于 $1 刷新。');
         }
+        if (RE_SSH_SIGNIN_HOST.test(trimmed)) {
+          return raw.replace(RE_SSH_SIGNIN_HOST, '您正在 $1 上登录，登录状态仅保留在该机器上。');
+        }
+        if (RE_UPDATE_CONV_INTERRUPT.test(trimmed)) {
+          return raw.replace(
+            RE_UPDATE_CONV_INTERRUPT,
+            '您有 $1 个进行中的对话。更新将暂时中断它们，并在更新完成后自动恢复。'
+          );
+        }
+        if (RE_UPDATE_CONV_CANCEL.test(trimmed)) {
+          return raw.replace(RE_UPDATE_CONV_CANCEL, '您有 $1 个进行中的对话。更新将取消它们，之后需要您手动重新启动。');
+        }
       } else if (firstUpper === 'H') {
         const mHey = trimmed.match(RE_HOME_HEY_NAME);
         if (mHey) {
@@ -5836,6 +5327,15 @@
         if (mAuthCode) {
           return raw.replace(trimmed, () => mAuthCode[1].trim() + ' 的授权码');
         }
+        if (RE_MCP_ACCOUNT_USES.test(trimmed)) {
+          return raw.replace(RE_MCP_ACCOUNT_USES, '此 MCP 服务器使用的账号：$1');
+        }
+        if (RE_ALWAYS_ALLOW_APP.test(trimmed)) {
+          return raw.replace(RE_ALWAYS_ALLOW_APP, '始终允许 $1（删除或发送前仍会询问）');
+        }
+        if (RE_ALLOW_STAYS_DISABLED_UNTIL.test(trimmed)) {
+          return raw.replace(RE_ALLOW_STAYS_DISABLED_UNTIL, '在 $1 完成此应用验证前，“允许”将保持禁用。您可以等待、重试或拒绝。');
+        }
         if (trimmed.length <= 230) {
           const mAllowPlug = trimmed.match(RE_ALLOW_PLUGIN_TO);
           if (mAllowPlug) {
@@ -5856,6 +5356,14 @@
             }
           }
         }
+        if (
+          trimmed.length < 180 &&
+          !isInHeaderOrBreadcrumb(contextEl) &&
+          !RE_ALLOW_PLUGIN_TO.test(trimmed) &&
+          RE_ALLOW_ACTION_Q.test(trimmed)
+        ) {
+          return raw.replace(RE_ALLOW_ACTION_Q, (_, act) => '允许 ' + act.trim() + ' 吗？');
+        }
         const mAutoFig = trimmed.match(RE_AUTO_FIG_WORKSPACE);
         if (mAutoFig) {
           return raw.replace(
@@ -5871,6 +5379,17 @@
       }
 
       // 跨首字母动态模型提示与限额规则（长度与特征子串前置门控，防止长文本回溯与普通英语短语误伤）
+      if (trimmed.length < 220 && trimmed.includes('other agents keep working.')) {
+        if (RE_LIVE_TAB_WAITS.test(trimmed)) {
+          return raw.replace(
+            RE_LIVE_TAB_WAITS,
+            '您使用此标签页期间，$1 会暂停等待，其他 Agent 继续运行。选择“完成”即可交还控制权。'
+          );
+        }
+        if (RE_LIVE_TAB_STOPPED.test(trimmed)) {
+          return raw.replace(RE_LIVE_TAB_STOPPED, '$1 已停止，其他 Agent 继续运行。在选择“完成”前此标签页归您操作。');
+        }
+      }
       if (trimmed.length < 180 && trimmed.includes('needs you to sign in before it can be used.')) {
         const mNeedsSignIn = trimmed.match(RE_NEEDS_SIGNIN_BEFORE_USE);
         if (mNeedsSignIn) {
@@ -6255,7 +5774,8 @@
         }
         const mGotoSeq = atrim.match(RE_SWARM_GOTO_SEQ);
         if (mGotoSeq) {
-          return '跳至 #' + mGotoSeq[1] + (mGotoSeq[2] ? '（' + mGotoSeq[2].trim() + '）' : '');
+          if (mGotoSeq[2]) return '跳至讨论板 #' + mGotoSeq[1];
+          return '跳至 #' + mGotoSeq[1] + (mGotoSeq[3] ? '（' + mGotoSeq[3].trim() + '）' : '');
         }
         const mHiveAgent = atrim.match(RE_SWARM_HIVE_AGENT_TIP);
         if (mHiveAgent) {
@@ -6300,6 +5820,34 @@
         /^Stop\s+(.+)$/i.test(atrim)
       ) {
         return '停止 ' + atrim.replace(/^Stop\s+/i, '');
+      }
+      const mColorPicker = atrim.match(RE_COLOR_PICKER_LABEL);
+      if (mColorPicker) {
+        const lbl = mColorPicker[1].trim();
+        const lblZh = dictLookup(lbl) || lbl;
+        if (lblZh.endsWith('色')) return lblZh + '选择器';
+        return lblZh + (/[A-Za-z0-9]$/.test(lblZh) ? ' 颜色选择器' : '颜色选择器');
+      }
+      if (el && el.getAttribute) {
+        const tid = el.getAttribute('data-testid') || '';
+        if (tid === 'folder-trust-btn' && /^Trust\s+(.+)$/.test(atrim)) {
+          return '信任 ' + atrim.slice(6);
+        }
+        if (tid === 'folder-untrust-btn' && /^Untrust\s+(.+)$/.test(atrim)) {
+          return '取消信任 ' + atrim.slice(8);
+        }
+        if (tid.startsWith('computer-app-policy-select-') && RE_PERM_FOR_APP.test(atrim)) {
+          return atrim.replace(RE_PERM_FOR_APP, '$1 的权限');
+        }
+        if (tid === 'automation-restart' && /^Restart\s+(.+)$/.test(atrim)) {
+          return '重启 ' + atrim.slice(8);
+        }
+        if (
+          (tid === 'sidecar-enable-toggle' || tid === 'cloud-trigger-enable-toggle' || tid === 'sidecar-detail-enable-toggle') &&
+          /^(Pause|Resume)\s+(.+)$/.test(atrim)
+        ) {
+          return (atrim.startsWith('Pause') ? '暂停 ' : '恢复 ') + atrim.replace(/^(?:Pause|Resume)\s+/, '');
+        }
       }
       return computeTextTranslation(atrim, el);
     }
@@ -9417,7 +8965,7 @@
       };
 
       const OWN_TOKEN_SEL =
-        '[data-ag-token-ui], [data-ag-metrics-pill], #ag-live-metrics-pill, #ag-live-metrics-tooltip, [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui]';
+        '[data-ag-token-ui], [data-ag-metrics-pill], #ag-live-metrics-pill, #ag-live-metrics-tooltip, [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], #ag-ext-cli-tooltip, [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui]';
       const isOwnTokenNode = (n) =>
         n instanceof Element && (Boolean(n.id?.startsWith('ag-')) || Boolean(n.closest?.(OWN_TOKEN_SEL)));
       function isOwnTokenMutation(m) {
@@ -9439,7 +8987,7 @@
       }
 
       const MODAL_FAST_SKIP_SEL =
-        '[data-ag-native-settings-scroll="1"], [data-markdown-root], [data-testid="conversation-view"], [id="antigravity.agentSidePanelInputBox"], .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, [data-ag-token-ui], [data-ag-metrics-pill], #ag-live-metrics-pill, #ag-live-metrics-tooltip, [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui]';
+        '[data-ag-native-settings-scroll="1"], [data-markdown-root], [data-testid="conversation-view"], [id="antigravity.agentSidePanelInputBox"], .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, [data-ag-token-ui], [data-ag-metrics-pill], #ag-live-metrics-pill, #ag-live-metrics-tooltip, [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], #ag-ext-cli-tooltip, [data-ag-plugin-ui], [data-ag-sb-ui], [data-ag-quota-ui]';
       const MODAL_RELEVANT_SEL =
         '.settings-modal-container, .settings-modal-backdrop, [data-testid="settings-sidebar"], [role="dialog"]';
 
@@ -9865,7 +9413,7 @@
 
       function resolveChatImageTarget(target) {
         const img = target?.closest?.('img');
-        if (!img || img.closest('[aria-hidden="true"], .inline-pill, [data-ag-metrics-pill], #ag-live-metrics-pill')) return null;
+        if (!img || img.closest('[aria-hidden="true"], .inline-pill, [data-ag-metrics-pill], #ag-live-metrics-pill, [data-ag-ext-cli-pill]')) return null;
         const rawSrc = String(img.currentSrc || img.getAttribute('src') || '').trim();
         if (!rawSrc) return null;
         if (img.closest('button, [role="button"], summary, select')) {
@@ -10542,7 +10090,7 @@
         let editable = target.closest(EDITABLE_SEL);
         if (!editable) {
           const composer = target.closest(COMPOSER_SEL);
-          if (composer && !target.closest('button, [role="button"], a, [data-ag-metrics-pill], #ag-live-metrics-pill')) {
+          if (composer && !target.closest('button, [role="button"], a, [data-ag-metrics-pill], #ag-live-metrics-pill, [data-ag-ext-cli-pill]')) {
             editable = composer.querySelector('[data-lexical-editor="true"], [contenteditable="true"], textarea');
           }
         }

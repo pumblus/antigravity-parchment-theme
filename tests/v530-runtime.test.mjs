@@ -67,21 +67,23 @@ test('v530 runtime Markdown UI metadata translates without touching prose, code 
   assert.equal(await page.locator('#link').getAttribute('aria-label'),key);
   assert.equal(await page.locator('#copy').getAttribute('title'),'View 2 side questions');
 });
-test('v530 runtime metrics accepts dynamic context/stream/subagent payload and isolates conversation switches', async t => {
+test('v530 runtime metrics accepts dynamic perf payload for native popover and isolates conversation switches', async t => {
   const id='11111111-1111-4111-8111-111111111111';
-  const {page,inject}=await fixture(t, '<div id="antigravity.agentSidePanelInputBox"><div class="agy-composer-footer flex w-full items-center justify-between"><div><button data-testid="model-selector-trigger">Model</button></div><div><button data-testid="send-button">Send</button></div></div></div>', '/c/'+id);
+  const {page,inject}=await fixture(t, '<div id="antigravity.agentSidePanelInputBox"><div class="agy-composer-footer flex w-full items-center justify-between"><div><button data-testid="model-selector-trigger">Model</button></div><div><button id="ctx-btn" data-testid="context-usage-indicator">ctx</button><button data-testid="send-button">Send</button></div></div></div>', '/c/'+id);
   await inject({modules:{metrics:true,deadlockHealer:false,zoomShortcuts:false}});
-  await page.evaluate(id=>window.__ag_render_metrics({hasData:true,cascadeId:id,inlineHtml:'Ctx 128k/1M <span class="ag-sub-badge">Sub 2</span>',tooltipHtml:'<div>Stream 80% · subagent 2</div>'}),id);
-  assert.match(await page.locator('#ag-live-metrics-text').textContent(),/Ctx 128k\/1M.*Sub 2/);
-  await page.locator('#ag-live-metrics-pill').hover();
-  assert.match(await page.locator('#ag-live-metrics-tooltip').textContent(),/Stream 80%/);
-  await page.evaluate(()=>window.__ag_render_metrics({hasData:true,cascadeId:'different',inlineHtml:'stale',tooltipHtml:'stale'}));
-  assert.equal(await page.locator('#ag-live-metrics-pill').evaluate(el=>el.style.display),'inline-flex');
-  assert.match(await page.locator('#ag-live-metrics-text').textContent(),/Ctx 128k\/1M.*Sub 2/);
-  await page.evaluate(()=>{ window.__ag_metrics_raf=requestAnimationFrame(()=>window.__ag_ensure_metrics_pill_fn?.(true)); });
+  await page.evaluate(id=>{
+    window.__ag_render_metrics({hasData:true,cascadeId:id,perf:{tps:88.5,ttftSec:0.7,totalSec:2.3,cachePct:84,sessionCachePct:80}});
+    const portal=document.createElement('div');
+    portal.innerHTML='<div data-popover-popup=""><div class="max-h-96"><div data-testid="context-usage-panel">Context Window</div></div></div>';
+    document.body.appendChild(portal);
+  },id);
+  await page.waitForSelector('[data-ag-native-ctx-ext="1"]');
+  assert.match(await page.locator('[data-ag-native-ctx-ext="1"]').textContent(),/88\.5 tok\/s.*84%/);
+  assert.equal(await page.evaluate(()=>window.__ag_render_metrics({hasData:true,cascadeId:'different',perf:{tps:1,ttftSec:9,totalSec:9,cachePct:10,sessionCachePct:10}})),false);
+  assert.match(await page.locator('[data-ag-native-ctx-ext="1"]').textContent(),/88\.5 tok\/s.*84%/);
   await inject({enabled:false});
   await page.waitForTimeout(100);
-  assert.equal(await page.locator('#ag-live-metrics-pill').count(),0);
+  assert.equal(await page.locator('[data-ag-native-ctx-ext="1"]').count(),0);
   assert.equal(await page.evaluate(()=>window.__ag_render_metrics),null);
 });
 

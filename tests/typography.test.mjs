@@ -177,10 +177,18 @@ for (const mode of ['light', 'dark']) {
       <div contenteditable="true"><code id="code-in-editable">const a = 1;</code></div>
       <div class="monaco-editor"><textarea id="monaco-textarea"></textarea></div>
       <div class="xterm"><textarea id="xterm-textarea"></textarea></div>
-      <div id="ag-live-metrics-pill"><span id="ag-live-metrics-text">68 tok/s · 0.4s</span></div>
-      <div id="ag-live-metrics-tooltip">
-        <div class="ag-tt-hdr" id="tt-hdr">实时会话遥测</div>
-        <div class="ag-tt-row"><span class="ag-tt-lbl" id="tt-lbl">生成速度</span><span class="ag-tt-val" id="tt-val">68.2 tok/s</span></div>
+      <div class="ag-native-perf-sec" id="native-perf-sec">
+        <div class="ag-np-hdr" id="np-hdr">性能</div>
+        <div class="ag-np-row">
+          <span class="ag-np-lbl" id="np-lbl">生成速度</span>
+          <span class="ag-np-right"><span class="ag-np-val" id="np-val">68.2 tok/s</span></span>
+          <span class="ag-np-sub" id="np-sub">首字 1.2s · 耗时 3.4s</span>
+        </div>
+      </div>
+      <div class="ag-ext-cli-pill" id="ext-cli-pill"><span class="ag-ext-cli-badge ag-ext-cli-running">Codex</span></div>
+      <div id="ag-ext-cli-tooltip">
+        <div class="ag-tt-hdr" id="tt-hdr">外部 CLI 任务</div>
+        <div class="ag-tt-row"><span class="ag-tt-ext-title" id="tt-lbl">Codex · 审计</span><span class="ag-tt-val" id="tt-val">运行中 · 12s</span></div>
       </div>
     </body></html>`);
     await page.addStyleTag({ content: css });
@@ -242,11 +250,12 @@ for (const mode of ['light', 'dark']) {
       assert.equal(await styleOf('thought-prose', 'letterSpacing'), 'normal');
     });
 
-    await t.test('metrics pill and tooltip are unified on Anthropic Sans with tabular numerals', async () => {
-      for (const id of ['ag-live-metrics-pill', 'ag-live-metrics-text', 'ag-live-metrics-tooltip', 'tt-hdr', 'tt-lbl', 'tt-val']) {
+    await t.test('native perf section and external CLI tooltip are unified on Anthropic Sans with tabular numerals', async () => {
+      for (const id of ['native-perf-sec', 'np-hdr', 'np-lbl', 'np-val', 'np-sub', 'ext-cli-pill', 'ag-ext-cli-tooltip', 'tt-hdr', 'tt-lbl', 'tt-val']) {
         assert.match(await family(id), fonts.sans, id);
       }
-      assert.equal(await styleOf('ag-live-metrics-pill', 'fontVariantNumeric'), 'tabular-nums');
+      assert.equal(await styleOf('np-val', 'fontVariantNumeric'), 'tabular-nums');
+      assert.equal(await styleOf('ext-cli-pill', 'fontVariantNumeric'), 'tabular-nums');
       assert.equal(await styleOf('tt-val', 'fontVariantNumeric'), 'tabular-nums');
     });
 
@@ -321,7 +330,8 @@ for (const mode of ['light', 'dark']) {
       assert.equal(await styleOf('markdown-link', 'textDecorationThickness'), '1px');
       assert.equal(await styleOf('markdown-pre', 'boxShadow'), 'none');
       assert.equal(await styleOf('user-bubble', 'boxShadow'), 'none');
-      assert.equal(await styleOf('ag-live-metrics-tooltip', 'boxShadow'), 'none');
+      assert.equal(await styleOf('native-perf-sec', 'boxShadow'), 'none');
+      assert.equal(await styleOf('ag-ext-cli-tooltip', 'boxShadow'), 'none');
 
       // Host UI border-radius & corner-shape are delegated to native AGY (--nux-*); own widgets retain B-class radii.
       assert.equal(await styleOf('modal-dialog', 'borderRadius'), '0px');
@@ -331,7 +341,7 @@ for (const mode of ['light', 'dark']) {
       assert.equal(await styleOf('dialog-card', 'borderRadius'), '0px');
       assert.equal(await styleOf('markdown-pre', 'borderRadius'), '0px');
       assert.equal(await styleOf('context-menu', 'borderRadius'), '0px');
-      assert.equal(await styleOf('ag-live-metrics-tooltip', 'borderRadius'), '10px');
+      assert.equal(await styleOf('ag-ext-cli-tooltip', 'borderRadius'), '10px');
       assert.equal(await styleOf('menu-item', 'borderRadius'), '0px');
       assert.equal(await styleOf('sidebar-row', 'borderRadius'), '0px');
       assert.equal(await styleOf('text-input', 'borderRadius'), '0px');
@@ -342,7 +352,7 @@ for (const mode of ['light', 'dark']) {
 
       const supportsContinuous = await page.evaluate(() => CSS.supports('corner-shape', 'superellipse(1.5)'));
       if (supportsContinuous) {
-        assert.equal(await styleOf('ag-live-metrics-tooltip', 'cornerShape'), 'superellipse(1.5)');
+        assert.equal(await styleOf('ag-ext-cli-tooltip', 'cornerShape'), 'superellipse(1.5)');
         for (const id of ['composer-card', 'context-menu', 'model-pill', 'send-btn']) {
           assert.ok(['superellipse(1)', 'round'].includes(await styleOf(id, 'cornerShape')));
         }
@@ -382,8 +392,8 @@ test('typography computed v530 PDF scope, ligatures, plugin headings and neutral
   body {font-variant-ligatures:no-contextual}
   </style><div class="pdf-sdk-root" id="pdf"><span>PDF</span></div>
   <h2 class="swarm-title" id="heading">Title</h2><code><strong id="code-heading">Code</strong></code>
-  <div id="ag-live-metrics-pill"><span class="ag-sub-badge" id="badge">+2 sub</span></div>
-  <div id="ag-live-metrics-tooltip">Metrics</div></body></html>`);
+  <div class="ag-native-perf-sec" id="perf-sec"><span class="ag-np-val" id="perf-val">90 tok/s</span></div>
+  <div id="ag-ext-cli-tooltip">External CLI</div></body></html>`);
   await page.addStyleTag({ content: css });
   const get = (id, prop) => page.locator('#' + id).evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop).trim(), prop);
   assert.match(await get('pdf','--sdk-font-family'), /Anthropic Sans/);
@@ -392,11 +402,11 @@ test('typography computed v530 PDF scope, ligatures, plugin headings and neutral
   assert.equal(await get('pdf','--agy-gsf-fvs'), 'normal');
   assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).fontVariantLigatures), 'normal');
   assert.equal(await get('heading','font-variation-settings'), 'normal');
-  assert.equal(await get('badge','background-color'), 'rgb(227, 218, 204)');
-  assert.equal(await get('ag-live-metrics-tooltip','position'), 'fixed');
-  assert.equal(await get('ag-live-metrics-tooltip','box-shadow'), 'none');
+  assert.equal(await get('perf-sec','box-shadow'), 'none');
+  assert.equal(await get('ag-ext-cli-tooltip','position'), 'fixed');
+  assert.equal(await get('ag-ext-cli-tooltip','box-shadow'), 'none');
   await page.locator('body').evaluate(el => el.classList.add('dark'));
-  assert.equal(await get('badge','background-color'), 'rgb(42, 41, 38)');
+  assert.equal(await get('perf-val','color'), 'rgb(250, 249, 245)');
   assert.equal(await get('code-heading','font-variation-settings'), 'normal');
   await page.locator('body').evaluate(el => el.removeAttribute('data-agy-font'));
   assert.equal(await get('pdf','--sdk-font-family'), 'Arial', 'SDK variables are not global when patch font scope is absent');

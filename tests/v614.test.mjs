@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const daemonSrc = fs.readFileSync(path.join(ROOT, 'core', 'daemon.mjs'), 'utf8');
@@ -212,4 +215,90 @@ test('v614 upstream fusion removes home data-ag-page-type flip, drops beforeCard
   assert.match(runtimeSrc, /\[data-agy-ext-root\]/);
   assert.match(daemonSrc, /function getAmarkPluginBundleState/);
   assert.match(daemonSrc, /tokenPricing/);
+});
+
+test('v614 runtime real Chrome DOM: external CLI badge is decoupled from metrics, takes 0 DOM when idle, appears transiently for active/recent tasks with hover summary, and disappears on expiry', async (t) => {
+  const { chromium } = require('playwright');
+  const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROMIUM_PATH || (fs.existsSync(chromePath) ? chromePath : undefined)
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+  t.after(() => page.close());
+
+  await page.route('**/*', (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html><body data-agy-theme="1">
+        <div id="antigravity.agentSidePanelInputBox" style="width:640px;margin:280px auto 0;">
+          <div class="agy-composer-footer" style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;align-items:center;gap:6px;"><button data-testid="model-selector-trigger">Gemini 4 Neon</button></div>
+            <div><button data-testid="send-button">Send</button></div>
+          </div>
+        </div>
+      </body></html>`
+    })
+  );
+  await page.goto('http://fixture.invalid/');
+
+  const bootPayload = {
+    version: '20261205-v6.1.7-eric.2',
+    platform: 'darwin',
+    enabled: true,
+    preset: 'high-contrast',
+    installedLocale: 'zh-CN',
+    cssText: themeCss,
+    i18nDict: {},
+    externalCliState: { activeCount: 0, workers: [], sig: 'empty' },
+    // Explicitly disable modules.metrics to prove externalCliStatus is decoupled
+    modules: { theme: true, i18n: true, metrics: false, quota: false, externalCliStatus: true, tokenAnalytics: false, deadlockHealer: false, zoomShortcuts: false }
+  };
+  await page.evaluate(
+    ({ src, payload }) => {
+      const fn = new Function(src.replace('__AG_BOOT_PAYLOAD__', () => JSON.stringify(payload)));
+      fn();
+    },
+    { src: runtimeSrc, payload: bootPayload }
+  );
+
+  // 1) Idle: strictly 0 DOM footprint
+  assert.equal(await page.locator('[data-ag-ext-cli-pill="1"]').count(), 0);
+  assert.equal(await page.locator('#ag-ext-cli-tooltip').count(), 0);
+  assert.equal(await page.locator('#ag-live-metrics-pill, .ag-live-metrics-pill').count(), 0);
+
+  // 2) Active tasks arrive -> transient pill mounts + hover tooltip shows up to 4 summaries
+  await page.evaluate(() => {
+    window.__ag_render_ext_cli({
+      activeCount: 2,
+      sig: 'run-2',
+      workers: [
+        { sessionId: 'c1', engine: 'codex', role: '硬账审计', mode: 'read-only', status: 'running', phase: 'tool', durationMs: 35000, toolCalls: 2, filesChangedCount: 1, inputTokens: 1000, cacheReadTokens: 500, outputTokens: 200, lastActivity: 'Running: npm test' },
+        { sessionId: 'c2', engine: 'claude', role: '红队审查', mode: 'read-only', status: 'running', phase: 'thinking', durationMs: 12000, toolCalls: 0, filesChangedCount: 0, lastActivity: 'Analyzing diff' }
+      ]
+    });
+  });
+  assert.equal(await page.locator('[data-ag-ext-cli-pill="1"]').count(), 1);
+  assert.equal(await page.locator('[data-ag-ext-cli-pill="1"]').textContent(), 'CLI 2');
+
+  await page.locator('[data-ag-ext-cli-pill="1"]').hover();
+  await page.waitForFunction(() => document.getElementById('ag-ext-cli-tooltip')?.getAttribute('data-visible') === '1');
+  const ttInfo = await page.evaluate(() => {
+    const tt = document.getElementById('ag-ext-cli-tooltip');
+    return { text: tt.textContent, shadow: getComputedStyle(tt).boxShadow };
+  });
+  assert.match(ttInfo.text, /外部 CLI 任务/);
+  assert.match(ttInfo.text, /Codex · 硬账审计/);
+  assert.match(ttInfo.text, /Claude · 红队审查/);
+  assert.equal(ttInfo.shadow, 'none');
+
+  // 3) Live EN switch updates open external CLI tooltip
+  await page.evaluate(() => window.__ag_set_host_ui_lang('en'));
+  assert.match(await page.locator('#ag-ext-cli-tooltip').textContent(), /External CLI.*2 running/);
+
+  // 4) Tasks expire / clear -> returns to 0 DOM footprint
+  await page.evaluate(() => window.__ag_render_ext_cli({ activeCount: 0, workers: [], sig: 'empty' }));
+  assert.equal(await page.locator('[data-ag-ext-cli-pill="1"]').count(), 0);
+  assert.equal(await page.locator('#ag-ext-cli-tooltip').count(), 0);
 });
