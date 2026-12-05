@@ -1659,7 +1659,7 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
 }
 
 .ag-native-perf-sec .ag-np-lbl {
-  color: var(--ag-tt-muted) !important;
+  color: var(--ag-tt-fg) !important;
   font-family: inherit !important;
   font-size: var(--text-sm, 12px) !important;
   line-height: var(--text-sm--line-height, calc(1 / 0.75)) !important;

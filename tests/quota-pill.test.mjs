@@ -352,6 +352,8 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
       perfHdr: pickTypo(sec.querySelector('.ag-np-hdr')),
       usageLbl: pickTypo(document.getElementById('mock-usage-lbl')),
       perfLbl: pickTypo(sec.querySelector('[data-ag-np-row="speed"] .ag-np-lbl')),
+      perfCacheLbl: pickTypo(sec.querySelector('[data-ag-np-row="cache"] .ag-np-lbl')),
+      bodyFgColor: getComputedStyle(document.body).color,
       usageVal: pickTypo(document.getElementById('mock-usage-val')),
       perfSpeedVal: pickTypo(sec.querySelector('[data-ag-np-row="speed"] .ag-np-val')),
       perfCacheVal: pickTypo(sec.querySelector('[data-ag-np-row="cache"] .ag-np-val')),
@@ -377,9 +379,15 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
   assert.equal(Math.round(stateA.perfRingRect.right), Math.round(stateA.usageRingRect.right), 'perf ring right edge must align vertically with usage ring');
   for (const prop of ['fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'color', 'left']) {
     assert.equal(stateA.perfHdr[prop], stateA.usageHdr[prop], `header ${prop} must match Usage`);
-    assert.equal(stateA.perfLbl[prop], stateA.usageLbl[prop], `row label ${prop} must match Weekly limit`);
     assert.equal(stateA.perfSub[prop], stateA.usageSub[prop], `subtext ${prop} must match Resets subtext`);
   }
+  for (const prop of ['fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'left']) {
+    assert.equal(stateA.perfLbl[prop], stateA.usageLbl[prop], `speed row label ${prop} must match Usage row`);
+    assert.equal(stateA.perfCacheLbl[prop], stateA.usageLbl[prop], `cache row label ${prop} must match Usage row`);
+  }
+  assert.equal(stateA.perfLbl.color, 'rgb(20, 20, 19)', 'light speed row label must use primary foreground #141413');
+  assert.equal(stateA.perfCacheLbl.color, 'rgb(20, 20, 19)', 'light cache row label must use primary foreground #141413');
+  assert.equal(stateA.perfLbl.color, stateA.bodyFgColor, 'row label color must match primary foreground');
   for (const prop of ['fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'color']) {
     assert.equal(stateA.perfSpeedVal[prop], stateA.usageVal[prop], `speed value ${prop} must match Usage value`);
     assert.equal(stateA.perfCacheVal[prop], stateA.usageVal[prop], `healthy cache value ${prop} must stay neutral muted like Usage value`);
@@ -443,16 +451,22 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
     const sec = document.querySelector('[data-ag-native-ctx-ext="1"]');
     const fill = sec.querySelector('.ag-np-ring-fill');
     const val = sec.querySelector('[data-ag-np-row="cache"] .ag-np-val');
+    const speedLbl = sec.querySelector('[data-ag-np-row="speed"] .ag-np-lbl');
+    const cacheLbl = sec.querySelector('[data-ag-np-row="cache"] .ag-np-lbl');
     return {
       text: sec.textContent,
       tone: fill?.getAttribute('data-ag-cache-tone'),
       stroke: fill ? getComputedStyle(fill).stroke : '',
-      valColor: val ? getComputedStyle(val).color : ''
+      valColor: val ? getComputedStyle(val).color : '',
+      speedLblColor: speedLbl ? getComputedStyle(speedLbl).color : '',
+      cacheLblColor: cacheLbl ? getComputedStyle(cacheLbl).color : ''
     };
   });
   assert.equal(darkCrit.tone, 'crit');
   assert.equal(darkCrit.stroke, 'rgb(203, 61, 61)'); // #cb3d3d matches AGY dark:stroke-red-600
   assert.equal(darkCrit.valColor, 'rgb(217, 96, 85)'); // --error #D96055 dark crit text
+  assert.equal(darkCrit.speedLblColor, 'rgb(250, 249, 245)', 'dark speed row label must adapt to primary foreground #FAF9F5');
+  assert.equal(darkCrit.cacheLblColor, 'rgb(250, 249, 245)', 'dark cache row label must adapt to primary foreground #FAF9F5');
 
   await page.evaluate(() => window.__ag_set_host_ui_lang('en'));
   const enText = await page.locator('[data-ag-native-ctx-ext="1"]').textContent();
