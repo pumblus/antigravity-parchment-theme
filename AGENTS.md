@@ -2,7 +2,7 @@
 
 macOS-only personal fork (`antigravity-parchment-theme`) of `Anarcadia/chuanban-antigravity-theme-patch` providing an Anthropic parchment/slate-dark theme, Chinese i18n, metrics/quota UI, and AGY native Plugin Sidecar hosting for Antigravity 2.38.0 (compatible with 2.36.0+).
 
-Role split: this `AGENTS.md` governs developing and maintaining the repo (`core/*`, `install.mjs`, `tests/`); for end-user installation or `user/` customization, follow [SKILL.md](SKILL.md). Shared engineering skills and tracker/domain docs live in `../dev-home/`.
+Role split: this `AGENTS.md` governs developing and maintaining the repo (`core/*`, `install.mjs`, `tests/`); for end-user installation or `user/` customization, follow [SKILL.md](SKILL.md). Shared engineering skills and domain docs live in `../dev-home/`.
 
 ## Toolchain & Verification
 
@@ -16,7 +16,7 @@ Role split: this `AGENTS.md` governs developing and maintaining the repo (`core/
 - **Visual/CSS invariants, i18n zero-collision rules, & excluded upstream scope** → read [docs/agents/conventions.md](docs/agents/conventions.md) and [anthropic-design/DESIGN.md](anthropic-design/DESIGN.md).
 - **Per-release upstream fusion diffs & verification history** → read [FORK.md](FORK.md).
 - **End-user deployment, `doctor`/`verify`, & `user/` overrides** → read [SKILL.md](SKILL.md).
-- **GitHub issues, triage labels, & ADR conventions** → read `../dev-home/docs/issue-tracker.md`, `../dev-home/docs/triage-labels.md`, and `../dev-home/docs/domain.md`.
+- **ADR & domain conventions** → read `../dev-home/docs/domain.md`.
 
 ## Guardrails
 
