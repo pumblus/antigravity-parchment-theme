@@ -406,7 +406,7 @@ test('typography computed v530 PDF scope, ligatures, plugin headings and neutral
   assert.equal(await get('ag-ext-cli-tooltip','position'), 'fixed');
   assert.equal(await get('ag-ext-cli-tooltip','box-shadow'), 'none');
   await page.locator('body').evaluate(el => el.classList.add('dark'));
-  assert.equal(await get('perf-val','color'), 'rgb(250, 249, 245)');
+  assert.equal(await get('perf-val','color'), 'rgb(176, 174, 165)');
   assert.equal(await get('code-heading','font-variation-settings'), 'normal');
   await page.locator('body').evaluate(el => el.removeAttribute('data-agy-font'));
   assert.equal(await get('pdf','--sdk-font-family'), 'Arial', 'SDK variables are not global when patch font scope is absent');

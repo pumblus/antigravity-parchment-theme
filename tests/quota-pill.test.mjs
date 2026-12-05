@@ -132,8 +132,49 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
     route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!doctype html><html><head><title>Antigravity</title><style>
+        :root {
+          --spacing: 0.25rem;
+          --text-sm: calc(0.75rem * var(--app-font-scale, 1) + var(--app-mobile-font-offset, 0rem));
+          --text-sm--line-height: calc(1 / 0.75);
+          --color-green-500: #63984f;
+          --color-green-600: #4e7c3d;
+          --color-yellow-500: #f0b100;
+          --color-yellow-600: #d08700;
+          --color-red-500: #de5555;
+          --color-red-600: #cb3d3d;
+        }
+        *, ::before, ::after { box-sizing: border-box; }
         .max-h-96 { max-height: 384px; overflow-y: auto; }
         .w-80 { width: 320px; }
+        .w-full { width: 100%; }
+        .flex { display: flex; }
+        .flex-col { flex-direction: column; }
+        .grid { display: grid; }
+        .grid-cols-usage { grid-template-columns: minmax(0, 1fr) auto; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .justify-end { justify-content: flex-end; }
+        .gap-px { gap: 1px; }
+        .gap-1 { gap: calc(var(--spacing) * 1); }
+        .gap-1\\.5 { gap: calc(var(--spacing) * 1.5); }
+        .gap-x-3 { column-gap: calc(var(--spacing) * 3); }
+        .px-1 { padding-inline: calc(var(--spacing) * 1); }
+        .py-2 { padding-block: calc(var(--spacing) * 2); }
+        .px-2 { padding-inline: calc(var(--spacing) * 2); }
+        .py-1 { padding-block: calc(var(--spacing) * 1); }
+        .pb-1 { padding-bottom: calc(var(--spacing) * 1); }
+        .p-3 { padding: calc(var(--spacing) * 3); }
+        .text-sm { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+        .font-medium { font-weight: var(--font-weight-medium, 500); }
+        .text-muted-foreground { color: var(--muted-foreground); }
+        .border-t { border-top-width: 1px; border-top-style: solid; }
+        .border-border { border-color: var(--border); }
+        .col-span-2 { grid-column: span 2 / span 2; }
+        .w-4 { width: calc(var(--spacing) * 4); }
+        .h-4 { height: calc(var(--spacing) * 4); }
+        .rounded-full { border-radius: 9999px; }
+        .stroke-green-500 { stroke: var(--color-green-500); }
+        .dark .dark\\:stroke-green-600 { stroke: var(--color-green-600); }
       </style></head><body data-agy-theme="1">
         <section data-pane-id="pane-a" data-testid="conversation-view" data-cascade-id="${cidA}">
           <div id="antigravity.agentSidePanelInputBox" style="width: 560px;">
@@ -197,7 +238,25 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
           <div data-testid="context-usage-panel" class="flex flex-col gap-2 p-3 text-sm">
             <div>Context Window</div><div>42% used</div>
           </div>
-          ${withQuota ? '<div id="mock-quota-wrap" class="border-t border-border px-1 py-2"><div data-testid="model-quota-panel">Usage</div></div>' : ''}
+          ${withQuota ? `<div id="mock-quota-wrap" class="border-t border-border px-1 py-2">
+            <div data-testid="model-quota-panel" class="flex flex-col">
+              <div id="mock-usage-hdr" class="flex items-center justify-between px-2 pb-1 text-sm font-medium text-muted-foreground"><span>用量</span></div>
+              <div class="flex flex-col gap-1">
+                <div class="flex flex-col gap-px">
+                  <div id="mock-usage-row" class="grid grid-cols-usage items-center gap-x-3 px-2 py-1 text-sm">
+                    <span id="mock-usage-lbl" class="text-muted-foreground">每周限额</span>
+                    <span class="flex items-center justify-end gap-1.5">
+                      <span id="mock-usage-val" class="text-muted-foreground">39% 剩余</span>
+                      <div id="mock-usage-ring" class="rounded-full flex items-center w-4 h-4">
+                        <svg viewBox="0 0 32 32" class="w-4 h-4"><circle data-testid="quota-progress-circle" cx="16" cy="16" r="13" fill="transparent" class="stroke-green-500 dark:stroke-green-600" stroke-width="4"/></svg>
+                      </div>
+                    </span>
+                    <span id="mock-usage-sub" class="col-span-2 text-muted-foreground">2 天 20 小时后重置</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>` : ''}
         </div>
       </div>`;
       document.body.appendChild(portal);
@@ -259,6 +318,20 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
     const sec = scroll.querySelector('[data-ag-native-ctx-ext="1"]');
     const children = Array.from(scroll.children);
     const fill = sec.querySelector('.ag-np-ring-fill');
+    const usageRing = document.querySelector('[data-testid="quota-progress-circle"]');
+    const pickTypo = (el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return {
+        fontFamily: cs.fontFamily,
+        fontSize: cs.fontSize,
+        lineHeight: cs.lineHeight,
+        fontWeight: cs.fontWeight,
+        color: cs.color,
+        left: Math.round(r.left),
+        right: Math.round(r.right)
+      };
+    };
     return {
       count: document.querySelectorAll('[data-ag-native-ctx-ext="1"]').length,
       isLastChild: children[children.length - 1] === sec,
@@ -272,6 +345,18 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
       text: sec.textContent,
       fillTone: fill?.getAttribute('data-ag-cache-tone'),
       fillStroke: fill ? getComputedStyle(fill).stroke : '',
+      usageRingStroke: usageRing ? getComputedStyle(usageRing).stroke : '',
+      usageRingRect: document.getElementById('mock-usage-ring').getBoundingClientRect(),
+      perfRingRect: sec.querySelector('.ag-np-ring').getBoundingClientRect(),
+      usageHdr: pickTypo(document.getElementById('mock-usage-hdr')),
+      perfHdr: pickTypo(sec.querySelector('.ag-np-hdr')),
+      usageLbl: pickTypo(document.getElementById('mock-usage-lbl')),
+      perfLbl: pickTypo(sec.querySelector('[data-ag-np-row="speed"] .ag-np-lbl')),
+      usageVal: pickTypo(document.getElementById('mock-usage-val')),
+      perfSpeedVal: pickTypo(sec.querySelector('[data-ag-np-row="speed"] .ag-np-val')),
+      perfCacheVal: pickTypo(sec.querySelector('[data-ag-np-row="cache"] .ag-np-val')),
+      usageSub: pickTypo(document.getElementById('mock-usage-sub')),
+      perfSub: pickTypo(sec.querySelector('[data-ag-np-row="speed"] .ag-np-sub')),
       boxShadow: getComputedStyle(sec).boxShadow
     };
   });
@@ -286,7 +371,21 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
   assert.match(stateA.text, /生成速度.*128\.4 tok\/s.*首字 1\.2s · 耗时 4\.5s/);
   assert.match(stateA.text, /缓存命中.*86%.*会话均 91%/);
   assert.equal(stateA.fillTone, 'good');
-  assert.equal(stateA.fillStroke, 'rgb(47, 111, 78)'); // #2F6F4E light good
+  assert.equal(stateA.fillStroke, 'rgb(99, 152, 79)'); // #63984f matches AGY stroke-green-500
+  assert.equal(stateA.fillStroke, stateA.usageRingStroke, 'healthy perf ring stroke must exactly match official quota-progress-circle');
+  assert.equal(Math.round(stateA.perfRingRect.width), Math.round(stateA.usageRingRect.width));
+  assert.equal(Math.round(stateA.perfRingRect.right), Math.round(stateA.usageRingRect.right), 'perf ring right edge must align vertically with usage ring');
+  for (const prop of ['fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'color', 'left']) {
+    assert.equal(stateA.perfHdr[prop], stateA.usageHdr[prop], `header ${prop} must match Usage`);
+    assert.equal(stateA.perfLbl[prop], stateA.usageLbl[prop], `row label ${prop} must match Weekly limit`);
+    assert.equal(stateA.perfSub[prop], stateA.usageSub[prop], `subtext ${prop} must match Resets subtext`);
+  }
+  for (const prop of ['fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'color']) {
+    assert.equal(stateA.perfSpeedVal[prop], stateA.usageVal[prop], `speed value ${prop} must match Usage value`);
+    assert.equal(stateA.perfCacheVal[prop], stateA.usageVal[prop], `healthy cache value ${prop} must stay neutral muted like Usage value`);
+  }
+  assert.equal(stateA.perfHdr.fontSize, '12px');
+  assert.equal(stateA.perfHdr.lineHeight, '16px');
   assert.equal(stateA.boxShadow, 'none');
 
   // 3) Simulate React asynchronously appending another sibling inside scroll container -> tail observer moves perf back to end without duplicating
@@ -311,11 +410,13 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
   const stateB = await page.evaluate(() => {
     const sec = document.querySelector('[data-ag-native-ctx-ext="1"]');
     const fill = sec.querySelector('.ag-np-ring-fill');
+    const val = sec.querySelector('[data-ag-np-row="cache"] .ag-np-val');
     return {
       cid: sec.getAttribute('data-ag-cascade-id'),
       text: sec.textContent,
       tone: fill?.getAttribute('data-ag-cache-tone'),
-      stroke: fill ? getComputedStyle(fill).stroke : ''
+      stroke: fill ? getComputedStyle(fill).stroke : '',
+      valColor: val ? getComputedStyle(val).color : ''
     };
   });
   assert.equal(stateB.cid, cidB);
@@ -323,7 +424,8 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
   assert.match(stateB.text, /首字 0\.9s/);
   assert.doesNotMatch(stateB.text, /耗时/);
   assert.equal(stateB.tone, 'warn');
-  assert.equal(stateB.stroke, 'rgb(159, 107, 25)'); // #9F6B19 light warn
+  assert.equal(stateB.stroke, 'rgb(240, 177, 0)'); // #f0b100 matches AGY stroke-yellow-500
+  assert.equal(stateB.valColor, 'rgb(159, 107, 25)'); // --warning #9F6B19 light warn text
 
   // 5) Live update to low cache (<50% crit) + Dark Slate theme color verification + EN live switch
   await page.evaluate((b) => {
@@ -340,14 +442,17 @@ test('runtime injects Style-1 Performance section into native AGY 2.38.0 context
   const darkCrit = await page.evaluate(() => {
     const sec = document.querySelector('[data-ag-native-ctx-ext="1"]');
     const fill = sec.querySelector('.ag-np-ring-fill');
+    const val = sec.querySelector('[data-ag-np-row="cache"] .ag-np-val');
     return {
       text: sec.textContent,
       tone: fill?.getAttribute('data-ag-cache-tone'),
-      stroke: fill ? getComputedStyle(fill).stroke : ''
+      stroke: fill ? getComputedStyle(fill).stroke : '',
+      valColor: val ? getComputedStyle(val).color : ''
     };
   });
   assert.equal(darkCrit.tone, 'crit');
-  assert.equal(darkCrit.stroke, 'rgb(217, 96, 85)'); // #D96055 dark crit
+  assert.equal(darkCrit.stroke, 'rgb(203, 61, 61)'); // #cb3d3d matches AGY dark:stroke-red-600
+  assert.equal(darkCrit.valColor, 'rgb(217, 96, 85)'); // --error #D96055 dark crit text
 
   await page.evaluate(() => window.__ag_set_host_ui_lang('en'));
   const enText = await page.locator('[data-ag-native-ctx-ext="1"]').textContent();

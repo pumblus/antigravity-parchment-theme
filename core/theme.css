@@ -885,6 +885,12 @@ button, [role="button"], select {
   color: var(--ag-menu-header-fg, #3D3D3A) !important;
 }
 
+/* 主题启用时同步 .agy-overlay 内性能分区的次级字重与字距，与上方官方 Usage 区块的 .text-muted-foreground 保持一致 */
+.agy-overlay .ag-native-perf-sec {
+  --ag-np-muted-weight: 500;
+  --ag-np-muted-ls: -0.005em;
+}
+
 /* 清除官方拟物按钮（如「+ 新建对话」.agy-sidebar-raised 与 [data-slot="toggle-group"] > button[data-pressed]）硬编码的 inset 0 1px 0 纯白顶边高光与阴影 */
 body[data-agy-theme] .agy-sidebar-raised,
 .agy-sidebar-raised,
@@ -1575,10 +1581,16 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
   --ag-tt-good: #2F6F4E;
   --ag-tt-warn: #9F6B19;
   --ag-tt-crit: #B84239;
-  --ag-np-ring-track: rgba(115, 114, 108, 0.34);
+  --ag-np-muted-weight: var(--font-weight-normal, 400);
+  --ag-np-muted-ls: normal;
+  --ag-np-ring-bg: color-mix(in oklab, var(--muted, #F0EEE6) 20%, transparent);
+  --ag-np-ring-track: var(--muted-foreground, #73726C);
+  --ag-np-ring-good: var(--color-green-500, #63984f);
+  --ag-np-ring-warn: var(--color-yellow-500, #f0b100);
+  --ag-np-ring-crit: var(--color-red-500, #de5555);
 }
 
-:is(html[data-ag-theme-mode="dark"], html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) {
+:is(html[data-ag-theme-mode="dark"], html[data-ag-theme-mode="dark"] body, html.dark, body.dark, body.theme-dark) {
   --ag-pill-fg: var(--muted-foreground, #B0AEA5);
   --ag-pill-hover-fg: var(--foreground, #FAF9F5);
   --ag-pill-border: var(--border, #3D3D3A);
@@ -1588,7 +1600,11 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
   --ag-tt-good: #6BBF8E;
   --ag-tt-warn: #D9A441;
   --ag-tt-crit: #D96055;
-  --ag-np-ring-track: rgba(176, 174, 165, 0.34);
+  --ag-np-ring-bg: color-mix(in oklab, var(--muted, #1C1B19) 10%, transparent);
+  --ag-np-ring-track: var(--muted-foreground, #B0AEA5);
+  --ag-np-ring-good: var(--color-green-600, #4e7c3d);
+  --ag-np-ring-warn: var(--color-yellow-600, #d08700);
+  --ag-np-ring-crit: var(--color-red-600, #cb3d3d);
 }
 
 /* 放宽 AGY 2.38.0 原生上下文弹窗滚动容器高度（零 :has()，仅作用于标记后的上下文弹窗） */
@@ -1596,43 +1612,59 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
   max-height: min(580px, 78vh) !important;
 }
 
-/* 原生上下文弹窗底部追加「性能」分区（样式 1：复刻原生用量双行列表与 16×16 圆环风格） */
+/* 原生上下文弹窗底部追加「性能」分区（样式 1：像素级对齐官方 Usage 区块字体/字号/字重/色阶/间距与 16×16 圆环） */
 .ag-native-perf-sec {
   border-top: 1px solid var(--ag-tt-divider);
-  padding: 8px 4px;
+  padding: calc(var(--spacing, 0.25rem) * 2) calc(var(--spacing, 0.25rem) * 1);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-family: var(--font-sans) !important;
-  font-size: 13px !important;
-  line-height: 1.4 !important;
-  color: var(--ag-tt-fg) !important;
+  gap: 0;
+  box-sizing: border-box;
+  font-family: inherit !important;
+  font-size: var(--text-sm, 12px) !important;
+  line-height: var(--text-sm--line-height, calc(1 / 0.75)) !important;
+  color: var(--ag-tt-muted) !important;
   user-select: none;
   box-shadow: none !important;
 }
 
 .ag-native-perf-sec .ag-np-hdr {
-  padding: 0 8px 4px 8px;
-  font-size: 13px !important;
-  font-weight: 500 !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 calc(var(--spacing, 0.25rem) * 2) calc(var(--spacing, 0.25rem) * 1) calc(var(--spacing, 0.25rem) * 2);
+  font-family: inherit !important;
+  font-size: var(--text-sm, 12px) !important;
+  line-height: var(--text-sm--line-height, calc(1 / 0.75)) !important;
+  font-weight: var(--font-weight-medium, 500) !important;
+  letter-spacing: var(--ag-np-muted-ls, normal) !important;
   color: var(--ag-tt-muted) !important;
-  letter-spacing: -0.005em !important;
 }
 
 .ag-native-perf-sec .ag-np-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 12px;
-  row-gap: 1px;
-  padding: 4px 8px;
-  border-radius: var(--ag-radius-control, 6px);
+  column-gap: calc(var(--spacing, 0.25rem) * 3);
+  row-gap: 0;
+  padding: calc(var(--spacing, 0.25rem) * 1) calc(var(--spacing, 0.25rem) * 2);
+  border-radius: var(--radius-md, var(--ag-radius-control, 6px));
+  font-family: inherit !important;
+  font-size: var(--text-sm, 12px) !important;
+  line-height: var(--text-sm--line-height, calc(1 / 0.75)) !important;
+}
+
+.ag-native-perf-sec .ag-np-row + .ag-np-row {
+  margin-top: 1px;
 }
 
 .ag-native-perf-sec .ag-np-lbl {
-  color: var(--ag-tt-fg) !important;
-  font-size: 13px !important;
-  font-weight: 400 !important;
+  color: var(--ag-tt-muted) !important;
+  font-family: inherit !important;
+  font-size: var(--text-sm, 12px) !important;
+  line-height: var(--text-sm--line-height, calc(1 / 0.75)) !important;
+  font-weight: var(--ag-np-muted-weight, var(--font-weight-normal, 400)) !important;
+  letter-spacing: var(--ag-np-muted-ls, normal) !important;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1642,40 +1674,47 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: calc(var(--spacing, 0.25rem) * 1.5);
   flex-shrink: 0;
 }
 
 .ag-native-perf-sec .ag-np-val {
-  color: var(--ag-tt-fg) !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
+  color: var(--ag-tt-muted) !important;
+  font-family: inherit !important;
+  font-size: var(--text-sm, 12px) !important;
+  line-height: var(--text-sm--line-height, calc(1 / 0.75)) !important;
+  font-weight: var(--ag-np-muted-weight, var(--font-weight-normal, 400)) !important;
+  letter-spacing: var(--ag-np-muted-ls, normal) !important;
   font-variant-numeric: tabular-nums !important;
   white-space: nowrap;
 }
 
 .ag-native-perf-sec .ag-np-val--empty {
   color: var(--ag-tt-muted) !important;
-  font-weight: 400 !important;
 }
 
 .ag-native-perf-sec .ag-np-val.ag-np-tone-good {
-  color: var(--ag-tt-good) !important;
+  color: var(--ag-tt-muted) !important;
 }
 
 .ag-native-perf-sec .ag-np-val.ag-np-tone-warn {
-  color: var(--ag-tt-warn) !important;
+  color: var(--warning, var(--ag-tt-warn)) !important;
+  font-weight: var(--font-weight-medium, 500) !important;
 }
 
 .ag-native-perf-sec .ag-np-val.ag-np-tone-crit {
-  color: var(--ag-tt-crit) !important;
+  color: var(--error, var(--ag-tt-crit)) !important;
+  font-weight: var(--font-weight-medium, 500) !important;
 }
 
 .ag-native-perf-sec .ag-np-sub {
   grid-column: 1 / span 2;
   color: var(--ag-tt-muted) !important;
-  font-size: 12px !important;
-  font-weight: 400 !important;
+  font-family: inherit !important;
+  font-size: var(--text-sm, 12px) !important;
+  line-height: var(--text-sm--line-height, calc(1 / 0.75)) !important;
+  font-weight: var(--ag-np-muted-weight, var(--font-weight-normal, 400)) !important;
+  letter-spacing: var(--ag-np-muted-ls, normal) !important;
   font-variant-numeric: tabular-nums !important;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1683,23 +1722,27 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
 }
 
 .ag-native-perf-sec .ag-np-ring {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: calc(var(--spacing, 0.25rem) * 4);
+  height: calc(var(--spacing, 0.25rem) * 4);
+  border-radius: 9999px;
+  background-color: var(--ag-np-ring-bg);
   flex-shrink: 0;
 }
 
 .ag-native-perf-sec .ag-np-ring svg {
-  width: 16px;
-  height: 16px;
+  width: 100%;
+  height: 100%;
   transform: rotate(-90deg);
   display: block;
 }
 
 .ag-native-perf-sec .ag-np-ring-track {
   stroke: var(--ag-np-ring-track);
+  stroke-opacity: 0.4;
 }
 
 .ag-native-perf-sec .ag-np-ring-fill {
@@ -1707,15 +1750,15 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
 }
 
 .ag-native-perf-sec .ag-np-ring-fill.ag-np-ring-good {
-  stroke: var(--ag-tt-good) !important;
+  stroke: var(--ag-np-ring-good) !important;
 }
 
 .ag-native-perf-sec .ag-np-ring-fill.ag-np-ring-warn {
-  stroke: var(--ag-tt-warn) !important;
+  stroke: var(--ag-np-ring-warn) !important;
 }
 
 .ag-native-perf-sec .ag-np-ring-fill.ag-np-ring-crit {
-  stroke: var(--ag-tt-crit) !important;
+  stroke: var(--ag-np-ring-crit) !important;
 }
 
 /* 外部 CLI 临时状态徽标与独立悬停卡（model-dispatch 只读联动，空闲 0 DOM 占位，扁平零投影） */
