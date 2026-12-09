@@ -512,6 +512,28 @@ code, pre, samp, .font-mono, code[class*="language-"], pre[class*="language-"], 
   box-shadow: none !important;
 }
 
+/* 2.39.0 扁平零阴影对齐：清除接管浮卡、回底按钮、紧凑提示与选区胶囊的原生立体阴影 */
+body[data-agy-theme] .agy-takeover-card,
+.agy-takeover-card,
+body[data-agy-theme] .agy-scroll-bottom,
+.agy-scroll-bottom,
+body[data-agy-theme] .compact-tooltip,
+.compact-tooltip,
+body[data-agy-theme] .agy-selection-pill,
+.agy-selection-pill {
+  box-shadow: none !important;
+  border: 1px solid var(--border, #CCCBC8) !important;
+}
+
+/* 2.39.0 侧栏分组拖拽高亮：中和继承自 --primary (Clay) 的红陶外框与底色，回归暖石/燕麦中性色 */
+[data-testid="sidebar-section-highlight"] {
+  background-color: var(--ag-sidebar-highlight-bg, rgba(227, 218, 204, 0.45)) !important;
+  border: 1px solid var(--ag-sidebar-highlight-border, #B5B3AC) !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-inset-ring-shadow: 0 0 #0000 !important;
+}
+
 .agy-user-bubble {
   background-color: var(--ag-user-bubble-bg, #F0EEE6) !important;
   border: 1px solid var(--ag-user-bubble-border, #E3DACC) !important;
@@ -748,6 +770,7 @@ html:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) #antigrav
 input[placeholder*="Search"],
 input[data-ag-orig-placeholder*="Search"],
 [data-testid="new-tab-search-input"],
+[data-testid="settings-search-input"],
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):is(.focus\:border-primary, .focus\:border-ring) {
   --nux-focus-ring: transparent !important;
 }
@@ -755,6 +778,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):is(.focus\:
 input[placeholder*="Search"]:is(:focus, :focus-visible),
 input[data-ag-orig-placeholder*="Search"]:is(:focus, :focus-visible),
 [data-testid="new-tab-search-input"]:is(:focus, :focus-visible),
+[data-testid="settings-search-input"]:is(:focus, :focus-visible),
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):is(.focus\:border-primary, .focus\:border-ring):is(:focus, :focus-visible) {
   outline: none !important;
   outline-offset: 0 !important;
@@ -949,6 +973,8 @@ html:not([data-ag-theme-mode="dark"]) body:not(.dark) {
   --ag-composer-card-elev-hover: 0 0 0 1px rgba(20, 20, 19, 0.075), 0 2px 5px -1px rgba(20, 20, 19, 0.03);
   --ag-composer-card-elev-focus: 0 0 0 1px rgba(20, 20, 19, 0.10), 0 4px 12px -2px rgba(20, 20, 19, 0.045), 0 1px 3px rgba(20, 20, 19, 0.025);
   --ag-raised-hover-border: #B5B3AC;
+  --ag-sidebar-highlight-bg: rgba(227, 218, 204, 0.45);
+  --ag-sidebar-highlight-border: #B5B3AC;
   --ag-input-focus-border: #A4A196;
   --nux-focus-ring: rgba(61, 61, 58, 0.22) !important;
   --focus-ring-color: rgba(61, 61, 58, 0.18) !important;
@@ -1097,7 +1123,9 @@ html:not([data-ag-perf-shield="off"]) [data-testid="status-loading-spinner"] > s
 }
 
 html:not([data-ag-perf-shield="off"])[data-ag-window-hidden="1"] [data-testid="status-loading-spinner"] > span,
-html:not([data-ag-perf-shield="off"])[data-ag-window-hidden="1"] .shimmer-text-content {
+html:not([data-ag-perf-shield="off"])[data-ag-window-hidden="1"] .shimmer-text-content,
+html:not([data-ag-perf-shield="off"])[data-ag-window-hidden="1"] .shimmer-text-mask,
+html:not([data-ag-perf-shield="off"])[data-ag-window-hidden="1"] .shimmer-text-track {
   animation-play-state: paused !important;
 }
 
@@ -1186,6 +1214,8 @@ html[data-ag-preset] body[data-agy-theme].dark {
   --ag-composer-card-elev-hover: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 2px 8px -1px rgba(0, 0, 0, 0.38);
   --ag-composer-card-elev-focus: 0 0 0 1px rgba(255, 255, 255, 0.115), 0 4px 14px -2px rgba(0, 0, 0, 0.45);
   --ag-raised-hover-border: #52514D;
+  --ag-sidebar-highlight-bg: rgba(250, 249, 245, 0.055);
+  --ag-sidebar-highlight-border: #52514D;
   --ag-input-focus-border: #67655E;
   --ag-composer-top-fg: #B0AEA5;
   --ag-composer-top-hover-bg: rgba(250, 249, 245, 0.07);
@@ -1562,7 +1592,7 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
 
 /* __AG_CORE_WIDGETS_CSS_START__ */
 /* ============================================================================
- * PART IV. AGY 2.38.0 原生上下文弹窗「性能」分区（样式 1）与外部 CLI 临时状态徽标
+ * PART IV. AGY 2.39.0 原生上下文弹窗「性能」分区（样式 1）、斜杠菜单换行与外部 CLI 临时状态徽标
  * ============================================================================ */
 :root {
   /* 挂件层独立圆角默认值（modules.theme: false 时不依赖被裁剪的主题层 :root） */
@@ -1607,9 +1637,56 @@ body[data-agy-theme] [data-slot="toggle-group"][data-ag-lang-toggle-group="1"][d
   --ag-np-ring-crit: var(--color-red-600, #cb3d3d);
 }
 
-/* 放宽 AGY 2.38.0 原生上下文弹窗滚动容器高度（零 :has()，仅作用于标记后的上下文弹窗） */
+/* 放宽 AGY 2.39.0 原生上下文弹窗滚动容器高度（零 :has()，仅作用于标记后的上下文弹窗） */
 [data-ag-ctx-popover-scroll="1"] {
   max-height: min(580px, 78vh) !important;
+}
+
+/* 斜杠 `/` 菜单双行折行展示（纯 DOM 数据属性标记，零 :has()，窄窗清晰阅读完整中文技能描述） */
+[data-ag-slash-menu="1"] {
+  overflow-x: hidden !important;
+}
+
+[data-ag-slash-item="1"] > div.flex,
+[data-ag-slash-item="1"].flex {
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  row-gap: 2px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+[data-ag-slash-item="1"] > div.flex > span:first-child,
+[data-ag-slash-item="1"].flex > span:first-child {
+  order: 1;
+}
+
+[data-ag-slash-item="1"] [data-testid="menu-option-label"] {
+  order: 2;
+  font-weight: 500;
+}
+
+[data-ag-slash-item="1"] [data-testid="menu-option-trailing-label"] {
+  order: 3;
+  margin-left: auto;
+}
+
+[data-ag-slash-item="1"] [data-testid="menu-option-description"],
+[data-ag-slash-item="1"] .truncate:not([data-testid="menu-option-label"]):not([data-testid="menu-option-trailing-label"]) {
+  order: 4;
+  flex: 1 0 100% !important;
+  max-width: 100% !important;
+  padding-left: 22px;
+  white-space: normal !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  line-height: 1.4 !important;
+  opacity: 0.72 !important;
 }
 
 /* 原生上下文弹窗底部追加「性能」分区（样式 1：像素级对齐官方 Usage 区块字体/字号/字重/色阶/间距与 16×16 圆环） */
@@ -2155,6 +2232,42 @@ body.theme-dark {
   font-weight: 600;
 }
 
+/* Token 统计数据源范围切换（All / App / CLI，扁平暖纸/暖墨无投影） */
+#ag-token-analytics-panel .ag-ta-scope-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--ag-ta-border);
+  background-color: var(--ag-ta-sidebar);
+  gap: 2px;
+  box-shadow: none;
+}
+
+#ag-token-analytics-panel .ag-ta-scope-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ag-ta-muted);
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 4px 9px;
+  border-radius: var(--ag-radius-menu-item, 6px);
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+#ag-token-analytics-panel .ag-ta-scope-btn:hover { color: var(--ag-ta-fg); }
+
+#ag-token-analytics-panel .ag-ta-scope-btn.active {
+  background-color: var(--ag-ta-card);
+  border-color: var(--ag-ta-border);
+  color: var(--ag-ta-fg);
+  font-weight: 600;
+  box-shadow: none;
+}
+
 #ag-token-analytics-panel .ag-ta-seg--static { flex-shrink: 0; }
 #ag-token-analytics-panel .ag-ta-seg-chip {
   display: inline-flex;
@@ -2324,7 +2437,29 @@ body.theme-dark {
 #ag-token-analytics-panel .ag-ta-bar-val { font-size: 10.5px; color: var(--ag-ta-muted); opacity: 0; transition: opacity 110ms ease; }
 #ag-token-analytics-panel .ag-ta-bar-col:hover .ag-ta-bar-val { opacity: 1; }
 #ag-token-analytics-panel .ag-ta-bar-dt { font-size: 11px; color: var(--ag-ta-muted); }
-#ag-token-analytics-panel .ag-ta-bar-col.selected .ag-ta-bar-dt { color: var(--ag-ta-fg); font-weight: 600; }
+#ag-token-analytics-panel .ag-ta-bar-col.selected .ag-ta-bar-dt,
+#ag-token-analytics-panel .ag-ta-date-bar.selected .ag-ta-bar-dt { color: var(--ag-ta-fg); font-weight: 600; }
+
+#ag-token-analytics-panel .ag-ta-date-bar.selected {
+  background-color: var(--ag-ta-tint);
+  border-radius: var(--ag-radius-menu-item, 6px);
+  box-shadow: none;
+}
+
+#ag-token-analytics-panel .ag-ta-date-bar.selected .ag-ta-bar-stack {
+  outline: 2px solid var(--ag-ta-fg);
+  box-shadow: none;
+}
+
+#ag-token-analytics-panel .ag-ta-date-multi-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ag-ta-muted);
+  white-space: nowrap;
+}
 
 #ag-token-analytics-panel .ag-ta-foot {
   margin-top: 10px;

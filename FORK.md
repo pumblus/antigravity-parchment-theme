@@ -3,8 +3,8 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.1.7-eric.3`，已完成 Antigravity `2.38.0` 全量汉化、原生上下文小窗「性能」分区与外部 CLI 空闲隐藏临时徽标改造）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.1.7` / `17cbe58`（跳过 `v6.1.0` 莫兰迪皮肤、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
+- 当前基线：`main`（清单版本 `6.3.10-eric.1`，已完成 Antigravity `2.39.0` 全量适配、选择性融合上游 `v6.1.7..v6.3.10`、`2,848` 条零冲突汉化词典、i18n 运行时加固、Token 统计 CLI 存储/多范围/多日期联合筛选、零 `:has()` 斜杠菜单折行与 Amark v3 主题桥接）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.3.10` / `bc32b75`（跳过 `v6.1.0..v6.3.x` 莫兰迪/壁纸/7–8 槽切换器、侧栏配额卡与 `agy usage` 轮询、`user/` 自动改写、6 层凹槽投影、松绿外观框、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
@@ -13,11 +13,35 @@
 | 维度 | 上游原版 `chuanban-antigravity-theme-patch` | 本分支 `antigravity-parchment-theme` |
 | :--- | :--- | :--- |
 | **平台与托管** | macOS / Windows / WSL2 / Linux + 系统守护进程（LaunchAgent / 计划任务 / systemd） | 仅 macOS + AGY 原生 Plugin Sidecar 托管（复用宿主内置 Node `24.x` + `node:sqlite`，免常驻 LaunchAgent，保留 `--legacy-launchd` 回退） |
-| **视觉与几何规范** | 莫兰迪默认 + 7 槽主题切换 + 系统自动跟随 + 润墨效果 | 类 Anthropic 暖纸 / 暖墨黑：零 `#FFFFFF`、零 `:has()`、零 `inset #FFFFFF` 冷白高光；宿主圆角归还 AGY 2.38.0 原生 `--nux-*`，输入框采用类官方 4px 外托环微浮起（`--ag-composer-{frame,card}-elev*`），其余区域与自家挂件保持扁平零投影；`#D97757` 仅保留给发送主 CTA 与热力图色阶 |
+| **视觉与几何规范** | 莫兰迪默认 + 7 槽主题切换 + 系统自动跟随 + 润墨效果 | 类 Anthropic 暖纸 / 暖墨黑：零 `#FFFFFF`、零 `:has()`、零 `inset #FFFFFF` 冷白高光；宿主圆角归还 AGY 2.39.0 原生 `--nux-*`，输入框采用类官方 4px 外托环微浮起（`--ag-composer-{frame,card}-elev*`），其余区域与自家挂件保持扁平零投影；`#D97757` 仅保留给发送主 CTA 与热力图色阶 |
 | **字体排印** | Google Sans Flex / Anthropic / 更纱黑体 | Anthropic 三族（`Sans` / `Serif` / `Serif Display` / `Mono` 离散字重与真斜体）+ 中文优先 `PingFang SC` |
 | **更新与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | GitHub Releases OTA + 本地源码仓一键热同步（`--from-local`）；Sidecar + 4 重守卫与双态冷却的冷启动/AGY 升级后安全 CDP 自动接力（支持 `modules.cdpAutoRelaunch: false` 关闭与 Zero-CDP Idle Gate） |
-| **底栏性能与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | AGY 2.38.0 原生上下文点击小窗内嵌只读 SQLite「性能」分区（生成速度 + 缓存命中率，已移除旧底栏胶囊并停用后台 Fiber 配额轮询）+ `model-dispatch` 外部 CLI 空闲 0 占位临时徽标（`modules.externalCliStatus`） |
-| **明确排除的上游项** | `--sync-user`、商业字体镜像自动下载、`v6.1.0` 莫兰迪新肤与 7 槽切换器、`coldBootHealer` 强刷、外部中文标题脚本 | 均不带入：保留原有 `user/` 字节不覆盖，不改写桌面快捷方式或 `argv.json`，不调用仓库外脚本 |
+| **底栏性能与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | AGY 2.39.0 原生上下文点击小窗内嵌只读 SQLite「性能」分区（生成速度 + 缓存命中率，分叉对话按 `cascade_id` 过滤克隆父记录，已移除旧底栏胶囊并停用后台 Fiber 配额轮询）+ `model-dispatch` 外部 CLI 空闲 0 占位临时徽标（`modules.externalCliStatus`） |
+| **明确排除的上游项** | `--sync-user`、商业字体镜像自动下载、`v6.1.0..v6.3.x` 莫兰迪新肤/壁纸与 7–8 槽切换器、侧栏配额卡/`agy usage` 轮询、`config.json`/`user/custom.*` 自动改写、`coldBootHealer` 强刷、外部中文标题脚本 | 均不带入：保留原有 `user/` 字节不覆盖，不改写桌面快捷方式或 `argv.json`/`config.json`，不调用仓库外脚本 |
+
+## 6.3.10-eric.1 Antigravity `2.39.0` 全量适配、选择性融合上游 `v6.1.7..v6.3.10` 与 i18n 运行时加固（2026-12-09）
+
+- **1. Antigravity `2.39.0` 全量适配（`core/runtime.js` / `core/daemon.mjs` / `core/theme.css` / `core/i18n.json`）**：
+  - **分叉对话标题隔离与实时指标防污染**：`core/runtime.js` 新增 `isForkBannerParentButton()` 隔离 `2.39.0`「Forked from」横幅父对话按钮（保留用户父标题不误译，仅译 `Original conversation` / `Open Original conversation` 与 `Open ` 悬停提示前缀）；`core/daemon.mjs` 在 `parseGenMetadataRow()`、`parseConversationMetrics()`（全量与增量）及 `loadChildScalarMetrics()` 中过滤 `kv.cascade_id !== cascadeId` 的克隆父记录，保证分叉对话原生小窗的实时生成速度与缓存命中率准确纯净；
+  - **2.39.0 零投影补齐、侧栏高亮去陶土色与三类 Shimmer 同步暂停**：`core/theme.css` 扁平化 `body[data-agy-theme] .agy-takeover-card`、`.agy-scroll-bottom`、`.compact-tooltip` 与 `.agy-selection-pill`（`box-shadow: none !important; border: 1px solid var(--border)`）；将 `[data-testid="sidebar-section-highlight"]` 从继承 Clay 陶土色中和为暖石/燕麦中性底边；隐藏窗口暂停动画补齐 `.shimmer-text-mask` 与 `.shimmer-text-track`（与 `.shimmer-text-content` 三类齐停）；显式将 `[data-testid="settings-search-input"]` 纳入暖灰聚焦框；`core/runtime.js` `findRightContentMountTarget()` 优先命中 `[data-testid="settings-main-scroller"]`（保留 `div.overflow-auto` 回退）；
+  - **`2.39.0` 词典扩充至 `2,848` 条（`+84` 条，零重复、零大小写与弯直引号碰撞）与动态规则**：覆盖合并版 `Request Review` 权限预设（含无句号变体）、本地对话分叉、收件箱延后/唤醒（13 条静态 + `Snoozed "..."` / `Until Tomorrow, ...` / 作用域 `Until ...` 动态规则）、模型/套餐/AI 点数/重新启动（`RE_CHANGES_RESTART_APP` 同步支持 `relaunching`）、侧边栏/项目菜单/内置浏览器 `Save Image` 与 `Approved Sites` 统一说明、遥测、内联审批卡片、13 条语音通话评价标签，以及全部 14 条内置技能说明（上游 `1f8d189` 8 条 + 本机 `2.39.0` 新增 6 条 `document_deliverables` / `conversations` / `ui-plugin-navigation` / `swarm_monitor` / `swarm_narrator` / `swarm_pane`）。
+- **2. 选择性融合上游 `v6.1.7`（`17cbe58`）→ `v6.3.10`（`bc32b75`）macOS 适用能力**：
+  - **单源 `excludeI18n` 与 16 项 `2.38/2.39` 用户内容隔离盾（`e6b442c` / `b0f0c65` + 本机 `main.js` 核查）**：将 `DEFAULT_EXCLUDE_I18N`、`CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR` 与 `TEXT_IMMUTABLE_EXCLUDE_SELECTOR` 收拢至单一来源 `DEFAULT_EXCLUDE_I18N_IMMUTABLE`，同步纳入 16 个动态 `data-testid` 及 `[data-agy-ext-root]` / `[data-agy-powertools-root]` / `#ag-ta-cursor-tip`，并保持 `core/daemon.mjs` 不改写用户 `boot.selectors.excludeI18n`；
+  - **Token 统计升级（`1e82cec` / `b3149d0` / `8d90038` / `9b8c942` 适配）**：更新 Gemini 4 2026-12-01 官方 API 参考费率（Carbon/Argon `$4/$0.20/$20`、Neon `$3/$0.15/$15`、Hydrogen `$1.50/$0.075/$7.50`）；`core/daemon.mjs` 补齐 `step_type = 23` 压缩计费（提取 `fld.f === 9` `compUsageBuf`）、23 项 `TA_ENUM_ID_INFO` 映射并将 `TA_CACHE_SCHEMA_REV` 升至 **`8`**；接入 macOS `~/.gemini/antigravity-cli/conversations` CLI 存储（缺失时零成本无操作）及 `All / App / CLI` 范围切换、多日期联合筛选（热力图与 14 天柱状图点选 + 双语清除控件，暖纸扁平零投影）；
+  - **零 `:has()` / 零 React Fiber 的 `/` 斜杠菜单双行换行（适配 `1f8d189` PR #74）**：通过纯 DOM 检测为斜杠列表与条目打标 `data-ag-slash-menu="1"` / `data-ag-slash-item="1"`，在窄窗下将技能说明稳妥折行（2 行截断，卸载自动清理，兼容 `modules.theme: false` 且零孤儿变量）；
+  - **右键复制原生兜底与 Amark v3 主题状态桥接（`e6b442c` / `048d4ae` / `a2dc3ba` / `b0f0c65`）**：聊天选区复制新增 `copySelectionWithNativeFallback()`（优先 `document.execCommand('copy')` 避免代码块多出空行）；移植两阶段 `tryTriggerProjectNewChat()` 与不区分大小写的 `button[aria-label*="New tab" i]` 兜底；`_theme_bridge_caps.json` 升至 `version: 3`（`themeSync: true`）并原子维护 `focus/_host_theme_state.json`（未安装 Amark 时零 IO，禁用/清理/退出自动删除）。
+- **3. i18n 运行时稳定性与译文质检加固（`core/runtime.js` / `core/i18n.json`）**：
+  - 引入 `replaceTrimmedRegex()` 迁移 `computeTextTranslation` 中 142 处锚定正则（`^...$`）替换，根治含首尾空白文本的静默漏译并精确保留外层空白；
+  - 将 `hasUserOverrideKey()` / `lookupUserOverride()` 提升至 `computeTextTranslation`、`resolveAttrTranslation` 与 `translateSingleAttr` 最前端，确保 `user/i18n.override.json` 严格优先于全部作用域/上下文规则；
+  - 新增 `SETTINGS_SCOPED_SHORT_WORDS` 将易碰撞短词（`Tab` / `Strong` / `Fill` / `Narrow` / `Wide`）限定在设置弹窗、选项列表与切换组内生效；
+  - 修复 `RE_REQUIRED_TO_ACTION`、`RE_PREVIEW_UNAVAIL_REASON`、`RE_ALLOW_ACTION_Q` 三处中英混拼规则，并补齐 `Context window about N% full, compacted...` `aria-label` 规则；
+  - 精修 8 项导航交叉引用、术语与人称问题（`常规设置 → 权限` / `内置浏览器` / `自定义项` / `设置 > 外观界面`·`预设方案` / `审阅权限` / `凭据` / `可用侧面板界面` / `您`，以及 `/swarm`·`/automation`·`/plugin` 一行精简摘要）。
+- **4. 明确跳过的上游变更**：
+  - 跳过侧栏配额卡片、Card Fade（#80）、`agy usage --json` 轮询（#75）及 `ghang` 自动改写 `user/custom.{js,css}`（#81）；
+  - 跳过底栏指标胶囊重构、`metricsOfficialBtn`、绿字指标及自动改写 `~/.gemini/config/config.json`（`ensureHostContextUsageIndicatorDefault`）；
+  - 跳过 6 层 `box-shadow` 凹槽输入框（`d18636b`）、松绿外观设置框（`b137428`）、莫兰迪/壁纸/7–8 槽切换器及 Google Sans Flex；
+  - 跳过上游 4 条高风险碎片词条与全局 1 词冲突键（`Light` / `Dark` / `System` / `Primary` / `Apply` / `Agents: 子智能体`），以及全部 Windows / WSL2 / Linux 与桌面快捷方式修改逻辑。
+- **验证状态**：新增 `tests/v239.test.mjs`，已完成 `npm run check`、`node scripts/build-themes.mjs --check`、`npm run test:unit`（`177/177`）与 Chrome Playwright `npm test`（`242/242`，0 失败 / 0 跳过）全绿验证。
 
 ## 6.1.7-eric.3 Antigravity `2.38.0` 全量汉化、原生上下文小窗「性能」分区与外部 CLI 临时徽标（2026-12-05）
 

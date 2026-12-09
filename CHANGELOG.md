@@ -2,6 +2,19 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.3.10-eric.1（2026-12-09 · macOS 专用 · Antigravity `2.39.0` 适配与上游 `v6.1.7..v6.3.10` 选择性融合）
+
+- **Antigravity `2.39.0` 全量适配（`core/runtime.js` / `core/daemon.mjs` / `core/theme.css` / `core/i18n.json`）**：
+  - **分叉对话标题隔离与实时指标防污染**：隔离 `2.39.0`「Forked from」横幅父对话用户标题按钮（仅译 `Original conversation` / `Open Original conversation` 与 `Open ` 前缀），`core/daemon.mjs` 全量/增量实时指标过滤 `kv.cascade_id !== cascadeId` 的克隆父记录；
+  - **2.39.0 零投影补齐、侧栏高亮去陶土色与三类 Shimmer 同步暂停**：扁平化 `.agy-takeover-card`、`.agy-scroll-bottom`、`.compact-tooltip` 与 `.agy-selection-pill` 原生阴影，中和 `[data-testid="sidebar-section-highlight"]` 继承的 Clay 色为暖石中性色，隐藏窗口同步暂停 `.shimmer-text-mask` / `.shimmer-text-track` / `.shimmer-text-content`，显式覆盖 `[data-testid="settings-search-input"]` 暖灰聚焦框并优先命中 `[data-testid="settings-main-scroller"]`；
+  - **词典扩充至 `2,848` 条（`+84` 条，零重复与零碰撞）**：补齐 `Request Review` 合并权限预设、本地对话分叉、收件箱延后/唤醒（13 条静态 + 3 条动态规则）、模型/套餐/AI 点数/`relaunching` 重启提示、`Save Image` 与 `Approved Sites` 统一说明、遥测、内联审批卡片、13 条语音评价标签及全部 14 条内置技能说明（上游 8 条 + 本机 `2.39.0` 新增 6 条）。
+- **选择性融合上游 `v6.1.7..v6.3.10`（`17cbe58..bc32b75`）macOS 适用能力**：
+  - **单源 `excludeI18n` 与 16 项动态用户内容隔离**：收拢至单一常量 `DEFAULT_EXCLUDE_I18N_IMMUTABLE` 并补齐 16 个 `2.38/2.39` 动态 `data-testid` 及扩展根节点；
+  - **Token 统计升级（`TA_CACHE_SCHEMA_REV = 8`）**：更新 Gemini 4 2026-12-01 官方参考费率，补齐 `step_type = 23` 压缩计费与 23 项 `TA_ENUM_ID_INFO` 映射，接入 macOS `~/.gemini/antigravity-cli/conversations` CLI 存储（缺失零成本跳过）并新增 `All / App / CLI` 范围切换与多日期联合筛选；
+  - **零 `:has()` / 零 React Fiber 的 `/` 斜杠菜单双行折行**：纯 DOM 特征打标 `data-ag-slash-menu="1"` / `data-ag-slash-item="1"`，窄屏下 2 行截断并兼容 `modules.theme: false`；
+  - **右键复制原生兜底与 Amark v3 主题桥接**：聊天选区复制优先 `document.execCommand('copy')` 避免代码块多余空行，移植两阶段 `tryTriggerProjectNewChat()` 与不区分大小写的 `New tab` 兜底，`_theme_bridge_caps.json` 升至 `version: 3` 并原子维护 `focus/_host_theme_state.json`（未装 Amark 零 IO）。
+- **i18n 运行时稳定性与译文质检加固**：引入 `replaceTrimmedRegex()` 根治 142 处锚定正则首尾空白漏译，前置 `user/i18n.override.json` 覆盖至全部作用域/上下文规则之前，新增 `SETTINGS_SCOPED_SHORT_WORDS` 隔离 `Tab`/`Strong`/`Fill`/`Narrow`/`Wide`，修复 3 处中英混拼动态规则并精修 8 项导航交叉引用、术语与人称问题。详见 [FORK.md](FORK.md)。
+
 ## 6.1.7-eric.3（2026-12-05 · macOS 专用 · Antigravity `2.38.0` 全量汉化与原生小窗性能分区）
 
 - **Antigravity `2.38.0` 全量汉化（`core/i18n.json` / `core/runtime.js`）**：静态词典扩充 `271` 条至 **`2,764` 条**（零大小写与弯直引号碰撞），补全 `2.38.0` 用量、设置、插件市场、审批与上下文面板文案及相关动态规则。

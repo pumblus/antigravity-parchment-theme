@@ -177,7 +177,7 @@
       "key": "Allow the agent to automatically view and edit files outside the current workspace. Use with caution: this gives the agent access to additional potentially-relevant information, but also allows the agent to access credential files, secrets, and other files outside of the workspace that could be targeted in prompt injection attacks or other exploits by malicious actors.",
       "upstream": "允许 Agent 自动查看和编辑当前工作区目录以外的文件。请谨慎开启：这虽能提供更多参考信息，但也可能让 Agent 接触到工作区外的凭证或密钥文件。",
       "previous": "允许智能体自动查看和编辑当前工作区外的文件。请谨慎开启：这能提供更多相关信息，也会让智能体接触到凭证、密钥及其他文件，恶意攻击者可能利用提示注入等手段获取这些信息。",
-      "chosen": "允许 Agent 自动查看和编辑当前工作区之外的文件。请谨慎开启：这能提供更多可能相关的信息，但也会让 Agent 访问工作区外的凭证文件、密钥等机密信息及其他文件。这些文件可能成为恶意攻击者通过提示注入或其他漏洞利用手段实施攻击的目标。",
+      "chosen": "允许 Agent 自动查看和编辑当前工作区之外的文件。请谨慎开启：这能提供更多可能相关的信息，但也会让 Agent 访问工作区外的凭据文件、密钥等机密信息及其他文件。这些文件可能成为恶意攻击者通过提示注入或其他漏洞利用手段实施攻击的目标。",
       "decision": "重新润色"
     },
     {

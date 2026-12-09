@@ -2,7 +2,7 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（融合版 v6.1.7-eric.3 · macOS 专用 · AGY Plugin Sidecar 托管）：
+ * 架构特性（融合版 v6.3.10-eric.1 · macOS 专用 · AGY Plugin Sidecar 托管）：
  * 1. 动态 Node 分级：
  *    - Node >= 22.0：完整启用昼夜双模式独立主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、仿 Claude 右键浮窗卡片与 macOS 外部 IDE / 本地浏览器白名单安全桥接、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与实验性冷启动普通重载（默认关闭）及 curtainView/Swarm 适配。
  *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁底部实时会话指标胶囊（O(1) 增量尾行解析）与设置弹窗「Token 统计」增量归因分析；低版本优雅降级绝不崩溃。
@@ -119,6 +119,12 @@ function resolveChannelPaths(singleChannel = 'stable', userCfg = {}) {
     fs.existsSync(portFile) || fs.existsSync(path.dirname(defaultPortFile)) || fs.existsSync(dotDir);
   const explicitConvDir = getArg('--conversations-dir', userCfg.conversationsDir || '');
   const primaryConvDir = explicitConvDir || defaultConvDir;
+  const cliConvDir =
+    typeof userCfg.cliConversationsDir === 'string'
+      ? userCfg.cliConversationsDir
+      : explicitConvDir
+        ? ''
+        : path.join(home, '.gemini', 'antigravity-cli', 'conversations');
 
   const rawFallbackPort = Number(userCfg.fallbackPort);
   const rawPort = Number(userCfg.port);
@@ -136,7 +142,8 @@ function resolveChannelPaths(singleChannel = 'stable', userCfg = {}) {
     explicitConvDir: Boolean(explicitConvDir),
     fallbackPort: customFallbackPort || fallbackPort,
     channelInstalled,
-    conversationsDir: primaryConvDir
+    conversationsDir: primaryConvDir,
+    cliConversationsDir: cliConvDir
   };
 }
 
@@ -159,7 +166,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261205-v6.1.7-eric.3';
+const BASE_VERSION = '20261209-v6.3.10-eric.1';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -416,7 +423,7 @@ let updateCheckState = {
 function getProcessBaseVersion() {
   const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
   const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
-  return m ? m[1] : '6.1.7-eric.3';
+  return m ? m[1] : '6.3.10-eric.1';
 }
 
 function getInstalledCurrentVersion() {
@@ -1497,20 +1504,86 @@ function readHostThemeMode() {
 let cachedAmarkPluginState = { sig: '', installed: false, pluginDataDirs: [] };
 const amarkFocusWatchers = new Map();
 const amarkThemeBridgeCapsDirs = new Set();
+let lastObservedAmarkHostThemeMode = null;
+let lastAmarkHostThemeStateSig = '';
 let lastDispatchedAmarkCid = '';
 let lastDispatchedAmarkAt = 0;
 let lastDispatchedCreateReqId = '';
 let lastDispatchedCreateReqAt = 0;
+
+function buildAmarkHostThemeStateSnapshot({ mode = null } = {}) {
+  const cfg = typeof activeConfig !== 'undefined' && activeConfig ? activeConfig : null;
+  const hostMode = typeof cachedHostThemeMode !== 'undefined' ? cachedHostThemeMode : null;
+  const themeEnabled = cfg ? cfg.enabled !== false && cfg.modules?.theme !== false : true;
+  const resolvedMode =
+    mode === 'dark' || mode === 'light'
+      ? mode
+      : lastObservedAmarkHostThemeMode === 'dark' || lastObservedAmarkHostThemeMode === 'light'
+        ? lastObservedAmarkHostThemeMode
+        : hostMode === 'dark' || hostMode === 'light'
+          ? hostMode
+          : null;
+  const lightPreset = themeEnabled ? 'parchment' : 'native';
+  const darkPreset = themeEnabled ? 'slate-dark' : 'native';
+  const activePreset = resolvedMode === 'dark' ? darkPreset : lightPreset;
+  return {
+    schema: 1,
+    bridge: 'antigravity-parchment-theme',
+    enabled: themeEnabled,
+    mode: resolvedMode,
+    lightPreset,
+    darkPreset,
+    activePreset,
+    pid: process.pid,
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function writeAmarkHostThemeStateFile(focusDir, snap) {
+  const statePath = path.join(focusDir, '_host_theme_state.json');
+  const payload = JSON.stringify(snap, null, 2);
+  const tmpPath = `${statePath}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, payload, 'utf8');
+    try {
+      fs.renameSync(tmpPath, statePath);
+    } catch {
+      fs.writeFileSync(statePath, payload, 'utf8');
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {}
+    }
+  } catch {
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
+  }
+}
+
+function syncAmarkHostThemeState({ mode = null, force = false } = {}) {
+  if (mode === 'dark' || mode === 'light') {
+    lastObservedAmarkHostThemeMode = mode;
+  }
+  if (amarkThemeBridgeCapsDirs.size === 0) return;
+  const snap = buildAmarkHostThemeStateSnapshot({ mode });
+  const sig = `${snap.enabled ? 1 : 0}|${snap.mode || ''}|${snap.lightPreset}|${snap.darkPreset}|${snap.activePreset}`;
+  if (!force && sig === lastAmarkHostThemeStateSig) return;
+  lastAmarkHostThemeStateSig = sig;
+  for (const fDir of Array.from(amarkThemeBridgeCapsDirs)) {
+    writeAmarkHostThemeStateFile(fDir, snap);
+  }
+}
 
 function writeAmarkThemeBridgeCaps(focusDir) {
   const capsPath = path.join(focusDir, '_theme_bridge_caps.json');
   const payload = JSON.stringify(
     {
       bridge: 'chuanban-antigravity-theme',
-      version: 2,
+      version: 3,
       createConversation: true,
       navigateConversation: true,
       openAuxPane: true,
+      themeSync: true,
       pid: process.pid,
       updatedAt: new Date().toISOString()
     },
@@ -1529,6 +1602,7 @@ function writeAmarkThemeBridgeCaps(focusDir) {
       } catch {}
     }
     amarkThemeBridgeCapsDirs.add(focusDir);
+    writeAmarkHostThemeStateFile(focusDir, buildAmarkHostThemeStateSnapshot());
   } catch {
     try {
       fs.unlinkSync(tmpPath);
@@ -1538,12 +1612,17 @@ function writeAmarkThemeBridgeCaps(focusDir) {
 
 function removeAmarkThemeBridgeCaps(focusDir) {
   amarkThemeBridgeCapsDirs.delete(focusDir);
-  const capsPath = path.join(focusDir, '_theme_bridge_caps.json');
-  try {
-    if (fs.existsSync(capsPath)) {
-      fs.unlinkSync(capsPath);
-    }
-  } catch {}
+  for (const fname of ['_theme_bridge_caps.json', '_host_theme_state.json']) {
+    const fp = path.join(focusDir, fname);
+    try {
+      if (fs.existsSync(fp)) {
+        fs.unlinkSync(fp);
+      }
+    } catch {}
+  }
+  if (amarkThemeBridgeCapsDirs.size === 0) {
+    lastAmarkHostThemeStateSig = '';
+  }
 }
 
 function getCandidateAmarkFocusDirs() {
@@ -2679,6 +2758,9 @@ function rebuildBundleIfNeeded(opts = {}) {
       : DEFAULT_ALLOWED_ORIGINS,
     endpoints
   };
+  if (typeof syncAmarkHostThemeState === 'function') {
+    syncAmarkHostThemeState();
+  }
 
   const baseCss = readTextSafe(path.join(CORE_DIR, 'theme.css'), '');
   const customCss = !SAFE_MODE && modules.customCss ? readTextSafe(path.join(USER_DIR, 'custom.css'), '') : '';
@@ -3556,6 +3638,7 @@ function loadChildScalarMetrics(childId, conversationsDir, knownStatSig = null, 
     let totalResp = 0;
     for (let i = 0; i < rows.length; i++) {
       const p = parseGenMetadataRow(rows[i]);
+      if (p.rowCascadeId && childId && p.rowCascadeId !== childId) continue;
       if (p.ctx > 0 || p.outTok > 0) {
         calls += 1;
         totalIn += p.inTok;
@@ -3604,7 +3687,24 @@ function loadChildScalarMetrics(childId, conversationsDir, knownStatSig = null, 
 function parseGenMetadataRow(r) {
   const top = parseProto(r.data);
   const chatRaw = top.get(1);
-  const chat = chatRaw instanceof Uint8Array ? parseProto(chatRaw) : new Map();
+  const chat = new Map();
+  let rowCascadeId = '';
+  if (chatRaw instanceof Uint8Array) {
+    for (const fld of parseProtoAll(chatRaw, false)) {
+      if (fld.f === 20 && fld.w === 2 && fld.buf && !rowCascadeId) {
+        let pairKey = '';
+        let pairVal = '';
+        for (const pf of parseProtoAll(fld.buf, false)) {
+          if (pf.f === 1 && pf.w === 2 && pf.buf) pairKey = textDecoder.decode(pf.buf);
+          else if (pf.f === 2 && pf.w === 2 && pf.buf) pairVal = textDecoder.decode(pf.buf);
+        }
+        if (pairKey === 'cascade_id' && pairVal) {
+          rowCascadeId = pairVal.trim();
+        }
+      }
+      chat.set(fld.f, fld.w === 0 ? fld.v : fld.buf);
+    }
+  }
   const usageRaw = chat.get(4);
   const usage = usageRaw instanceof Uint8Array ? parseProto(usageRaw) : new Map();
   const chatStartRaw = chat.get(9);
@@ -3635,6 +3735,7 @@ function parseGenMetadataRow(r) {
 
   return {
     idx: r.idx,
+    rowCascadeId,
     inTok,
     outTok,
     cacheRead,
@@ -3761,11 +3862,13 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
       const deltaRows = db.prepare('SELECT idx, data FROM gen_metadata WHERE idx >= ? ORDER BY idx ASC').all(startIdx);
       while (inc.items.length > 0 && inc.items[inc.items.length - 1].idx >= startIdx) {
         const popped = inc.items.pop();
-        inc.totalIn -= popped.inTok;
-        inc.totalCache -= popped.cacheRead;
-        inc.totalOut -= popped.outTok;
-        inc.totalThink -= popped.thinkTok;
-        inc.totalResp -= popped.respTok;
+        if (!popped.foreign) {
+          inc.totalIn -= popped.inTok;
+          inc.totalCache -= popped.cacheRead;
+          inc.totalOut -= popped.outTok;
+          inc.totalThink -= popped.thinkTok;
+          inc.totalResp -= popped.respTok;
+        }
       }
       while (inc.validItems.length > 0 && inc.validItems[inc.validItems.length - 1].idx >= startIdx) {
         inc.validItems.pop();
@@ -3773,14 +3876,17 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
       if (inc.items.length + deltaRows.length === rowCount) {
         for (let i = 0; i < deltaRows.length; i++) {
           const p = parseGenMetadataRow(deltaRows[i]);
+          p.foreign = Boolean(p.rowCascadeId && cascadeId && p.rowCascadeId !== cascadeId);
           inc.items.push(p);
-          inc.totalIn += p.inTok;
-          inc.totalCache += p.cacheRead;
-          inc.totalOut += p.outTok;
-          inc.totalThink += p.thinkTok;
-          inc.totalResp += p.respTok;
-          if (p.ctx > 0 || p.outTok > 0) {
-            inc.validItems.push(p);
+          if (!p.foreign) {
+            inc.totalIn += p.inTok;
+            inc.totalCache += p.cacheRead;
+            inc.totalOut += p.outTok;
+            inc.totalThink += p.thinkTok;
+            inc.totalResp += p.respTok;
+            if (p.ctx > 0 || p.outTok > 0) {
+              inc.validItems.push(p);
+            }
           }
         }
         inc.rowCount = rowCount;
@@ -3804,14 +3910,17 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
       let totalResp = 0;
       for (let i = 0; i < rows.length; i++) {
         const p = parseGenMetadataRow(rows[i]);
+        p.foreign = Boolean(p.rowCascadeId && cascadeId && p.rowCascadeId !== cascadeId);
         items.push(p);
-        totalIn += p.inTok;
-        totalCache += p.cacheRead;
-        totalOut += p.outTok;
-        totalThink += p.thinkTok;
-        totalResp += p.respTok;
-        if (p.ctx > 0 || p.outTok > 0) {
-          validItems.push(p);
+        if (!p.foreign) {
+          totalIn += p.inTok;
+          totalCache += p.cacheRead;
+          totalOut += p.outTok;
+          totalThink += p.thinkTok;
+          totalResp += p.respTok;
+          if (p.ctx > 0 || p.outTok > 0) {
+            validItems.push(p);
+          }
         }
       }
       inc = {
@@ -4184,7 +4293,7 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
 // ============================================================================
 // 4.5 SQLite 全量增量 Token 统计分析（系统设置弹窗「Token 统计」Tab · macOS 精简版）
 // ============================================================================
-const TA_MEM_FILE_RE = /(?:^|[\\/])MEMORY\.md$|[\\/]\.gemini[\\/]antigravity[\\/]knowledge[\\/]|[\\/]memories[\\/]/i;
+const TA_MEM_FILE_RE = /(?:^|[\\/])MEMORY\.md$|[\\/]\.gemini[\\/]antigravity(?:-insiders|-cli)?[\\/]knowledge[\\/]|[\\/]memories[\\/]/i;
 const TA_SLUG_LABELS = {
   'gemini-pro-orchestrator': 'Orchestrator (Carbon)',
   'gemini-pro-orchestrator-neon': 'Orchestrator (Neon)',
@@ -4243,7 +4352,33 @@ const TA_SLUG_LABELS = {
   'gpt-oss-20b-maas': 'GPT-OSS 20B'
 };
 
-const TA_CACHE_SCHEMA_REV = 7;
+const TA_ENUM_ID_INFO = {
+  342: { slug: 'gpt-oss-120b-medium', label: 'GPT-OSS 120B (Medium)' },
+  1198: { slug: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite' },
+  1319: { slug: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Medium)' },
+  1322: { slug: 'gemini-3.8-flash-tiered', label: 'Gemini 3.8 Flash' },
+  1401: { slug: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5 (Medium)' },
+  1402: { slug: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' },
+  1404: { slug: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' },
+  1405: { slug: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)' },
+  1417: { slug: 'gemini-4-argon', label: 'Gemini 4 Argon (High)' },
+  1418: { slug: 'gemini-4-argon', label: 'Gemini 4 Argon (Medium)' },
+  1419: { slug: 'gemini-4-argon', label: 'Gemini 4 Argon (Low)' },
+  1437: { slug: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Medium)' },
+  1438: { slug: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Low)' },
+  1525: { slug: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (High)' },
+  1526: { slug: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Medium)' },
+  1528: { slug: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Extra High)' },
+  1530: { slug: 'gemini-4-hydrogen-tiered-high', label: 'Gemini 4 Hydrogen (High)' },
+  1531: { slug: 'gemini-4-hydrogen-tiered-xhigh', label: 'Gemini 4 Hydrogen (Extra High)' },
+  1532: { slug: 'gemini-4-neon', label: 'Gemini 4 Neon (High)' },
+  1533: { slug: 'gemini-4-neon', label: 'Gemini 4 Neon (Medium)' },
+  1535: { slug: 'gemini-4-neon', label: 'Gemini 4 Neon (XHigh)' },
+  1667: { slug: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)' },
+  1669: { slug: 'gemini-flash-worker-agy', label: 'Gemini 4 Hydrogen (Orchestrator)' }
+};
+
+const TA_CACHE_SCHEMA_REV = 8;
 const TA_HOT_WINDOW_MS = 7 * 86400 * 1000;
 const TA_CACHE_HOT_FILE = path.join(CACHE_DIR, 'token-analytics-hot.json');
 const TA_CACHE_COLD_FILE = path.join(CACHE_DIR, 'token-analytics-cold.json');
@@ -4256,6 +4391,7 @@ const TA_CACHE_SALT = crypto
       v: BASE_VERSION,
       rev: TA_CACHE_SCHEMA_REV,
       slugs: TA_SLUG_LABELS,
+      enums: TA_ENUM_ID_INFO,
       memRe: TA_MEM_FILE_RE.source
     })
   )
@@ -4315,16 +4451,17 @@ function taInspectToolArgsForMemory(toolName, argsBuf) {
   }
 }
 
-function taInspectStepMetadata(metaBuf, isToolStep) {
+function taInspectStepMetadata(metaBuf, isToolStep, isCompactionStep = false) {
   let ts = 0;
   let isExitPlan = false;
   let hasMemoryPath = false;
-  if (!metaBuf || !metaBuf.length) return { ts, isExitPlan, hasMemoryPath };
+  let compUsageBuf = null;
+  if (!metaBuf || !metaBuf.length) return { ts, isExitPlan, hasMemoryPath, compUsageBuf };
   let toolChecked = !isToolStep;
   for (const fld of taParseProtoAll(metaBuf, true)) {
     if (ts === 0 && fld.w === 2 && fld.buf.length >= 2 && fld.buf.length <= 24) {
       const sec = taGetField(taParseProtoAll(fld.buf), 1)?.v;
-      if (sec && sec > 1700000000 && sec < 1900000000) ts = sec;
+      if (sec && sec > 1700000000 && sec < 1950000000) ts = sec;
     } else if (!toolChecked && fld.f === 4 && fld.w === 2 && fld.buf.length >= 8) {
       toolChecked = true;
       let tName = '';
@@ -4338,10 +4475,12 @@ function taInspectStepMetadata(metaBuf, isToolStep) {
       }
       if (tName === 'exit_plan_mode') isExitPlan = true;
       hasMemoryPath = taInspectToolArgsForMemory(tName, tArgsBuf);
+    } else if (isCompactionStep && !compUsageBuf && fld.f === 9 && fld.w === 2 && !fld.partial && fld.buf.length >= 4) {
+      compUsageBuf = fld.buf;
     }
-    if (ts > 0 && toolChecked) break;
+    if (ts > 0 && toolChecked && (!isCompactionStep || compUsageBuf !== null)) break;
   }
-  return { ts, isExitPlan, hasMemoryPath };
+  return { ts, isExitPlan, hasMemoryPath, compUsageBuf };
 }
 
 function taResolveStepLookup(stepTs, fallbackSec) {
@@ -4484,6 +4623,10 @@ function taNormalizeModelLabel({ label = '', slug = '', modelEnum = '', enumId =
   const trimmedSlug = String(slug || '').trim();
   if (trimmedSlug) return TA_SLUG_LABELS[trimmedSlug] || trimmedSlug;
   if (modelEnum) return String(modelEnum).trim();
+  if (enumId > 0 && TA_ENUM_ID_INFO[enumId]) {
+    const info = TA_ENUM_ID_INFO[enumId];
+    return info.label || TA_SLUG_LABELS[info.slug] || info.slug;
+  }
   return `model-${enumId || 'unknown'}`;
 }
 
@@ -4637,6 +4780,9 @@ function taParseGenMetadataRowToCall(row, { dbId = '', isSideQuestion = false, l
   const usedClaude = kv.used_claude || '';
   const baseLabel = taNormalizeModelLabel({ label: rawLabel, slug, modelEnum, enumId });
   const pool = taClassifyModelPool({ label: baseLabel, slug, modelEnum, usedClaude, apiProvider });
+  if (state.localEnumMap && enumId > 0 && !baseLabel.startsWith('model-') && !state.localEnumMap.has(enumId)) {
+    state.localEnumMap.set(enumId, { model: baseLabel, pool });
+  }
 
   const slugLower = String(slug || '').toLowerCase();
   const labelTrim = String(baseLabel || '').trim();
@@ -4683,6 +4829,10 @@ function taParseGenMetadataRowToCall(row, { dbId = '', isSideQuestion = false, l
   const isSubagentCall = !isSideQuestion && Boolean(trajParentId || state.firstParentCascadeId || subagentType);
   const finalModelLabel =
     isOrchestratorPlanning && !isSubagentCall ? taFormatOrchestratorModelLabel(baseLabel) : baseLabel;
+  if (!subagentType && !baseLabel.startsWith('model-')) {
+    state.lastMainModel = baseLabel;
+    state.lastMainPool = pool;
+  }
 
   return {
     gIdx: row.idx,
@@ -4703,10 +4853,42 @@ function taParseGenMetadataRowToCall(row, { dbId = '', isSideQuestion = false, l
   };
 }
 
-function taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTimeline, planCursor) {
-  const { ts, isExitPlan, hasMemoryPath } = taInspectStepMetadata(row.metadata, row.step_type === 132);
+function taIngestStepRow(
+  row,
+  stepTs,
+  stepByIdx,
+  compactionStepIndices,
+  planTimeline,
+  planCursor,
+  rawCompactions = null,
+  { isSideQuestion = false, forkStepIdx = -1 } = {}
+) {
+  const isComp = row.step_type === 23;
+  const { ts, isExitPlan, hasMemoryPath, compUsageBuf } = taInspectStepMetadata(row.metadata, row.step_type === 132, isComp);
   if (ts > 0) stepTs.set(row.idx, ts);
-  if (row.step_type === 23) compactionStepIndices.add(row.idx);
+  if (isComp) {
+    compactionStepIndices.add(row.idx);
+    if (rawCompactions && !(isSideQuestion && forkStepIdx >= 0 && row.idx <= forkStepIdx) && compUsageBuf) {
+      const cu = taParseProtoAll(compUsageBuf);
+      const inTok = taGetField(cu, 2)?.v || 0;
+      const outTok = taGetField(cu, 3)?.v || 0;
+      const cacheRead = taGetField(cu, 5)?.v || 0;
+      if (inTok + cacheRead + outTok > 0) {
+        rawCompactions.set(row.idx, {
+          stepIdx: row.idx,
+          ts,
+          enumId: taGetField(cu, 1)?.v || 0,
+          apiProvider: taGetField(cu, 6)?.v || 0,
+          reqId: taFieldToStr(taGetField(cu, 7)).trim(),
+          inTok,
+          outTok,
+          cacheRead,
+          thinkTok: taGetField(cu, 9)?.v || 0,
+          respTok: taGetField(cu, 10)?.v || 0
+        });
+      }
+    }
+  }
   if (row.step_type === 14 && row.step_payload) {
     const cfg = taExtractUserStepPlanConfig(row.step_payload);
     if (cfg) {
@@ -4724,6 +4906,52 @@ function taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTime
     }
   }
   stepByIdx.set(row.idx, { stepType: row.step_type, hasMemoryPath, isExitPlan });
+}
+
+function taAppendCompactionCalls(calls, rawCompactions, { lookupTs, lineageState }) {
+  if (!rawCompactions || rawCompactions.size === 0) return;
+  const localReqIds = new Set(calls.map((c) => c.reqId).filter(Boolean));
+  const localEnumMap = lineageState.localEnumMap || new Map();
+  let appended = false;
+  for (const rc of rawCompactions.values()) {
+    if (rc.reqId && localReqIds.has(rc.reqId)) continue;
+    if (rc.reqId) localReqIds.add(rc.reqId);
+    const localHit = rc.enumId > 0 ? localEnumMap.get(rc.enumId) : null;
+    const staticHit = rc.enumId > 0 ? TA_ENUM_ID_INFO[rc.enumId] : null;
+    const model =
+      localHit?.model ||
+      (staticHit ? taNormalizeModelLabel({ label: staticHit.label, slug: staticHit.slug, enumId: rc.enumId }) : '') ||
+      lineageState.lastMainModel ||
+      taNormalizeModelLabel({ enumId: rc.enumId });
+    const pool =
+      localHit?.pool ||
+      (lineageState.lastMainPool && model === lineageState.lastMainModel
+        ? lineageState.lastMainPool
+        : taClassifyModelPool({ label: model, slug: staticHit?.slug || '', apiProvider: rc.apiProvider }));
+    const ts = rc.ts > 0 ? rc.ts : lookupTs(rc.stepIdx);
+    calls.push({
+      gIdx: -1,
+      isCompaction: true,
+      reqId: rc.reqId,
+      ts,
+      model,
+      pool,
+      inTok: rc.inTok,
+      cacheRead: rc.cacheRead,
+      outTok: rc.outTok,
+      thinkTok: rc.thinkTok,
+      respTok: rc.respTok,
+      total: rc.inTok + rc.cacheRead + rc.outTok,
+      weighted: Math.round(rc.inTok + 0.1 * rc.cacheRead + 6 * rc.outTok),
+      billable: rc.inTok + rc.outTok,
+      baseScenario: 'memory',
+      subagentType: lineageState.firstSubagentType || ''
+    });
+    appended = true;
+  }
+  if (appended) {
+    calls.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  }
 }
 
 const TA_STEPS_SELECT_BASE = `SELECT idx, step_type, metadata,
@@ -4848,14 +5076,16 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
       if (anchorValid) {
         const deltaSteps = db.prepare(`${TA_STEPS_SELECT_BASE} WHERE idx >= ? ORDER BY idx ASC`).all(startStepIdx);
         const deltaGenRows = db.prepare('SELECT idx, data FROM gen_metadata WHERE idx >= ? ORDER BY idx ASC').all(startGenIdx);
-        const baseCalls = prevParsed.calls.filter((c) => typeof c.gIdx === 'number' && c.gIdx < startGenIdx);
+        const baseCalls = prevParsed.calls.filter((c) => typeof c.gIdx === 'number' && c.gIdx >= 0 && c.gIdx < startGenIdx);
         if (baseCalls.length + deltaGenRows.length <= genCount) {
           const stepTs = new Map(prevInc.stepTs);
           const stepByIdx = new Map(prevInc.stepByIdx);
           const compactionStepIndices = new Set(prevInc.compactionStepIndices);
+          const rawCompactions = new Map(prevInc.rawCompactions || []);
           for (const k of [...stepTs.keys()]) if (k >= startStepIdx) stepTs.delete(k);
           for (const k of [...stepByIdx.keys()]) if (k >= startStepIdx) stepByIdx.delete(k);
           for (const k of [...compactionStepIndices]) if (k >= startStepIdx) compactionStepIndices.delete(k);
+          for (const k of [...rawCompactions.keys()]) if (k >= startStepIdx) rawCompactions.delete(k);
           const planTimeline = prevInc.planTimeline.filter((p) => p.idx < startStepIdx);
           const lastPt = planTimeline.length > 0 ? planTimeline[planTimeline.length - 1] : null;
           const planCursor = {
@@ -4870,7 +5100,10 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
           };
           let sideQuestionTitle = prevInc.sideQuestionTitle || prevParsed?.trajMeta?.sideQuestionTitle || '';
           for (const row of deltaSteps) {
-            taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTimeline, planCursor);
+            taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTimeline, planCursor, rawCompactions, {
+              isSideQuestion,
+              forkStepIdx
+            });
             if (isSideQuestion && !sideQuestionTitle && row.step_type === 14 && row.idx > forkStepIdx && row.step_payload) {
               sideQuestionTitle = taExtractUserStepPromptSnippet(row.step_payload);
             }
@@ -4881,7 +5114,10 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
             firstParentCascadeId: prevInc.firstParentCascadeId || '',
             firstRootCascadeId: prevInc.firstRootCascadeId || '',
             firstSubagentType: prevInc.firstSubagentType || '',
-            firstForeignCascadeId: prevInc.firstForeignCascadeId || ''
+            firstForeignCascadeId: prevInc.firstForeignCascadeId || '',
+            localEnumMap: new Map(prevInc.localEnumMap || []),
+            lastMainModel: prevInc.lastMainModel || '',
+            lastMainPool: prevInc.lastMainPool || ''
           };
           for (const row of deltaGenRows) {
             const c = taParseGenMetadataRowToCall(row, {
@@ -4896,6 +5132,7 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
             });
             if (c) baseCalls.push(c);
           }
+          taAppendCompactionCalls(baseCalls, rawCompactions, { lookupTs, lineageState });
           const nextStartGenIdx = Math.max(0, maxGenIdx - 1);
           const nextFrozenCnt =
             nextStartGenIdx > 0
@@ -4935,12 +5172,16 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
               stepTs,
               stepByIdx,
               compactionStepIndices,
+              rawCompactions,
               planTimeline,
               sideQuestionTitle,
               firstParentCascadeId: lineageState.firstParentCascadeId,
               firstRootCascadeId: lineageState.firstRootCascadeId,
               firstSubagentType: lineageState.firstSubagentType,
-              firstForeignCascadeId: lineageState.firstForeignCascadeId
+              firstForeignCascadeId: lineageState.firstForeignCascadeId,
+              localEnumMap: lineageState.localEnumMap,
+              lastMainModel: lineageState.lastMainModel,
+              lastMainPool: lineageState.lastMainPool
             }
           };
         }
@@ -4949,12 +5190,16 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
       const stepTs = new Map();
       const stepByIdx = new Map();
       const compactionStepIndices = new Set();
+      const rawCompactions = new Map();
       const planTimeline = [];
       const planCursor = { cur: { orchestrator: false, plannerEnum: 0, execEnum: 0, inPlanPhase: false } };
       let sideQuestionTitle = '';
 
       for (const row of db.prepare(`${TA_STEPS_SELECT_BASE} ORDER BY idx ASC`).all()) {
-        taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTimeline, planCursor);
+        taIngestStepRow(row, stepTs, stepByIdx, compactionStepIndices, planTimeline, planCursor, rawCompactions, {
+          isSideQuestion,
+          forkStepIdx
+        });
         if (isSideQuestion && !sideQuestionTitle && row.step_type === 14 && row.idx > forkStepIdx && row.step_payload) {
           sideQuestionTitle = taExtractUserStepPromptSnippet(row.step_payload);
         }
@@ -4963,7 +5208,15 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
       const lookupPlanState = taResolvePlanStateLookup(planTimeline);
 
       const calls = [];
-      const lineageState = { firstParentCascadeId: '', firstRootCascadeId: '', firstSubagentType: '', firstForeignCascadeId: '' };
+      const lineageState = {
+        firstParentCascadeId: '',
+        firstRootCascadeId: '',
+        firstSubagentType: '',
+        firstForeignCascadeId: '',
+        localEnumMap: new Map(),
+        lastMainModel: '',
+        lastMainPool: ''
+      };
       const allGenRows = db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx ASC').all();
       for (const row of allGenRows) {
         const c = taParseGenMetadataRowToCall(row, {
@@ -4978,6 +5231,7 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
         });
         if (c) calls.push(c);
       }
+      taAppendCompactionCalls(calls, rawCompactions, { lookupTs, lineageState });
 
       const nextStartGenIdx = Math.max(0, maxGenIdx - 1);
       let fullFrozenCnt = 0;
@@ -5022,12 +5276,16 @@ function taParseConversationDetailDb(dbPath, statInfo, prevCacheEntry = null) {
           stepTs,
           stepByIdx,
           compactionStepIndices,
+          rawCompactions,
           planTimeline,
           sideQuestionTitle,
           firstParentCascadeId: lineageState.firstParentCascadeId,
           firstRootCascadeId: lineageState.firstRootCascadeId,
           firstSubagentType: lineageState.firstSubagentType,
-          firstForeignCascadeId: lineageState.firstForeignCascadeId
+          firstForeignCascadeId: lineageState.firstForeignCascadeId,
+          localEnumMap: lineageState.localEnumMap,
+          lastMainModel: lineageState.lastMainModel,
+          lastMainPool: lineageState.lastMainPool
         }
       };
     });
@@ -5181,39 +5439,91 @@ function scheduleTokenAnalyticsDiskPersist() {
   }
 }
 
+function taNormalizeScope(rawScope) {
+  const s = String(rawScope || '').trim().toLowerCase();
+  if (s === 'app' || s === 'cli') return s;
+  return 'all';
+}
+
+function taNormalizeDatesFilter(rawDates) {
+  const seen = new Set();
+  const push = (val) => {
+    if (!val) return;
+    if (Array.isArray(val) || val instanceof Set) {
+      for (const item of val) push(item);
+      return;
+    }
+    for (const part of String(val).split(',')) {
+      const s = part.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) seen.add(s);
+    }
+  };
+  push(rawDates);
+  return [...seen].sort();
+}
+
 async function queryTokenAnalytics(
   endpoint,
-  { maxDays = 365, force = false, nowSec = Math.floor(Date.now() / 1000) } = {}
+  { maxDays = 365, force = false, scope = 'all', dates = [], nowSec = Math.floor(Date.now() / 1000) } = {}
 ) {
   lastTokenAnalyticsAccessMs = Date.now();
   const t0 = performance.now();
   await loadTokenAnalyticsDiskCacheIfNeeded(force);
   let sliceStartMs = performance.now();
-  const convDir =
+  const normScope = taNormalizeScope(scope);
+  const normDates = taNormalizeDatesFilter(dates);
+  const dateFilterSet = normDates.length > 0 ? new Set(normDates) : null;
+
+  const appConvDir =
     endpoint?.conversationsDir || path.join(os.homedir(), endpoint?.geminiSubDir || '.gemini/antigravity', 'conversations');
+  const rawCliConvDir =
+    typeof endpoint?.cliConversationsDir === 'string'
+      ? endpoint.cliConversationsDir
+      : !endpoint?.conversationsDir
+        ? path.join(os.homedir(), '.gemini', 'antigravity-cli', 'conversations')
+        : '';
+  const cliConvDir =
+    rawCliConvDir && path.resolve(rawCliConvDir) !== path.resolve(appConvDir) ? rawCliConvDir : '';
 
-  const summaries = fs.existsSync(convDir)
-    ? taLoadSummariesCached(path.join(path.dirname(convDir), 'conversation_summaries.db'), force)
-    : new Map();
-  const dbCandidateById = new Map();
+  const storeDefs = [{ store: 'app', convDir: appConvDir }];
+  if (cliConvDir) storeDefs.push({ store: 'cli', convDir: cliConvDir });
 
-  if (fs.existsSync(convDir)) {
+  const summariesByStore = new Map();
+  const dbCandidateByKey = new Map();
+  const activePaths = new Set();
+  const storeCounts = { all: 0, app: 0, cli: 0 };
+
+  let statIter = 0;
+  for (const def of storeDefs) {
+    const dirExists = Boolean(def.convDir && fs.existsSync(def.convDir));
+    const storeSummaries = dirExists
+      ? taLoadSummariesCached(path.join(path.dirname(def.convDir), 'conversation_summaries.db'), force)
+      : new Map();
+    summariesByStore.set(def.store, storeSummaries);
+    if (!dirExists) continue;
+
     let entries = [];
     try {
-      entries = fs.readdirSync(convDir).filter((name) => name.endsWith('.db'));
+      entries = fs.readdirSync(def.convDir).filter((name) => name.endsWith('.db'));
       entries.sort((a, b) => {
-        const sa = summaries.get(a.slice(0, -3))?.lastModifiedSec || 0;
-        const sb = summaries.get(b.slice(0, -3))?.lastModifiedSec || 0;
+        const sa = storeSummaries.get(a.slice(0, -3))?.lastModifiedSec || 0;
+        const sb = storeSummaries.get(b.slice(0, -3))?.lastModifiedSec || 0;
         return sb - sa || a.localeCompare(b);
       });
     } catch {}
 
-    let statIter = 0;
     for (const fileName of entries) {
-      const dbPath = path.join(convDir, fileName);
+      const dbPath = path.join(def.convDir, fileName);
       const sigInfo = getDbStatByPath(dbPath);
       if (sigInfo) {
-        dbCandidateById.set(path.basename(fileName, '.db'), { dbPath, sigInfo });
+        activePaths.add(dbPath);
+        storeCounts[def.store] += 1;
+        storeCounts.all += 1;
+        if (normScope === 'all' || normScope === def.store) {
+          const cid = path.basename(fileName, '.db');
+          const candKey = `${def.store}\x00${cid}`;
+          dbCandidateByKey.set(candKey, { dbPath, sigInfo, store: def.store });
+        }
       }
       statIter += 1;
       if (statIter % 80 === 0 && performance.now() - sliceStartMs >= 16) {
@@ -5223,7 +5533,6 @@ async function queryTokenAnalytics(
     }
   }
 
-  const activePaths = new Set();
   const parsedDbs = [];
   const failedDbs = [];
   let cacheHits = 0;
@@ -5231,18 +5540,17 @@ async function queryTokenAnalytics(
   let missesSinceYield = 0;
   const hotCutoffMs = Date.now() - TA_HOT_WINDOW_MS;
 
-  const dbEntries = [...dbCandidateById.values()].sort(
+  const dbEntries = [...dbCandidateByKey.values()].sort(
     (a, b) => (b.sigInfo.mtimeMs || 0) - (a.sigInfo.mtimeMs || 0) || a.dbPath.localeCompare(b.dbPath)
   );
-  for (const { dbPath, sigInfo } of dbEntries) {
-    activePaths.add(dbPath);
+  for (const { dbPath, sigInfo, store } of dbEntries) {
     const cached = force !== 'hard' ? tokenAnalyticsDbCache.get(dbPath) : null;
     if (cached && cached.sig === sigInfo.sig) {
       if (!cached.mtimeMs && sigInfo.mtimeMs) {
         cached.mtimeMs = sigInfo.mtimeMs;
       }
       cacheHits += 1;
-      parsedDbs.push(cached.parsed);
+      parsedDbs.push({ store, parsed: cached.parsed });
       continue;
     }
 
@@ -5261,9 +5569,9 @@ async function queryTokenAnalytics(
         tokenAnalyticsCacheState.hotDirty = true;
         if (wasCold) tokenAnalyticsCacheState.coldDirty = true;
       }
-      parsedDbs.push(compactParsed);
+      parsedDbs.push({ store, parsed: compactParsed });
     } else if (cached?.parsed) {
-      parsedDbs.push(cached.parsed);
+      parsedDbs.push({ store, parsed: cached.parsed });
     } else {
       failedDbs.push({ dbId: rawResult.dbId, error: rawResult.error });
     }
@@ -5293,8 +5601,10 @@ async function queryTokenAnalytics(
 
   const cutoffSec = maxDays > 0 ? nowSec - maxDays * 86400 : 0;
   const rawMetaById = new Map();
-  for (const parsed of parsedDbs) {
+  for (const { store, parsed } of parsedDbs) {
     const id = parsed.dbId;
+    if (rawMetaById.has(id) && store === 'cli') continue;
+    const summaries = summariesByStore.get(store) || new Map();
     const sum = summaries.get(id);
     const trajectoryType = Number(parsed.trajMeta.trajectoryType || 0);
     const isSideQuestion = trajectoryType === 22;
@@ -5308,9 +5618,10 @@ async function queryTokenAnalytics(
       Boolean((sum && sum.nestingDepth > 0) || baseParentId || agentName || (rawRoot && rawRoot !== id));
     rawMetaById.set(id, {
       id,
+      store,
       title: sum?.title || '',
       sideQuestionTitle: parsed.trajMeta.sideQuestionTitle || '',
-      source: sum?.source || 'desktop',
+      source: sum?.source || (store === 'cli' ? 'cli' : 'desktop'),
       agentName,
       parentId,
       rawRoot,
@@ -5368,6 +5679,7 @@ async function queryTokenAnalytics(
 
     resolvedMetaById.set(id, {
       id,
+      store: m.store,
       title: m.title || fallbackTitle,
       source: m.source,
       agentName: m.agentName,
@@ -5414,13 +5726,15 @@ async function queryTokenAnalytics(
         seenRequestIds.add(c.reqId);
       }
       if (cutoffSec > 0 && c.ts < cutoffSec) continue;
-      windowCalls.push(c);
+      const dateStr = taToLocalDateString(c.ts || meta.parsed.mtimeSec);
+      if (dateFilterSet && !dateFilterSet.has(dateStr)) continue;
+      windowCalls.push({ c, date: dateStr });
     }
     if (windowCalls.length === 0) continue;
 
     let lastTs = 0;
     const modelSet = new Set();
-    for (const c of windowCalls) {
+    for (const { c, date } of windowCalls) {
       totalCalls += 1;
       if (c.ts > lastTs) lastTs = c.ts;
       modelSet.add(c.model);
@@ -5430,13 +5744,13 @@ async function queryTokenAnalytics(
         c.subagentType === 'worker' && meta.agentName ? meta.agentName : c.subagentType || meta.agentName;
       const subagentType = callIsSubagent ? rawSubType || 'subagent' : '';
       const scenario = taResolveCallScenario(c.baseScenario, callIsSubagent, meta.source);
-      const date = taToLocalDateString(c.ts || meta.parsed.mtimeSec);
-      const fKey = `${date}\x00${meta.id}\x00${c.model}\x00${c.pool}\x00${scenario}\x00${subagentType}`;
+      const fKey = `${date}\x00${meta.id}\x00${meta.store}\x00${c.model}\x00${c.pool}\x00${scenario}\x00${subagentType}`;
       let fact = factsMap.get(fKey);
       if (!fact) {
         fact = {
           date,
           cid: meta.id,
+          store: meta.store,
           model: c.model,
           pool: c.pool,
           scenario,
@@ -5479,6 +5793,7 @@ async function queryTokenAnalytics(
 
     conversations[meta.id] = {
       id: meta.id,
+      store: meta.store,
       title: meta.title,
       projectKey: meta.projectKey,
       projectName: projNameByKey.get(meta.projectKey) || '未绑定项目',
@@ -5501,6 +5816,8 @@ async function queryTokenAnalytics(
     generatedAt: new Date(nowSec * 1000).toISOString(),
     nowSec,
     defaultMetric: 'weighted',
+    scope: normScope,
+    selectedDates: normDates,
     elapsedMs: Number((performance.now() - t0).toFixed(2)),
     stats: {
       dbCount: dbEntries.length,
@@ -5510,7 +5827,9 @@ async function queryTokenAnalytics(
       conversationCount: Object.keys(conversations).length,
       projectCount: activeProjects.length,
       cacheHits,
-      cacheMisses
+      cacheMisses,
+      storeCounts,
+      hasCliStore: storeCounts.cli > 0
     },
     projects: activeProjects,
     conversations,
@@ -5520,7 +5839,9 @@ async function queryTokenAnalytics(
 }
 
 function runTokenAnalyticsQuery(endpoint, opts = {}) {
-  const key = `${endpoint?.channel || 'default'}|${endpoint?.conversationsDir || ''}|${opts.maxDays || 365}`;
+  const normScope = taNormalizeScope(opts.scope);
+  const normDates = taNormalizeDatesFilter(opts.dates);
+  const key = `${endpoint?.channel || 'default'}|${endpoint?.conversationsDir || ''}|${endpoint?.cliConversationsDir || ''}|${opts.maxDays || 365}|${normScope}|${normDates.join(',')}`;
   if (!opts.force && inFlightTokenAnalyticsPromise && inFlightTokenAnalyticsKey === key) {
     return inFlightTokenAnalyticsPromise;
   }
@@ -5531,7 +5852,7 @@ function runTokenAnalyticsQuery(endpoint, opts = {}) {
         await prev;
       } catch {}
     }
-    return queryTokenAnalytics(endpoint, opts);
+    return queryTokenAnalytics(endpoint, { ...opts, scope: normScope, dates: normDates });
   })();
   inFlightTokenAnalyticsKey = key;
   inFlightTokenAnalyticsPromise = run;
@@ -6982,6 +7303,7 @@ function attachTarget(target, endpoint) {
               if (checkVal.mode === 'dark' || checkVal.mode === 'light') {
                 const prevMode = targetThemeModes.get(target.id);
                 targetThemeModes.set(target.id, checkVal.mode);
+                syncAmarkHostThemeState({ mode: checkVal.mode });
                 if (prevMode !== checkVal.mode) {
                   syncThemeToChildIframes(target.id, checkVal.mode);
                 }
@@ -7030,6 +7352,7 @@ function attachTarget(target, endpoint) {
             if (state.mode === 'dark' || state.mode === 'light') {
               const prevMode = targetThemeModes.get(target.id);
               targetThemeModes.set(target.id, state.mode);
+              syncAmarkHostThemeState({ mode: state.mode });
               if (prevMode !== state.mode) {
                 syncThemeToChildIframes(target.id, state.mode);
               }
@@ -7401,10 +7724,12 @@ function attachTarget(target, endpoint) {
             const reqId = String(req?.reqId || '');
             const maxDays = Number(req?.maxDays) > 0 ? Number(req.maxDays) : 365;
             const force = req?.force === 'hard' ? 'hard' : Boolean(req?.force);
+            const scope = taNormalizeScope(req?.scope);
+            const dates = taNormalizeDatesFilter(req?.dates);
             void (async () => {
               let payloadJson = '';
               try {
-                const data = await runTokenAnalyticsQuery(endpoint, { maxDays, force });
+                const data = await runTokenAnalyticsQuery(endpoint, { maxDays, force, scope, dates });
                 const hasCacheState = typeof tokenAnalyticsCacheState !== 'undefined';
                 if (hasCacheState && tokenAnalyticsCacheState.lastJsonDataRef === data && tokenAnalyticsCacheState.lastJsonStr) {
                   payloadJson = tokenAnalyticsCacheState.lastJsonStr;
@@ -7444,6 +7769,7 @@ function attachTarget(target, endpoint) {
                 if (res?.result?.result?.value !== true || !hostConfirmed || nonHostSettled ||
                     !activeConfig.enabled || generation !== navigationGeneration) return;
                 targetThemeModes.set(target.id, mode);
+                syncAmarkHostThemeState({ mode });
                 syncThemeToChildIframes();
               }).catch(() => {});
             }
