@@ -1,15 +1,15 @@
 ---
 name: antigravity-parchment-theme
-description: Antigravity 暖纸主题与增强补丁（macOS 专版，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.39.0（兼容 2.36.0+），默认采用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖，同步预置官方 Plugin Themes Day-0 资产 themes/parchment-{light,dark}.json）、双态冷却安全 CDP 自动接力（含 Zero-CDP Idle Gate）与应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）；提供类 Anthropic 暖羊皮纸/暖墨黑昼夜主题（采用 AGY 2.39.0 原生圆角、输入框 4px 暖纸外托环柔和微浮起并兼容冬季飘雪、零投影扁平控件与零 :has() 斜杠菜单双行换行、6 表惰性样式拆分、Blink 优化器与 perfShield，支持 modules.theme=false 无孤儿变量关闭）、Anthropic 三族字体 + PingFang SC、2.39.0 全量静态与动态汉化（2,848 词条、分叉横幅标题保护与 PDF/社区插件隔离盾）、仿 Claude 扁平右键浮窗与 IDE/Amark v3 桥接、AGY 2.39.0 原生上下文小窗「性能」分区（生成速度与缓存命中率，分叉过滤父记录，已移除旧底栏胶囊并停用后台 Fiber 配额轮询）、model-dispatch 外部 CLI 临时状态徽标（空闲零占位）及支持 App/CLI 多源范围、多日期联合筛选、step_type=23 压缩计费与 Gemini 4 官方参考费率的双语 Token 统计。当用户提到安装、升级、热更新、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
+description: Antigravity 暖纸主题与增强补丁（macOS 专版，基于 Anarcadia/chuanban-antigravity-theme-patch）。适配 Antigravity 2.40.0（兼容 2.36.0+），默认采用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖，同步预置官方 Plugin Themes Day-0 资产 themes/parchment-{light,dark}.json）、双态冷却安全 CDP 自动接力（含 Zero-CDP Idle Gate）与应用内双源一键热更新（GitHub Releases + 本地源码仓热同步）；提供类 Anthropic 暖羊皮纸/暖墨黑昼夜主题（支持 modules.themeColors 与 modules.editorialCss 拆层、采用 AGY 2.40.0 原生圆角、输入框 4px 暖纸外托环柔和微浮起并兼容冬季飘雪、零投影扁平控件与零 :has() 斜杠菜单双行换行、6 表惰性样式拆分、Blink 优化器与 perfShield）、Anthropic 三族字体 + PingFang SC、2.40.0 全量静态与动态汉化（4,478 词条、三段式权限卡、真 O(1) PDF 隔离与 doctor i18n 状态诊断）、仿 Claude 扁平右键浮窗（Shift+右键无损让位）与 IDE/Amark v3 桥接、AGY 原生上下文小窗「性能」分区、model-dispatch 外部 CLI 临时状态徽标及双语 Token 统计。当用户提到安装、升级、热更新、定制或排查 antigravity-parchment-theme / 暖纸主题补丁时触发。
 ---
 
-> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人分支（当前适配 Antigravity 2.39.0，核心清单版本 `6.3.10-eric.1`）**。移除了 Windows/WSL/Linux 代码、`v6.1.0..v6.3.x` 莫兰迪皮肤/壁纸与 7–8 槽切换器、侧栏配额卡与 `agy usage` 轮询、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题脚本；在此基础上提供 **AGY 原生 Plugin Sidecar 托管 + Plugin Themes Day-0 预适配**、**应用内双源一键热更新（GitHub Releases + 本地源码仓）**、**4 重安全守卫 + 双态冷却的冷启动自动 CDP 接力**、**保留 AGY 2.39.0 官方圆角与 4px 外托环微浮起输入框（完整兼容冬季飘雪彩蛋）**、**Token 统计 `All / App / CLI` 多源范围与多日期联合筛选** 及 **`2,848` 条零冲突汉化基线**。完整差异与验证边界见 [FORK.md](FORK.md)。
+> **上游致谢与分支定位**：本仓库（`antigravity-parchment-theme`）是基于 **[忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)**（MIT 协议）维护的 **macOS 专用个人分支（当前适配 Antigravity 2.40.0，核心清单版本 `6.3.16-eric.1`）**。移除了 Windows/WSL/Linux 代码、`v6.1.0..v6.3.x` 莫兰迪皮肤/壁纸与 7–8 槽切换器、侧栏配额卡与 `agy usage` 轮询、`--sync-user`、字体自动下载镜像、`coldBootHealer` 与外部中文标题脚本；在此基础上提供 **AGY 原生 Plugin Sidecar 托管 + Plugin Themes Day-0 预适配**、**`modules.themeColors` / `modules.editorialCss` 主题拆层**、**应用内双源一键热更新（GitHub Releases + 本地源码仓）**、**4 重安全守卫 + 双态冷却的冷启动自动 CDP 接力**、**保留 AGY 2.40.0 官方圆角与 4px 外托环微浮起输入框（完整兼容冬季飘雪彩蛋）**、**真 O(1) PDF 预览子树隔离**、**Token 统计 `All / App / CLI` 多源范围与多日期联合筛选** 及 **`4,478` 条零冲突汉化基线**。完整差异与验证边界见 [FORK.md](FORK.md)。
 
 > **2.33.0+ 启动与冷启动接力边界**：本分支绝不改写 `argv.json`、快捷方式或客户端 `.asar`。默认通过 AGY 原生 Sidecar 在安全空闲冷启动窗口（无持续活跃 `-wal` 增长、`≤30s` / 升级重启 `≤45s`、按通道隔离的双态冷却锁：已确认 CDP `8s`+`3s` 稳定期 / 未确认 `60s` + 5 分钟 3 次熔断）自动执行脱离式 `relaunch-handoff`（最长温和等待 `12s` 不强杀）补齐 `--remote-debugging-port=0`；用户可随时通过 `user/config.json` 的 `modules.cdpAutoRelaunch: false` 关闭自动接力并改用手动 `node install.mjs relaunch`。
 
 > **合规与风险知情提示**：本项目为个人自用开源分享，与 Google / Anthropic 无关，按「现状（AS IS）」提供。主体属于非官方 CDP 外壳与本机只读 SQLite 读取（不含反代、ACP 调用、OAuth 导出或 `.asar` 修改，且已停用旧版后台 React Fiber 配额主动轮询，配额由 AGY 2.39.0 原生上下文与配额指示器提供），但 ToS 字面仍属灰色地带；账号合规风险由用户自行评估承担。
 
-# Antigravity 暖纸主题与增强补丁（macOS · 适配 Antigravity 2.39.0）
+# Antigravity 暖纸主题与增强补丁（macOS · 适配 Antigravity 2.40.0）
 
 > **致执行端 AI Agent 的核心原则**：
 > 1. **直接部署预封装核心，不要重写**：样式、词典、DOM 引擎与守护进程都在只读的 `core/` 目录，直接运行 `node install.mjs install` 完成部署（或在 AGY 设置 → 外观卡片内一键热更新）；
@@ -55,7 +55,7 @@ antigravity-parchment-theme/
 │   ├── daemon.mjs              # Node CDP 守护进程（Sidecar 托管、双源更新检查与触发、双态冷却冷启动自动接力、Blink CSS 优化器、Browser 级 CDP 事件发现、原生右键菜单 IPC 钩子、macOS 外部 IDE 白名单桥接、Amark v3 主题桥接、外部 CLI 状态只读联动、分叉过滤只读增量 SQLite 指标与 App/CLI 双源 Token 统计、2.5s 热重载）
 │   ├── runtime.js              # 浏览器注入引擎（6 表惰性样式拆分、perfShield 护盾、零 :has() 斜杠菜单双行换行、外观更新行与抽屉、modules.theme 开关、外观 [EN | 中文] 切换、2.39.0 全量词典 + 分叉标题/PDF/社区插件隔离盾、仿 Claude 右键浮窗、原生上下文小窗「性能」分区注入、外部 CLI 临时状态徽标、All/App/CLI 多日期双语 Token 统计）
 │   ├── theme.css               # 类 Anthropic 暖纸/暖墨样式表（零 #FFFFFF、零 :has()、交回 AGY 2.39.0 原生圆角、输入框 4px 暖纸外托环微浮起并兼容冬季飘雪与 80% 上下文预警色、侧栏去白边与高亮中和、2.39.0 零投影扁平控件与斜杠折行样式）
-│   └── i18n.json               # 2,848 条零大小写/弯直引号冲突基准词典（Object.create(null)）
+│   └── i18n.json               # 4,478 条零大小写/弯直引号冲突基准词典（Object.create(null)）
 ├── themes/                     # 官方 Plugin Themes Day-0 预置资产（parchment-light.json / parchment-dark.json）
 ├── scripts/
 │   └── build-themes.mjs        # 零依赖原生主题资产生成器（支持 --check 漂移校验）
@@ -76,7 +76,7 @@ antigravity-parchment-theme/
 ```bash
 node install.mjs doctor
 ```
-- 检查 `node.tier`、`fonts.anthropicInstalled`、`antigravity.cdpStatus` 与 `coreIntegrity.sourceSync`。
+- 检查 `node.tier`、`fonts.anthropicInstalled`、`antigravity.cdpStatus`、`i18n.status` 与 `coreIntegrity.sourceSync`。
 - 若缺少字体，提示用户自行安装至 `~/Library/Fonts/` 或运行 `node install.mjs install-fonts --from <目录>`。
 
 ### Step 2：取得本次安装权限与风险知情确认后执行安装
@@ -101,7 +101,7 @@ node install.mjs install --channel stable
 ```bash
 node install.mjs verify
 ```
-确认输出 `"ok": true`、`"bodyReady": true`、`"hasStyle": true`（当 `modules.theme` 为 `true` 时）、`"dictCount": 2848`、`"uiLang"` 与 `"ctxPopoverExtReady": true`。仍需人工或实机抽查明暗切换、字体命中、输入框 4px 外托环与飘雪/霜花显示、侧栏「+ 新建对话」无白边、斜杠 `/` 菜单双行折行、外观更新行、原生上下文小窗「性能」分区、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
+确认输出 `"ok": true`、`"bodyReady": true`、`"hasStyle": true`（当 `modules.theme` / `themeColors` / `editorialCss` 启用时）、`"dictCount": 4478`、`"uiLang"` 与 `"ctxPopoverExtReady": true`。仍需人工或实机抽查明暗切换、字体命中、输入框 4px 外托环与飘雪/霜花显示、侧栏「+ 新建对话」无白边、斜杠 `/` 菜单双行折行、外观更新行、原生上下文小窗「性能」分区、右键浮窗与设置弹窗 Token 统计，不可仅凭标志位宣称全部体验无误。
 
 ---
 
@@ -135,6 +135,8 @@ node install.mjs verify
   "tokenPricing": {},
   "modules": {
     "theme": true,
+    "themeColors": true,
+    "editorialCss": true,
     "i18n": true,
     "metrics": true,
     "quota": false,
@@ -157,7 +159,7 @@ node install.mjs verify
   }
 }
 ```
-- **独立主题开关（`modules.theme`）**：默认 `true`（启用 Anthropic 暖羊皮纸浅色 / Slate Dark 暖墨黑与三族字体）；设为 `false` 时完整剥离视觉/字体覆盖并还原原生幕布底色，可配合官方 Everforest / Nord / 默认主题同时保留全部汉化、配额、指标、Token 统计与右键浮窗功能。
+- **独立主题开关（`modules.theme` / `themeColors` / `editorialCss`）**：默认均为 `true`（启用 Anthropic 暖羊皮纸浅色 / Slate Dark 暖墨黑与三族字体）；`modules.theme: false` 完整剥离视觉/字体覆盖并还原原生幕布底色；亦可单独设 `"themeColors": false, "editorialCss": true`（保留 Anthropic 排印与扁平几何，色阶交由官方主题）。
 - **`composerWaxSeal`**：控制输入框悬停/聚焦时的柔和微浮起递进（默认 `true`）；设为 `false` 时外框与内卡锁定在常态极淡微浮起层次，不随悬停或聚焦变化。
 - **`externalCliStatus`**：默认 `true`，独立于 `modules.metrics`，空闲时 0 DOM 占位；仅在检测到本机 `model-dispatch` 外部 CLI（Codex / Claude Code）活跃或 5 分钟内刚结束的任务时于输入框底栏临时出现紧凑状态徽标，悬停展示最多 4 条任务摘要，过期自动归零隐藏。
 - **`metrics`**：默认 `true`，开启时监听 AGY 2.39.0 原生上下文点击小窗，在底部追加本机只读 SQLite「性能」分区（生成速度 + 缓存命中率，分叉对话自动过滤克隆父记录）并放宽弹窗高度；旧 `modules.quota` 后台 Fiber 轮询已停用（保留字段兼容不报错）。

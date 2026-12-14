@@ -3,8 +3,8 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.3.10-eric.1`，已完成 Antigravity `2.39.0` 全量适配、选择性融合上游 `v6.1.7..v6.3.10`、`2,848` 条零冲突汉化词典、i18n 运行时加固、Token 统计 CLI 存储/多范围/多日期联合筛选、零 `:has()` 斜杠菜单折行与 Amark v3 主题桥接）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.3.10` / `bc32b75`（跳过 `v6.1.0..v6.3.x` 莫兰迪/壁纸/7–8 槽切换器、侧栏配额卡与 `agy usage` 轮询、`user/` 自动改写、6 层凹槽投影、松绿外观框、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
+- 当前基线：`main`（清单版本 `6.3.16-eric.1`，已完成 Antigravity `2.40.0` 全量适配、选择性融合上游 `v6.3.11..v6.3.16`、`4,478` 条零冲突汉化词典、真 O(1) PDF 预览隔离、`modules.themeColors` / `modules.editorialCss` 主题拆层与 `doctor` 汉化诊断）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.3.16` / `3c52b45`（跳过 `v6.1.0..v6.3.x` 莫兰迪/壁纸/7–8 槽切换器、侧栏配额卡与 `agy usage` 轮询、`v6.3.14..v6.3.15` 流式配额蓄水池刷新、`user/` 自动改写、6 层凹槽投影、松绿外观框、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
@@ -18,6 +18,23 @@
 | **更新与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | GitHub Releases OTA + 本地源码仓一键热同步（`--from-local`）；Sidecar + 4 重守卫与双态冷却的冷启动/AGY 升级后安全 CDP 自动接力（支持 `modules.cdpAutoRelaunch: false` 关闭与 Zero-CDP Idle Gate） |
 | **底栏性能与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | AGY 2.39.0 原生上下文点击小窗内嵌只读 SQLite「性能」分区（生成速度 + 缓存命中率，分叉对话按 `cascade_id` 过滤克隆父记录，已移除旧底栏胶囊并停用后台 Fiber 配额轮询）+ `model-dispatch` 外部 CLI 空闲 0 占位临时徽标（`modules.externalCliStatus`） |
 | **明确排除的上游项** | `--sync-user`、商业字体镜像自动下载、`v6.1.0..v6.3.x` 莫兰迪新肤/壁纸与 7–8 槽切换器、侧栏配额卡/`agy usage` 轮询、`config.json`/`user/custom.*` 自动改写、`coldBootHealer` 强刷、外部中文标题脚本 | 均不带入：保留原有 `user/` 字节不覆盖，不改写桌面快捷方式或 `argv.json`/`config.json`，不调用仓库外脚本 |
+
+## 6.3.16-eric.1 Antigravity `2.40.0` 全量适配、选择性融合上游 `v6.3.11..v6.3.16` 与 `themeColors`/`editorialCss` 拆层（2026-12-14）
+
+- **1. Antigravity `2.40.0` 漂移适配与右键无损让位（`core/runtime.js` / `core/theme.css` / `core/i18n.json`）**：
+  - **渲染层右键菜单适配（上游 `v6.3.16`）**：`onContextMenu()` 在检测到 `e.shiftKey` 或命中 `PASS_THROUGH_SEL` 时，仅先关闭已展开的自绘菜单（`if (menuEl) closeMenu()`）即直接放行，绝不调用 `preventDefault()` 或 `stopImmediatePropagation()`，确保 `Shift + 右键` 与穿透区无损让位给 `2.40.0` 原生/Base UI 右键菜单；
+  - **2.40.0 UI 样式与防误译隔离**：`core/theme.css` 补齐 `.agy-scroll-top` 扁平零投影样式，并将 `[data-testid="sidebar-agent-row-provisioning-status"]` 纳入单源 `DEFAULT_EXCLUDE_I18N_IMMUTABLE`；
+  - **词典精筛扩充至 `4,478` 条（`+1,630` 条，零重复、零大小写与弯直引号碰撞）**：精选合入上游 `v6.3.16`（Issue #89 / #94）全量项目设置副标题描述、授权弹框文案及 `2.40.0` 新词条（`Side Question Conversation Log`、`Collapse/Expand Plugins`、`Mute/Unmute Tab`、`Scroll to Top` 等），统一执行本分支术语规范（`Sidecar` 保留英文、`侧面板`、弯双引号 `“”`、剔除高危全局短词与拆分句残片）。
+- **2. 选择性融合上游 `v6.3.11..v6.3.16` macOS 核心改进**：
+  - **真 O(1) PDF 预览子树隔离与 Bloom CSS 减负（`v6.3.11` + `v6.3.12`，Issue #84 / #86 / PR #87）**：`core/runtime.js` 引入 `staticPdfCache` / `staticCheckedSet` / `dynamicPdfCache` 双层 WeakMap、`pdfSentinelObs`（零 `getElementsByTagName('canvas')` 热路径全扫）与零 `clientWidth`/`clientHeight` 强制布局 `refreshDynamicPdfRoots()`，全链路接入 i18n（含 `FAST_EXCL_TAGS` `'CANVAS'` 及 `flushTranslations()` `>1500` 前置过滤）、外观、原生小窗指标及斜杠菜单观察器；`core/theme.css` 移除 `.pdf-sdk-root` 字体变量覆写并拆开跨类型 `:is([id=...], .surface-composer)` 恢复 Blink `SelectorFilter` Bloom 快速拒绝；
+  - **热升级稳定 Node 路径解析（`v6.3.13` PR #88，`core/daemon.mjs`）**：新增 macOS `resolveUpgradeNodeExecPath()`（同公式 Homebrew `Cellar/<formula>/` `realpathSync` 防劫持 + `fnm`/`nvm`/`mise`/`asdf`/`volta`/`PATH` 回退），避免 `brew upgrade node` 后常驻守护进程触发热升级或接力重启报 `ENOENT`；
+  - **Issue #89 三段式拆分权限卡与 `CONTROL_SCOPED_SHORT_WORDS`（`v6.3.16`）**：在 `[data-testid^="inline-permission-scope-"]` 内零 DOM 结构破坏翻译 `#text + <strong> + #text` 权限范围按钮（支持中英无损往返），补齐 `permSurface`、`Permission:`、`Managed by`、`Waiting for approval`、`Requesting permission`、`More options for`、`Open Subagent:` 等规则及 `24` 词 `CONTROL_SCOPED_SHORT_WORDS` 控件作用域守卫；
+  - **`node install.mjs doctor` 新增独立 `i18n` 诊断段（`v6.3.16`，`install.mjs`）**：`inspectLiveWindow()` 补报 `i18nObserverActive`，`doctor` 输出 `i18n.status`（`active` / `disabled_by_user` / `english_edition` / `window_not_running` / `daemon_not_injected` / `dict_empty_or_observer_stopped`）。
+- **3. 主题层拆层：`modules.themeColors` 与 `modules.editorialCss`（移植自 `feat/v7-modular-mcp-app`）**：
+  - 在保持 `modules.theme` 向下兼容的前提下，将色阶（`themeColors`）与 Anthropic 排印/扁平几何（`editorialCss`）拆层（`core/theme.css` `PART II/III` 增设 `__AG_THEME_COLORS_{LIGHT,DARK}_{START,END}__` 标记）；`core/daemon.mjs`、`core/runtime.js` 与 `install.mjs`（`isThemeStyleExpected` / `evaluateLiveInjectionOk` / Zero-CDP Idle Gate）均支持两开关独立或组合关闭，为未来官方放开 Plugin Themes 做好零摩擦衔接。
+- **4. 明确跳过的上游变更**：
+  - 跳过 `v6.3.14` 与 `v6.3.15` 全部侧栏配额卡流式 `agy usage --json` 查询、蓄水池自动刷新、冷启动 90s 配额水合及 Windows 闪窗路径；
+  - 跳过全局高危短词/拆分句残片与非 macOS 逻辑，且绝不自动改写用户 `user/config.json`。
 
 ## 6.3.10-eric.1 Antigravity `2.39.0` 全量适配、选择性融合上游 `v6.1.7..v6.3.10` 与 i18n 运行时加固（2026-12-09）
 

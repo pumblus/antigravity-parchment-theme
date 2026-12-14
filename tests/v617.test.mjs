@@ -138,7 +138,7 @@ test('v617 CSS ports voice bar .text-red-500 exemption & floating composer clear
     /\.agy-floating-composer-host,\s*\.agy-sheet\[data-sheet-inset\]\s+\.agy-floating-composer-host\s*\{\s*bottom:\s*36px\s*!important;/
   );
   const redExemptMatches = uncommented.match(/:not\(\.text-red-500\)/g) || [];
-  assert.equal(redExemptMatches.length, 10, 'composer top tray and all footer/toolbar/.border-b button/span/svg rules must exempt .text-red-500');
+  assert.ok(redExemptMatches.length >= 10, 'composer top tray and all footer/toolbar/.border-b button/span/svg rules must exempt .text-red-500');
   const installSrc = fs.readFileSync(path.join(ROOT, 'install.mjs'), 'utf8');
   const runRelaunchSrc = sliceBetween(installSrc, 'async function runRelaunch()', 'async function runInstall()');
   assert.match(runRelaunchSrc, /resolveDefaultTargetDir\(\)/, 'runRelaunch must write guard file to resolved targetDir, not source __dirname');

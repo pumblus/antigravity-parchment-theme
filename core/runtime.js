@@ -106,7 +106,7 @@
     }
   }
 
-  const PATCH_VERSION = boot.version || '20261209-v6.3.10-eric.1';
+  const PATCH_VERSION = boot.version || '20261214-v6.3.16-eric.1';
   const DETECTED_OS = 'darwin';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
@@ -115,6 +115,8 @@
   const MODULES = Object.assign(
     {
       theme: true,
+      themeColors: true,
+      editorialCss: true,
       i18n: true,
       metrics: true,
       quota: false,
@@ -261,6 +263,15 @@
     '.view-lines',
     '.xterm',
     '.pdf-sdk-root',
+    '.pdf-viewer',
+    '.pdfViewer',
+    '.pdf-viewport',
+    '.page-container',
+    '.textLayer',
+    '.annotationLayer',
+    '.canvasWrapper',
+    '[data-page-number]',
+    'canvas',
     '.code-line .line-content',
     '.code-line .token',
     '[data-uri^="file:"]',
@@ -279,6 +290,7 @@
     '[data-testid="computer-confirmation-message"]',
     '[data-testid="computer-app-policy-message"]',
     '[data-testid="sidebar-agent-row-summary"]',
+    '[data-testid="sidebar-agent-row-provisioning-status"]',
     '[data-testid="conversation-hover-card-machine-name"]',
     '[data-testid="mobile-deployment-name"]',
     '[data-testid="breadcrumb-collapsible-label"]',
@@ -862,6 +874,7 @@
     }
     window.__ag_zoom_keydown_fn = null;
     window.__ag_theme_was_active = false;
+    window.__ag_theme_colors_was_active = false;
     window.__ag_settings_click_fn = null;
     window.__ag_sync_preset_fn = null;
     window.__ag_host_theme_mode = null;
@@ -949,18 +962,330 @@
   }
 
   // ============================================================================
+  // 0.9 统一 O(1) 分层缓存 PDF 预览子树识别（Issue #84 + #86 + PR #87）
+  // 静态路径零 closest/HTMLCollection 扫描 + 事件驱动 pdfSentinelObs 脏标记，
+  // 动态路径零 clientWidth/clientHeight 强制同步布局。
+  // ============================================================================
+  const PDF_SUBTREE_SELECTOR =
+    '.pdf-sdk-root, .pdf-viewer, .pdfViewer, .pdf-viewport, .page-container, .textLayer, .annotationLayer, .canvasWrapper, [data-page-number], canvas';
+  const PDF_STATIC_CONTAINER_SEL =
+    '.pdf-sdk-root, .pdf-viewer, .pdfViewer, .pdf-viewport, .page-container, .textLayer, .canvasWrapper';
+  const PDF_CONTAINER_BOUNDARY_SEL =
+    '[data-side-panel-body], [data-main-content-body], [data-pane-id], [data-tiling-pane], [data-split-root], .agy-inset-shell, .agy-sheet, [role="dialog"], .settings-modal-container, header, nav, aside, main';
+  const PDF_NON_PREVIEW_GUARD_SEL =
+    '[id="antigravity.agentSidePanelInputBox"], [data-testid="agent-input-box"], [data-testid="conversation-view"], [data-testid="conversation-list-sidebar"], [data-testid="settings-button"], [data-side-panel-strip], [role="dialog"], .settings-modal-container, [data-testid="side-question-tab-conversation"], [data-testid="subagent-tab-conversation"], [data-testid="home-greeting"], .agy-home';
+  const PDF_IGNORE_CANVAS_ANCESTOR_SEL =
+    '[data-testid="conversation-view"], [data-testid="conversation-list-sidebar"], [role="dialog"], .settings-modal-container, .xterm, .monaco-editor, .monaco-diff-editor, #ag-token-analytics-panel';
+
+  let staticPdfCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  let staticCheckedSet = typeof WeakSet === 'function' ? new WeakSet() : null;
+  let dynamicPdfCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  let dynamicPdfRootSet = new Set();
+  let pdfRootsDirty = true;
+  let lastPdfCanvasScanTs = 0;
+  let lastPdfCanvasCount = -1;
+  let lastPdfCanvasFirst = null;
+  let lastPdfCanvasLast = null;
+  const PDF_CANVAS_SCAN_THROTTLE_MS = 300;
+  const PDF_CANVAS_MAX_INSPECT = 64;
+
+  function buildGuardAncestorSet(guards) {
+    const anc = new Set();
+    for (let i = 0; i < guards.length; i++) {
+      for (let p = guards[i] ? guards[i].parentElement : null; p; p = p.parentElement) {
+        if (anc.has(p)) break;
+        anc.add(p);
+      }
+    }
+    return anc;
+  }
+
+  function containsAnyGuard(el, guards, guardAncestors) {
+    if (guardAncestors) return guardAncestors.has(el);
+    for (let i = 0; i < guards.length; i++) {
+      if (guards[i] !== el && el.contains(guards[i])) return true;
+    }
+    return false;
+  }
+
+  function pdfRootSetsEqual(a, b) {
+    if (a.size !== b.size) return false;
+    for (const item of a) {
+      if (!b.has(item)) return false;
+    }
+    return true;
+  }
+
+  function nodeTouchesDynamicCanvas(n) {
+    if (!n || n.nodeType !== 1) return false;
+    if (staticPdfCache && staticPdfCache.get(n) === true) return false;
+    if (n.tagName === 'CANVAS') return true;
+    if (dynamicPdfRootSet.size > 0 && dynamicPdfRootSet.has(n)) return true;
+    if (n.firstElementChild && typeof n.getElementsByTagName === 'function') {
+      const inner = n.getElementsByTagName('canvas');
+      if (inner && inner.length > 0) return true;
+    }
+    return false;
+  }
+
+  const pdfSentinelObs =
+    !IS_SWARM_PLUGIN_FRAME && typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.documentElement
+      ? new MutationObserver((mutations) => {
+          if (pdfRootsDirty) return;
+          for (let i = 0; i < mutations.length; i++) {
+            const m = mutations[i];
+            const t = m.target;
+            if (t && staticPdfCache && staticPdfCache.get(t) === true) continue;
+            if (m.type === 'attributes') {
+              if (t && t.nodeType === 1 && t.tagName === 'CANVAS') {
+                pdfRootsDirty = true;
+                return;
+              }
+              continue;
+            }
+            if (m.type === 'childList') {
+              const added = m.addedNodes;
+              for (let j = 0; j < added.length; j++) {
+                if (nodeTouchesDynamicCanvas(added[j])) {
+                  pdfRootsDirty = true;
+                  return;
+                }
+              }
+              const removed = m.removedNodes;
+              for (let k = 0; k < removed.length; k++) {
+                if (nodeTouchesDynamicCanvas(removed[k])) {
+                  pdfRootsDirty = true;
+                  return;
+                }
+              }
+            }
+          }
+        })
+      : null;
+
+  if (pdfSentinelObs) {
+    try {
+      pdfSentinelObs.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['width', 'height']
+      });
+    } catch (e) {}
+  }
+
+  function refreshDynamicPdfRoots(fromObserver) {
+    if (fromObserver && !pdfRootsDirty) return;
+    if (typeof document === 'undefined' || typeof document.getElementsByTagName !== 'function') return;
+    const canvases = document.getElementsByTagName('canvas');
+    const count = canvases ? canvases.length : 0;
+    if (count === 0) {
+      if (dynamicPdfRootSet.size > 0) {
+        dynamicPdfRootSet.clear();
+        if (typeof WeakMap === 'function') dynamicPdfCache = new WeakMap();
+      }
+      pdfRootsDirty = false;
+      lastPdfCanvasCount = 0;
+      lastPdfCanvasFirst = null;
+      lastPdfCanvasLast = null;
+      return;
+    }
+    const firstCv = canvases[0] || null;
+    const lastCv = canvases[count - 1] || null;
+    const sameCollectionEnds =
+      count === lastPdfCanvasCount &&
+      firstCv === lastPdfCanvasFirst &&
+      lastCv === lastPdfCanvasLast &&
+      Boolean(!firstCv || firstCv.isConnected) &&
+      Boolean(!lastCv || lastCv.isConnected);
+    const now =
+      typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    const throttleMs = dynamicPdfRootSet.size > 0 ? PDF_CANVAS_SCAN_THROTTLE_MS : 80;
+    if (!pdfRootsDirty && sameCollectionEnds && now - lastPdfCanvasScanTs < throttleMs) {
+      return;
+    }
+    pdfRootsDirty = false;
+    lastPdfCanvasScanTs = now;
+    lastPdfCanvasCount = count;
+    lastPdfCanvasFirst = firstCv;
+    lastPdfCanvasLast = lastCv;
+
+    const nextRoots = new Set();
+    const seenParents = new Set();
+    let guardEls = null;
+    let guardAncestors = null;
+    const limit = Math.min(count, PDF_CANVAS_MAX_INSPECT);
+    for (let i = 0; i < limit; i++) {
+      const cv = canvases[i];
+      if (!cv || !cv.isConnected) continue;
+      const w = Number(cv.width) || 0;
+      const h = Number(cv.height) || 0;
+      if (w < 120 || h < 120) continue;
+      if (
+        typeof cv.hasAttribute === 'function' &&
+        !cv.hasAttribute('width') &&
+        !cv.hasAttribute('height') &&
+        w === 300 &&
+        h === 150
+      ) {
+        continue;
+      }
+      const startParent = cv.parentElement;
+      if (!startParent || seenParents.has(startParent)) continue;
+      seenParents.add(startParent);
+      if (staticPdfCache && staticPdfCache.get(startParent) === true) continue;
+      if (cv.closest && (cv.closest(PDF_STATIC_CONTAINER_SEL) || cv.closest(PDF_IGNORE_CANVAS_ANCESTOR_SEL))) {
+        continue;
+      }
+
+      let best = null;
+      let cur = startParent;
+      for (let depth = 0; depth < 16 && cur && cur !== document.body && cur !== document.documentElement; depth++) {
+        if (cur.matches && (cur.matches(PDF_CONTAINER_BOUNDARY_SEL) || cur.matches(PDF_NON_PREVIEW_GUARD_SEL))) {
+          break;
+        }
+        if (guardEls === null) {
+          guardEls = document.querySelectorAll(PDF_NON_PREVIEW_GUARD_SEL);
+          guardAncestors = buildGuardAncestorSet(guardEls);
+        }
+        if (containsAnyGuard(cur, guardEls, guardAncestors)) {
+          break;
+        }
+        best = cur;
+        cur = cur.parentElement;
+      }
+      if (best) nextRoots.add(best);
+    }
+
+    if (!pdfRootSetsEqual(nextRoots, dynamicPdfRootSet)) {
+      dynamicPdfRootSet = nextRoots;
+      if (typeof WeakMap === 'function') dynamicPdfCache = new WeakMap();
+    }
+  }
+
+  function isPdfSubtreeInternal(node, fromObserver) {
+    if (!node) return false;
+    const el = node.nodeType === 3 ? node.parentElement : node;
+    if (!el || el.nodeType !== 1) return false;
+    if (el.tagName === 'CANVAS') return true;
+
+    if (staticPdfCache && staticPdfCache.get(el) === true) return true;
+
+    if (!staticCheckedSet || !staticCheckedSet.has(el)) {
+      const parentEl = el.parentElement;
+      if (parentEl && staticPdfCache && staticPdfCache.get(parentEl) === true) {
+        staticPdfCache.set(el, true);
+        return true;
+      }
+      try {
+        const staticRoot = typeof el.closest === 'function' ? el.closest(PDF_SUBTREE_SELECTOR) : null;
+        if (staticRoot) {
+          if (staticPdfCache) {
+            staticPdfCache.set(el, true);
+            for (let p = parentEl; p && p.nodeType === 1 && p !== staticRoot.parentElement; p = p.parentElement) {
+              if (staticPdfCache.get(p) === true) break;
+              staticPdfCache.set(p, true);
+            }
+          }
+          return true;
+        }
+      } catch (e) {}
+      if (staticCheckedSet && el.isConnected) {
+        staticCheckedSet.add(el);
+      }
+    }
+
+    refreshDynamicPdfRoots(fromObserver);
+
+    if (dynamicPdfCache) {
+      const cached = dynamicPdfCache.get(el);
+      if (cached !== undefined) return cached;
+    }
+
+    let matched = false;
+    const walked = [];
+    if (dynamicPdfRootSet.size > 0) {
+      for (
+        let p = el;
+        p && p.nodeType === 1 && p !== document.body && p !== document.documentElement;
+        p = p.parentElement
+      ) {
+        if (dynamicPdfRootSet.has(p)) {
+          matched = true;
+          break;
+        }
+        if (dynamicPdfCache) {
+          const pc = dynamicPdfCache.get(p);
+          if (pc !== undefined) {
+            matched = pc;
+            break;
+          }
+        }
+        walked.push(p);
+      }
+    }
+
+    if (dynamicPdfCache && (matched || el.isConnected)) {
+      dynamicPdfCache.set(el, matched);
+      for (let i = 0; i < walked.length; i++) {
+        const wEl = walked[i];
+        if (matched || (wEl.isConnected && !(wEl.matches && wEl.matches(PDF_CONTAINER_BOUNDARY_SEL)))) {
+          dynamicPdfCache.set(wEl, matched);
+        }
+      }
+    }
+    return matched;
+  }
+
+  function isPdfSubtree(node) {
+    return isPdfSubtreeInternal(node, true);
+  }
+
+  window.__ag_is_pdf_subtree = function isPdfSubtreePublic(node) {
+    return isPdfSubtreeInternal(node, false);
+  };
+  window.__ag_cleanup_fns.push(() => {
+    if (pdfSentinelObs) {
+      try {
+        pdfSentinelObs.disconnect();
+      } catch (e) {}
+    }
+    dynamicPdfRootSet.clear();
+    if (typeof WeakMap === 'function') {
+      staticPdfCache = new WeakMap();
+      dynamicPdfCache = new WeakMap();
+    }
+    if (typeof WeakSet === 'function') {
+      staticCheckedSet = new WeakSet();
+    }
+    pdfRootsDirty = true;
+    lastPdfCanvasScanTs = 0;
+    lastPdfCanvasCount = -1;
+    lastPdfCanvasFirst = null;
+    lastPdfCanvasLast = null;
+    window.__ag_is_pdf_subtree = null;
+  });
+
+  // ============================================================================
   // 1. 六段式生命周期冷热分片样式注入：
   //    1) #ag-font-faces（常驻 @font-face 注册表，永不移动，保护 Skia 字形缓存）
-  //    2) #ag-custom-fonts（浅色核心主题 + 性能护盾）
-  //    3) #ag-custom-fonts-dark（PART III 黑夜模式规则，浅色态 disabled=true 零开销）
+  //    2) #ag-custom-fonts（编辑排印 / 浅色核心主题 + 性能护盾）
+  //    3) #ag-custom-fonts-dark（PART III 黑夜模式色阶规则，浅色态或 themeColors=false 零开销）
   //    4) #ag-ui-widgets（常驻轻量挂件：指标胶囊、悬浮详情卡与配额）
-  //    5) #ag-ui-widgets-settings（语言行、更新行、Token 统计，仅设置弹窗打开期激活）
+  //    5) #ag-ui-widgets-settings（语言行，仅设置弹窗打开期激活）
   //    6) #ag-ui-widgets-ctxmenu（自绘右键菜单卡片，仅右键菜单打开期激活）
   // ============================================================================
   const headTarget = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
 
-  const THEME_ENABLED = MODULES.theme !== false;
+  const THEME_COLORS_ENABLED = MODULES.theme !== false && MODULES.themeColors !== false;
+  const EDITORIAL_CSS_ENABLED = MODULES.theme !== false && MODULES.editorialCss !== false;
+  const ANY_THEME_CSS_ENABLED = THEME_COLORS_ENABLED || EDITORIAL_CSS_ENABLED;
   const THEME_RULES_SPLIT_MARKER = '/* __AG_THEME_RULES_START__ */';
+  const THEME_COLORS_LIGHT_START_MARKER = '/* __AG_THEME_COLORS_LIGHT_START__ */';
+  const RE_THEME_COLORS_LIGHT =
+    /\/\* __AG_THEME_COLORS_LIGHT_START__ \*\/[\s\S]*?\/\* __AG_THEME_COLORS_LIGHT_END__ \*\//g;
+  const RE_THEME_COLORS_DARK =
+    /\/\* __AG_THEME_COLORS_DARK_START__ \*\/[\s\S]*?\/\* __AG_THEME_COLORS_DARK_END__ \*\//g;
   const DARK_RULES_SPLIT_MARKER = '/* __AG_DARK_RULES_START__ */';
   const WIDGETS_CSS_SPLIT_MARKER = '/* __AG_WIDGETS_CSS_START__ */';
   const CORE_WIDGETS_SPLIT_MARKER = '/* __AG_CORE_WIDGETS_CSS_START__ */';
@@ -971,8 +1296,8 @@
 
   const rulesSplitIdx = CSS_TEXT.indexOf(THEME_RULES_SPLIT_MARKER);
   const widgetsSplitIdx = CSS_TEXT.indexOf(WIDGETS_CSS_SPLIT_MARKER);
-  const FONT_FACES_ONLY_CSS = THEME_ENABLED && rulesSplitIdx >= 0 ? CSS_TEXT.slice(0, rulesSplitIdx) : '';
-  const FULL_THEME_CSS = !THEME_ENABLED
+  const FONT_FACES_ONLY_CSS = EDITORIAL_CSS_ENABLED && rulesSplitIdx >= 0 ? CSS_TEXT.slice(0, rulesSplitIdx) : '';
+  let FULL_THEME_CSS = !ANY_THEME_CSS_ENABLED
     ? ''
     : rulesSplitIdx >= 0
       ? widgetsSplitIdx >= 0
@@ -981,9 +1306,19 @@
       : widgetsSplitIdx >= 0
         ? CSS_TEXT.slice(0, widgetsSplitIdx)
         : CSS_TEXT;
+  if (FULL_THEME_CSS && !EDITORIAL_CSS_ENABLED) {
+    const lightColorsIdx = FULL_THEME_CSS.indexOf(THEME_COLORS_LIGHT_START_MARKER);
+    if (lightColorsIdx >= 0) {
+      FULL_THEME_CSS = FULL_THEME_CSS.slice(lightColorsIdx);
+    }
+  }
+  if (FULL_THEME_CSS && !THEME_COLORS_ENABLED) {
+    FULL_THEME_CSS = FULL_THEME_CSS.replace(RE_THEME_COLORS_LIGHT, '').replace(RE_THEME_COLORS_DARK, '');
+  }
   const darkSplitIdx = FULL_THEME_CSS.indexOf(DARK_RULES_SPLIT_MARKER);
-  const THEME_ONLY_CSS = darkSplitIdx >= 0 ? FULL_THEME_CSS.slice(0, darkSplitIdx) : FULL_THEME_CSS;
-  const THEME_DARK_ONLY_CSS = darkSplitIdx >= 0 ? FULL_THEME_CSS.slice(darkSplitIdx) : '';
+  const THEME_ONLY_CSS = (darkSplitIdx >= 0 ? FULL_THEME_CSS.slice(0, darkSplitIdx) : FULL_THEME_CSS).trim();
+  const THEME_DARK_ONLY_CSS =
+    THEME_COLORS_ENABLED && darkSplitIdx >= 0 ? FULL_THEME_CSS.slice(darkSplitIdx).trim() : '';
 
   const FULL_WIDGETS_CSS = widgetsSplitIdx >= 0 ? CSS_TEXT.slice(widgetsSplitIdx) : '';
   let WIDGETS_CORE_CSS = FULL_WIDGETS_CSS;
@@ -1046,7 +1381,7 @@
     return el;
   }
 
-  if (THEME_ENABLED && FONT_FACES_ONLY_CSS) {
+  if (EDITORIAL_CSS_ENABLED && FONT_FACES_ONLY_CSS) {
     mountOrUpdateStyleTag('ag-font-faces', FONT_FACES_ONLY_CSS, false);
   } else {
     document.getElementById('ag-font-faces')?.remove();
@@ -1059,14 +1394,14 @@
     SETTINGS_OPEN_MODAL_SEL +
     ', #ag-token-analytics-panel:not([hidden])';
   const initialIsDark =
-    THEME_ENABLED &&
+    THEME_COLORS_ENABLED &&
     (boot.themeMode === 'dark' ||
       document.documentElement.getAttribute('data-ag-theme-mode') === 'dark' ||
       document.documentElement.classList.contains('dark') ||
       Boolean(document.body && (document.body.classList.contains('dark') || document.body.classList.contains('theme-dark'))));
 
-  mountOrUpdateStyleTag('ag-custom-fonts', THEME_ENABLED ? THEME_ONLY_CSS : '', false);
-  mountOrUpdateStyleTag('ag-custom-fonts-dark', THEME_ENABLED ? THEME_DARK_ONLY_CSS : '', !initialIsDark);
+  mountOrUpdateStyleTag('ag-custom-fonts', ANY_THEME_CSS_ENABLED ? THEME_ONLY_CSS : '', false);
+  mountOrUpdateStyleTag('ag-custom-fonts-dark', THEME_COLORS_ENABLED ? THEME_DARK_ONLY_CSS : '', !initialIsDark);
   mountOrUpdateStyleTag('ag-ui-widgets', WIDGETS_CORE_CSS, false);
 
   const initialHasSettingsModal = Boolean(
@@ -1169,17 +1504,25 @@
     window.__ag_set_ctxmenu_style_active = null;
   });
 
-  if (THEME_ENABLED) {
+  if (EDITORIAL_CSS_ENABLED) {
     document.documentElement.setAttribute('data-ag-wax-seal', MODULES.composerWaxSeal === false ? 'off' : 'on');
-    document.documentElement.setAttribute('data-ag-perf-shield', MODULES.perfShield === false ? 'off' : 'on');
-    applyThemeVars(THEME_VARS);
-    window.__ag_theme_was_active = true;
   } else {
     document.documentElement.removeAttribute('data-ag-wax-seal');
+  }
+  if (ANY_THEME_CSS_ENABLED) {
+    document.documentElement.setAttribute('data-ag-perf-shield', MODULES.perfShield === false ? 'off' : 'on');
+  } else {
     document.documentElement.removeAttribute('data-ag-preset');
     document.documentElement.removeAttribute('data-ag-perf-shield');
+  }
+  if (THEME_COLORS_ENABLED) {
+    applyThemeVars(THEME_VARS);
+    window.__ag_theme_colors_was_active = true;
+    window.__ag_theme_was_active = true;
+  } else {
     applyThemeVars({});
-    if (window.__ag_theme_was_active) {
+    if (window.__ag_theme_colors_was_active || window.__ag_theme_was_active) {
+      window.__ag_theme_colors_was_active = false;
       window.__ag_theme_was_active = false;
       window.__ag_last_surface_sync_key = '';
       syncCurtainSurfaceColor(true);
@@ -1379,6 +1722,10 @@
 
     const watchFocusedSlashComposer = () => {
       const ae = document.activeElement;
+      if (ae && isPdfSubtree(ae)) {
+        stopWatchingSlashComposer();
+        return;
+      }
       if (ae && typeof ae.closest === 'function' && ae.closest(SLASH_MENU_SEL)) return;
       const composer = ae && typeof ae.closest === 'function' ? ae.closest('[data-testid="agent-input-box"]') : null;
       if (composer === slashActiveComposer) return;
@@ -1450,7 +1797,7 @@
         : document.documentElement.getAttribute('data-ag-theme-mode') === 'dark' ||
           document.documentElement.classList.contains('dark') ||
           Boolean(document.body && (document.body.classList.contains('dark') || document.body.classList.contains('theme-dark')));
-    setStyleSheetDisabledState(document.getElementById('ag-custom-fonts-dark'), !THEME_ENABLED || !isDarkNow);
+    setStyleSheetDisabledState(document.getElementById('ag-custom-fonts-dark'), !THEME_COLORS_ENABLED || !isDarkNow);
   }
 
   const MANAGED_TAIL_STYLE_IDS = [
@@ -1656,7 +2003,7 @@
         } catch (e) {}
       }
 
-      const themeActive = MODULES.theme !== false;
+      const themeActive = MODULES.theme !== false && MODULES.themeColors !== false;
       const targetPreset = themeActive ? 'high-contrast' : '';
       const prevPreset = document.documentElement.getAttribute('data-ag-preset') || '';
       if (themeActive) {
@@ -1832,7 +2179,7 @@
     try {
       const scheduleModeSync = () => {
         if (
-          THEME_ENABLED &&
+          THEME_COLORS_ENABLED &&
           document.documentElement &&
           (document.documentElement.getAttribute('data-ag-theme-mode') === 'dark' ||
             document.documentElement.classList.contains('dark') ||
@@ -2645,6 +2992,7 @@
     function ensureAppearanceLangToggle(root) {
       if (!document.body) return;
       const scope = root && root.nodeType === 1 ? root : document;
+      if (scope !== document && isPdfSubtree(scope)) return;
       const selector = '[data-slot="toggle-group"]:not([data-ag-lang-toggle-group="1"])';
       let mountedAny = false;
       if (scope.matches && scope.matches(selector)) {
@@ -2672,7 +3020,7 @@
     }
     if (typeof MutationObserver !== 'undefined') {
       const APPEARANCE_SKIP_SELECTOR =
-        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
+        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, .pdf-viewer, .pdfViewer, .pdf-viewport, .page-container, .textLayer, .annotationLayer, .canvasWrapper, [data-page-number], canvas, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
       const scheduleAppearanceGroupScan = () => {
         if (document.hidden || typeof requestAnimationFrame !== 'function') {
           if (!window.__ag_appearance_scan_timer) {
@@ -2691,24 +3039,27 @@
       window.__ag_appearance_toggle_observer = new MutationObserver((mutations) => {
         let shouldScan = false;
         let sawRemoved = false;
+        const hasOpenSettings = Boolean(document.querySelector(SETTINGS_SURFACE_SEL));
         for (let i = 0; i < mutations.length; i++) {
           const m = mutations[i];
           if (m.type !== 'childList') continue;
           const t = m.target && m.target.nodeType === 1 ? m.target : null;
+          if (t && isPdfSubtree(t)) continue;
           if (t && t.closest && t.closest(APPEARANCE_SKIP_SELECTOR)) continue;
           if (!shouldScan && m.addedNodes.length > 0) {
             for (let j = 0; j < m.addedNodes.length; j++) {
               const n = m.addedNodes[j];
               if (!n || n.nodeType !== 1) continue;
+              if (isPdfSubtree(n)) continue;
               if (n.matches && n.matches(APPEARANCE_SKIP_SELECTOR)) continue;
               shouldScan = true;
               break;
             }
           }
-          if (!sawRemoved && m.removedNodes.length > 0) {
+          if (hasOpenSettings && !sawRemoved && m.removedNodes.length > 0) {
             for (let k = 0; k < m.removedNodes.length; k++) {
               const rn = m.removedNodes[k];
-              if (rn && rn.nodeType === 1) {
+              if (rn && rn.nodeType === 1 && !isPdfSubtree(rn)) {
                 sawRemoved = true;
                 break;
               }
@@ -3693,6 +4044,7 @@
   window.__ag_metrics_focusin_fn = (e) => {
     const t = e && e.target;
     if (!t || !t.closest) return;
+    if (isPdfSubtree(t)) return;
     const matched = t.closest(METRICS_FOCUSIN_MATCH_SELECTOR);
     if (matched) {
       const paneScope =
@@ -3720,6 +4072,7 @@
   window.__ag_metrics_click_fn = (e) => {
     const t = e && e.target;
     if (!t || !t.closest) return;
+    if (isPdfSubtree(t)) return;
     const indicator = t.closest('[data-testid="context-usage-indicator"]');
     if (indicator && MODULES.metrics && metricsIsCurrent()) {
       const cid = resolveIndicatorCascadeId(indicator);
@@ -4584,12 +4937,14 @@
       'STYLE',
       'SCRIPT',
       'NOSCRIPT',
-      'SVG'
+      'SVG',
+      'CANVAS'
     ]);
 
     function isExcludedElement(el, batchSafeSet) {
       if (!el || el.nodeType !== 1) return true;
       if (FAST_EXCL_TAGS.has(el.tagName)) return true;
+      if (isPdfSubtree(el)) return true;
       if (immutableTextExclCache.get(el) === true) return true;
       if (batchSafeSet && batchSafeSet.has(el)) return false;
       const excludedAncestor = el.closest(EXCLUDE_SELECTOR);
@@ -4623,6 +4978,7 @@
 
     function canTranslateElementAttrs(el, batchSafeSet) {
       if (!el || el.nodeType !== 1) return false;
+      if (isPdfSubtree(el)) return false;
       if (isMarkdownChromeAttrTarget(el)) return true;
       if (isFormAttrTarget(el)) {
         if (immutableContainerExclCache.get(el) === true) return false;
@@ -4695,6 +5051,32 @@
     }
 
     const MENU_SCOPED_SHORT_WORDS = new Set(['file', 'zoom']);
+    const CONTROL_SCOPED_SHORT_WORDS = new Set([
+      'accurate',
+      'always',
+      'computer',
+      'conflict',
+      'enterprise',
+      'europe',
+      'find',
+      'generations',
+      'issues',
+      'layout',
+      'manage',
+      'merge',
+      'never',
+      'notebook',
+      'recent',
+      'replace',
+      'repo',
+      'resources',
+      'reviews',
+      'shortcut',
+      'steps',
+      'trust',
+      'untrust',
+      'verify'
+    ]);
     const SETTINGS_SCOPED_SHORT_WORDS = new Set(['tab', 'strong', 'fill', 'narrow', 'wide']);
     const SETTINGS_SCOPED_SHORT_WORD_CONTAINERS =
       '.settings-modal-container, [role="listbox"], [role="option"], [data-slot="toggle-group"]';
@@ -4704,7 +5086,10 @@
         .replace(/(?:\.{1,3}|\u2026|[:\uFF1A])+$/, '')
         .trim()
         .toLowerCase();
-      if (!MENU_SCOPED_SHORT_WORDS.has(core)) return true;
+      const isMenuOnly = MENU_SCOPED_SHORT_WORDS.has(core);
+      const isControlScoped = !isMenuOnly && CONTROL_SCOPED_SHORT_WORDS.has(core);
+      if (!isMenuOnly && !isControlScoped) return true;
+      if (typeof hasUserOverrideKey === 'function' && hasUserOverrideKey(word)) return true;
       if (typeof boot !== 'undefined' && boot && Array.isArray(boot.i18nOverrideKeys)) {
         for (let i = 0; i < boot.i18nOverrideKeys.length; i++) {
           if (String(boot.i18nOverrideKeys[i] || '').trim().toLowerCase() === core) return true;
@@ -4712,9 +5097,16 @@
       }
       if (IS_SWARM_PLUGIN_FRAME) return true;
       if (!el || !el.closest) return false;
+      if (isMenuOnly) {
+        return Boolean(
+          el.closest(
+            'button, [role="button"], [role="menu"], [role="menuitem"], [role="menubar"], [role="toolbar"], [data-testid^="app-logo-menu"], [data-testid^="title-menu-bar"], .segmented, header, nav'
+          )
+        );
+      }
       return Boolean(
         el.closest(
-          'button, [role="button"], [role="menu"], [role="menuitem"], [role="menubar"], [role="toolbar"], [data-testid^="app-logo-menu"], [data-testid^="title-menu-bar"], .segmented, header, nav'
+          'button, a, [role="button"], [role="menu"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="menubar"], [role="toolbar"], [role="tab"], [role="tablist"], [role="listbox"], [role="option"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-slot="toggle-group"], [data-testid*="settings"], [data-testid*="permission"], [data-testid*="trust"], [data-testid*="confirm"], [data-testid*="computer-"], .segmented, header, nav, aside'
         )
       );
     }
@@ -4866,6 +5258,90 @@
         if (contextEl.closest('[data-testid="csv-row-count"]')) {
           if (RE_CSV_FILTERED_ROWS.test(trimmed)) return replaceTrimmedRegex(raw, trimmed, RE_CSV_FILTERED_ROWS, '$1 / $2 行');
           if (RE_CSV_TOTAL_ROWS.test(trimmed)) return replaceTrimmedRegex(raw, trimmed, RE_CSV_TOTAL_ROWS, '$1 行');
+        }
+        // Issue #89: 请求授权卡片与弹窗（兼容 React i3("__PERMISSION_TARGET_SLOT__") 文本 + <strong>目标</strong> + 文本 三段式节点，零 DOM 结构改动）
+        const permScopeBtn = contextEl.closest('[data-testid^="inline-permission-scope-"]');
+        if (permScopeBtn) {
+          if (trimmed === 'Yes, allow downloads from') return '是，允许从 ';
+          if (trimmed === 'Yes, always allow downloads from') return '是，始终允许从以下来源下载：';
+          if (trimmed === "Yes, save rule for '") return "是，保存 '";
+          if (trimmed === "Yes, and always allow '") return "是，并始终允许 '";
+          if (trimmed === 'Yes, always allow' && raw.endsWith(' ')) return '是，始终允许 ';
+          if (trimmed === 'Yes, allow' && raw.endsWith(' ')) return '是，在当前对话中允许 ';
+          if (trimmed === 'for this run') return ' 下载（仅本次运行）';
+          if (trimmed === "' globally") return "' 的全局允许规则";
+          if (trimmed === 'in this conversation' || trimmed === "' in this conversation") {
+            let leadText = '';
+            for (let c = permScopeBtn.firstChild; c; c = c.nextSibling) {
+              if (c.nodeType === 3 && c !== textNode) {
+                const origLead = origTextMap.get(c)?.origRaw || c.nodeValue || '';
+                if (origLead.trim()) {
+                  leadText = origLead;
+                  break;
+                }
+              }
+            }
+            if (!leadText) leadText = permScopeBtn.textContent || '';
+            if (trimmed === 'in this conversation') {
+              return /downloads from|允许从/i.test(leadText) ? ' 下载（当前对话）' : '';
+            }
+            return /save rule for|保存 '/i.test(leadText) ? "' 的当前对话允许规则" : "'（当前对话）";
+          }
+        }
+        const permSurface =
+          permScopeBtn ||
+          contextEl.closest(
+            '[data-testid="inline-permission-card"], [data-testid="declared-permissions-modal"], [data-testid="workspace-trust-modal"], [data-testid="external-link-confirm-modal"], [data-testid="plugin-grant-card"], [data-testid="computer-permissions-card"], [data-testid="computer-confirmation-card"], [role="dialog"], [role="alertdialog"]'
+          );
+        if (permSurface && trimmed.length <= 240) {
+          const mTrustProj = trimmed.match(/^Trust folders in\s+(.+)\?$/i);
+          if (mTrustProj) return raw.replace(trimmed, () => '信任 ' + mTrustProj[1].trim() + ' 中的文件夹吗？');
+          const mRevPerm = trimmed.match(/^Review permissions for\s+(.+)$/i);
+          if (mRevPerm) return raw.replace(trimmed, () => '审核 ' + mRevPerm[1].trim() + ' 的权限');
+          const mSetUp = trimmed.match(/^Set up\s+(.+)$/i);
+          if (mSetUp) return raw.replace(trimmed, () => '配置 ' + mSetUp[1].trim());
+          const mAgentsBy = trimmed.match(/^Agents created by\s+(.+)$/i);
+          if (mAgentsBy) return raw.replace(trimmed, () => '由 ' + mAgentsBy[1].trim() + ' 创建的 Agent');
+          const mAlwaysOpen = trimmed.match(/^Always open\s+(\S+)\s+links without asking$/i);
+          if (mAlwaysOpen) return raw.replace(trimmed, () => '始终直接打开 ' + mAlwaysOpen[1] + ' 链接（不再询问）');
+          const mConflictAsk = trimmed.match(/^Conflicts with your configured Ask permission:\s*(.+)$/i);
+          if (mConflictAsk) return raw.replace(trimmed, () => '与您配置的“每次询问”权限规则冲突：' + mConflictAsk[1].trim());
+          const mReqManual = trimmed.match(/^Requires manual confirmation:\s*(.+)$/i);
+          if (mReqManual) return raw.replace(trimmed, () => '需要手动确认：' + mReqManual[1].trim());
+          const mWantsRun = trimmed.match(/^Wants to run:\s*(.+)$/i);
+          if (mWantsRun) return raw.replace(trimmed, () => '请求运行：' + mWantsRun[1].trim());
+          const mFromWf = trimmed.match(/^From workflow:\s*(.+)$/i);
+          if (mFromWf) return raw.replace(trimmed, () => '来自工作流：' + mFromWf[1].trim());
+          const mAlreadySaved = trimmed.match(/^Already saved in\s+(.+)$/i);
+          if (mAlreadySaved) {
+            const scRaw = mAlreadySaved[1].trim();
+            const scZh = dictLookup(scRaw) || scRaw;
+            return raw.replace(trimmed, () => '已保存在 ' + scZh);
+          }
+          const mSaveRuleDyn = trimmed.match(/^Save rule to always allow\s+(.+)\?$/i);
+          if (mSaveRuleDyn && !dictLookup(trimmed)) {
+            const actRaw = mSaveRuleDyn[1].trim();
+            const actCap = actRaw ? actRaw.charAt(0).toUpperCase() + actRaw.slice(1) : '';
+            const actZh = (
+              dictLookup(actRaw) ||
+              dictLookup(actRaw + '.') ||
+              (actCap && (dictLookup(actCap) || dictLookup(actCap + '.'))) ||
+              actRaw
+            ).replace(/[。.]+$/, '');
+            return raw.replace(trimmed, () => '保存规则以始终允许“' + actZh + '”吗？');
+          }
+          const mAllowDyn = trimmed.match(/^Allow\s+(?!the\s+.+\s+to\s+|this\s+plugin\s+to\s+)(.+)\?$/i);
+          if (mAllowDyn && !dictLookup(trimmed)) {
+            const actRaw = mAllowDyn[1].trim();
+            const actCap = actRaw ? actRaw.charAt(0).toUpperCase() + actRaw.slice(1) : '';
+            const actZh = (
+              dictLookup(actRaw) ||
+              dictLookup(actRaw + '.') ||
+              (actCap && (dictLookup(actCap) || dictLookup(actCap + '.'))) ||
+              actRaw
+            ).replace(/[。.]+$/, '');
+            return raw.replace(trimmed, () => '允许“' + actZh + '”吗？');
+          }
         }
       }
 
@@ -5236,6 +5712,23 @@
         if (RE_PERM_DELETE.test(trimmed)) {
           return replaceTrimmedRegex(raw, trimmed, RE_PERM_DELETE, (_, target, cnt) => '永久删除 ' + target + ' 及 ' + cnt + ' 个进行中的对话。');
         }
+        const mPermAction = trimmed.match(/^Permission:\s*([a-z0-9_.-]+)$/i);
+        if (mPermAction) {
+          const actMap = {
+            read_file: '读取文件',
+            write_file: '写入文件',
+            command: '运行命令',
+            unsandboxed: '沙盒外运行命令',
+            mcp: '调用 MCP 工具',
+            read_url: '读取网页',
+            execute_url: '操作网页',
+            download_url: '下载文件',
+            escalate_admin: '管理员提权',
+            custom: '自定义操作'
+          };
+          const actKey = mPermAction[1].toLowerCase();
+          return raw.replace(trimmed, () => '权限请求：' + (actMap[actKey] || mPermAction[1]));
+        }
         const mPrevUnavail = trimmed.match(RE_PREVIEW_UNAVAIL_REASON);
         if (mPrevUnavail) {
           const rRaw = mPrevUnavail[1].trim();
@@ -5244,6 +5737,34 @@
           return raw === trimmed ? out : raw.replace(trimmed, () => out);
         }
       } else if (firstUpper === 'W' || firstUpper === 'M') {
+        if (firstUpper === 'M') {
+          const mManagedBy = trimmed.match(/^Managed by the\s+(.+?)\s+(plugin|automation)\.?$/i);
+          if (mManagedBy) {
+            const kindZh = mManagedBy[2].toLowerCase() === 'plugin' ? '插件' : '自动化任务';
+            const dot = trimmed.endsWith('.') ? '。' : '';
+            return raw.replace(trimmed, () => '由 ' + mManagedBy[1].trim() + ' ' + kindZh + '托管' + dot);
+          }
+        }
+        if (firstUpper === 'W') {
+          const mWaitApprove = trimmed.match(
+            /^Waiting for approval to\s+(read|write|run \(unsandboxed\)|run|use|download from|grant administrator access for|access)(?::\s*(.+))?$/i
+          );
+          if (mWaitApprove) {
+            const verbMap = {
+              read: '读取',
+              write: '写入',
+              run: '运行',
+              'run (unsandboxed)': '在沙盒外运行',
+              use: '使用',
+              'download from': '从以下来源下载',
+              'grant administrator access for': '授予管理员权限',
+              access: '访问'
+            };
+            const vZh = verbMap[mWaitApprove[1].toLowerCase()] || mWaitApprove[1];
+            const tail = mWaitApprove[2] ? '：' + mWaitApprove[2].trim() : '';
+            return raw.replace(trimmed, () => '等待批准' + vZh + tail);
+          }
+        }
         const mNamed = trimmed.match(RE_NAMED_LIMIT_RESETS);
         if (mNamed) {
           const pZh = NAMED_PERIOD_MAP[mNamed[1].toLowerCase()] || mNamed[1];
@@ -5357,6 +5878,25 @@
           }
         }
         if (firstUpper === 'R') {
+          const mReqPerm = trimmed.match(
+            /^Requesting permission to\s+(read|write|run \(unsandboxed\)|run|use|download from|grant administrator access for|access)(?:\s+(.+))?$/i
+          );
+          if (mReqPerm) {
+            const reqVerbMap = {
+              read: '读取',
+              write: '写入',
+              run: '运行',
+              'run (unsandboxed)': '在沙盒外运行',
+              use: '使用',
+              'download from': '从以下位置下载：',
+              'grant administrator access for': '授予管理员权限：',
+              access: '访问'
+            };
+            const vZh = reqVerbMap[mReqPerm[1].toLowerCase()] || mReqPerm[1];
+            const tgt = mReqPerm[2] ? mReqPerm[2].trim() : '';
+            const joiner = vZh.endsWith('：') || !tgt ? '' : ' ';
+            return raw.replace(trimmed, () => '正在请求权限以' + vZh + joiner + tgt);
+          }
           const mRedeemed = trimmed.match(RE_REDEEMED_BANKED);
           if (mRedeemed) {
             const lbl = mRedeemed[1].trim();
@@ -5778,13 +6318,16 @@
               dictLookup(permRaw) ||
               dictLookup(permRaw + '.') ||
               (permCap && (dictLookup(permCap) || dictLookup(permCap + '.')));
+            const subjZh =
+              subjRaw === 'this plugin'
+                ? '此插件'
+                : subjRaw.replace(/^the\s+/i, '').replace(/\s+plugin$/i, '').trim() + ' 插件';
             if (permZh) {
-              const subjZh =
-                subjRaw === 'this plugin'
-                  ? '此插件'
-                  : subjRaw.replace(/^the\s+/i, '').replace(/\s+plugin$/i, '').trim() + ' 插件';
               const cleanPermZh = permZh.replace(/[。.]+$/, '');
               return raw.replace(trimmed, () => '允许' + (subjZh === '此插件' ? '' : ' ') + subjZh + ' 获取“' + cleanPermZh + '”权限吗？');
+            }
+            if (permRaw) {
+              return raw.replace(trimmed, () => '允许' + (subjZh === '此插件' ? '' : ' ') + subjZh + ' 执行“' + permRaw.replace(/[。.]+$/, '') + '”吗？');
             }
           }
         }
@@ -6056,6 +6599,20 @@
           ? dictLookup(atrim)
           : undefined;
       if (typeof directHit === 'string') return directHit;
+      if (atrim.length < 160 && /^More options for\s+/i.test(atrim)) {
+        const mMoreFor = atrim.match(/^More options for\s+(.+)$/i);
+        if (mMoreFor) {
+          const itemRaw = mMoreFor[1].trim();
+          const itemZh = dictLookup(itemRaw) || itemRaw;
+          return itemZh + ' 的更多选项';
+        }
+      }
+      if (atrim.length < 160 && /^Open Subagent:\s*/i.test(atrim)) {
+        const mOpenSubAttr = atrim.match(/^Open Subagent:\s*(.+)$/i);
+        if (mOpenSubAttr) {
+          return '打开子 Agent：' + translateSubagentLabel(mOpenSubAttr[1].trim());
+        }
+      }
       if (atrim.startsWith('Context window ')) {
         const mCtxAttr = atrim.match(RE_ARIA_CTX_FULL);
         if (mCtxAttr) {
@@ -6386,6 +6943,7 @@
     const walkerFilter = {
       acceptNode(node) {
         if (node.nodeType === 1) {
+          if (isPdfSubtree(node)) return NodeFilter.FILTER_REJECT;
           if (node.matches && node.matches(EXCLUDE_SELECTOR)) {
             if (node.isConnected && node.matches(TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
               immutableTextExclCache.set(node, true);
@@ -6476,22 +7034,29 @@
       }
       if (dirtyRoots.size === 0) return;
 
-      if (dirtyRoots.size > 1500) {
-        dirtyRoots.clear();
+      // Filter disconnected & PDF preview nodes BEFORE > 1500 full-body scan fallback (Issue #84)
+      const roots = [];
+      for (const r of dirtyRoots) {
+        if (!r || !r.isConnected) continue;
+        const probeEl = r.nodeType === 3 ? r.parentElement : r;
+        if (probeEl && isPdfSubtree(probeEl)) continue;
+        roots.push(r);
+      }
+      dirtyRoots.clear();
+      if (roots.length === 0) return;
+
+      if (roots.length > 1500) {
         try {
           scanAndTranslate(document.body);
         } catch (e) {}
         return;
       }
 
-      const roots = Array.from(dirtyRoots);
       const rootSet = new Set(roots);
-      dirtyRoots.clear();
 
       const topRoots = [];
       for (let i = 0; i < roots.length; i++) {
         const r = roots[i];
-        if (!r || !r.isConnected) continue;
         let covered = false;
         for (let p = r.parentNode; p; p = p.parentNode) {
           if (rootSet.has(p)) {
@@ -6880,7 +7445,7 @@
           if (!t) continue;
           const rec = origTextMap.get(t);
           if (rec && rec.lastVal === t.nodeValue && rec.ver === PATCH_VERSION) continue;
-          if (t.parentElement && !isExcludedElement(t.parentElement, batchSafeSet)) {
+          if (t.parentElement && !isPdfSubtree(t.parentElement) && !isExcludedElement(t.parentElement, batchSafeSet)) {
             dirtyRoots.add(t);
           }
         } else if (m.type === 'attributes') {
@@ -6888,6 +7453,7 @@
           const attr = m.attributeName;
           const origDataAttr = attr ? ATTR_TO_ORIG[attr] : null;
           if (!el || el.nodeType !== 1 || !origDataAttr) continue;
+          if (isPdfSubtree(el)) continue;
           if (
             el['__ag_attr_ver_' + attr] === PATCH_VERSION &&
             el.getAttribute(origDataAttr + '-last') === el.getAttribute(attr)
@@ -6900,6 +7466,9 @@
             } catch (e) {}
           }
         } else if (m.type === 'childList' && m.addedNodes.length > 0) {
+          if (m.target && m.target.nodeType === 1 && isPdfSubtree(m.target)) {
+            continue;
+          }
           if (m.target && m.target.nodeType === 1 && isExcludedElement(m.target, batchSafeSet)) {
             if (
               m.target.closest &&
@@ -6910,6 +7479,7 @@
                 const n = m.addedNodes[j];
                 if (
                   n.nodeType === 1 &&
+                  !isPdfSubtree(n) &&
                   ((n.matches && n.matches(MARKDOWN_UI_ATTR_SELECTOR)) ||
                     (n.firstElementChild && n.querySelector && n.querySelector(MARKDOWN_UI_ATTR_SELECTOR)))
                 ) {
@@ -6921,7 +7491,11 @@
           }
           for (let j = 0; j < m.addedNodes.length; j++) {
             const n = m.addedNodes[j];
-            if (n.nodeType === 1 || n.nodeType === 3) {
+            if (n.nodeType === 1) {
+              if (isPdfSubtree(n)) continue;
+              dirtyRoots.add(n);
+            } else if (n.nodeType === 3) {
+              if (n.parentElement && isPdfSubtree(n.parentElement)) continue;
               dirtyRoots.add(n);
             }
           }
@@ -10703,14 +11277,22 @@
       }
 
       function onContextMenu(e) {
-        if (e.shiftKey) return;
         const target = e.target instanceof Element ? e.target : e.target?.parentElement instanceof Element ? e.target.parentElement : null;
         if (!target) return;
         if (target.closest(`#${MENU_ID}, #${SUBMENU_ID}`)) {
           e.preventDefault();
           return;
         }
-        if (target.closest(PASS_THROUGH_SEL)) return;
+        // Antigravity 2.40.0+ 桌面端主窗口由渲染层 React `#root` 与 `window.electronNative.showContextMenu` 派发官方右键菜单；
+        // Shift+右键 与穿透区仅关闭已展开的自绘菜单后直接放行（不调 preventDefault / stopImmediatePropagation）。
+        if (e.shiftKey) {
+          if (menuEl) closeMenu();
+          return;
+        }
+        if (target.closest(PASS_THROUGH_SEL)) {
+          if (menuEl) closeMenu();
+          return;
+        }
 
         const t = contextStrings();
         const insidePureEditor = Boolean(target.closest('[data-lexical-editor="true"], textarea, input'));

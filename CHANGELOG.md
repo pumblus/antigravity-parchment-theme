@@ -2,6 +2,18 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.3.16-eric.1（2026-12-14 · macOS 专用 · Antigravity `2.40.0` 适配、上游 `v6.3.11..v6.3.16` 选择性融合与主题拆层）
+
+- **Antigravity `2.40.0` 适配与右键让位（`core/runtime.js` / `core/theme.css` / `core/i18n.json`）**：
+  - 适配 `2.40.0` 渲染层右键菜单体系：`onContextMenu()` 对 `Shift + 右键` 与穿透区仅关闭已开自绘菜单并无损放行，消除死点击；
+  - `core/theme.css` 补齐 `.agy-scroll-top` 扁平零投影样式，单源 `DEFAULT_EXCLUDE_I18N_IMMUTABLE` 纳入 `[data-testid="sidebar-agent-row-provisioning-status"]`；
+  - 词典精筛扩充至 **`4,478` 条**（零重复、零碰撞，保留本分支术语与高危短词防误伤边界），补齐 `2.40.0` 项目设置副标题、内联权限卡及新 UI 文案。
+- **选择性融合上游 `v6.3.11..v6.3.16` macOS 核心修复**：
+  - **真 O(1) PDF 预览隔离与 Bloom CSS 减负（`v6.3.11`–`v6.3.12`）**：引入静态/动态双层 WeakMap + `pdfSentinelObs`（零全文档 `canvas` 热扫、零强制布局读取），移除 `.pdf-sdk-root` 字体覆写并拆分跨类型 `:is([id=...], .surface-composer)` 选择器；
+  - **热升级稳定 Node 路径解析（`v6.3.13`）**：新增 macOS 同公式 Homebrew `realpathSync` 校验与版本管理器回退解析，避免升级 Node 后触发热升级报 `ENOENT`；
+  - **Issue #89 三段式拆分权限卡、`CONTROL_SCOPED_SHORT_WORDS` 与 `doctor` 汉化状态诊断（`v6.3.16`）**：兼容 React `#text + <strong> + #text` 权限范围按钮并支持 `[EN | 中文]` 无损往返，`install.mjs doctor` 新增独立 `i18n` 状态段（明确跳过 `v6.3.14..v6.3.15` 侧栏配额卡轮询与蓄水池逻辑）。
+- **主题开关细粒度拆层（`modules.themeColors` / `modules.editorialCss`）**：支持独立控制色阶与 Anthropic 排印/扁平几何并向下兼容 `modules.theme: false`，同步升级 Zero-CDP Idle Gate 与 `doctor`/`verify` 主题预期校验。详见 [FORK.md](FORK.md)。
+
 ## 6.3.10-eric.1（2026-12-09 · macOS 专用 · Antigravity `2.39.0` 适配与上游 `v6.1.7..v6.3.10` 选择性融合）
 
 - **Antigravity `2.39.0` 全量适配（`core/runtime.js` / `core/daemon.mjs` / `core/theme.css` / `core/i18n.json`）**：

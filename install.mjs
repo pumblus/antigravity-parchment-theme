@@ -40,7 +40,7 @@ const UPSTREAM_REPO_URL = 'https://github.com/Anarcadia/chuanban-antigravity-the
 const GITHUB_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
 const OFFICIAL_LATEST_JSON_URL = `${GITHUB_REPO_URL}/releases/latest/download/latest.json`;
 const MANIFEST_NAME = 'antigravity-parchment-theme';
-const PATCH_VERSION = '6.3.10-eric.1';
+const PATCH_VERSION = '6.3.16-eric.1';
 const MIN_ANTIGRAVITY_VERSION = '2.34.0';
 const ALLOWED_MANIFEST_NAMES = new Set([MANIFEST_NAME, 'chuanban-antigravity-theme-patch']);
 const DETERMINISTIC_ZIP_MTIME = new Date('2026-01-01T00:00:00Z');
@@ -659,6 +659,7 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
                   pageType: document.documentElement ? document.documentElement.getAttribute('data-ag-page-type') : null,
                   waxSeal: document.documentElement ? document.documentElement.getAttribute('data-ag-wax-seal') : null,
                   dictCount: window.__ag_i18n_dict ? Object.keys(window.__ag_i18n_dict).length : 0,
+                  i18nObserverActive: Boolean(window.__ag_i18n_observer),
                   protoSafe: window.__ag_i18n_dict ? Object.getPrototypeOf(window.__ag_i18n_dict) === null : false,
                   ctxPopoverExtReady: window.__ag_ctx_popover_ext_ready === true,
                   nativePerfMounted: nativePerfSections.length > 0,
@@ -807,18 +808,126 @@ function inspectSourceSync(sourceDir, targetDir) {
   }
 }
 
+function isThemeStyleExpected(targetDir) {
+  const userConfigPath = path.join(targetDir, 'user', 'config.json');
+  try {
+    if (!fs.existsSync(userConfigPath)) return true;
+    const cfg = JSON.parse(fs.readFileSync(userConfigPath, 'utf8').replace(/^\uFEFF/, ''));
+    if (!cfg || typeof cfg !== 'object') return true;
+    if (cfg.enabled === false) return false;
+    const mods = cfg.modules && typeof cfg.modules === 'object' ? cfg.modules : {};
+    if (mods.theme === false) return false;
+    if (mods.themeColors === false && mods.editorialCss === false) return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function evaluateLiveInjectionOk(live, themeExpected = true) {
+  if (!live || !live.reachable || !live.state) return false;
+  if (live.state.bodyReady !== true || !live.state.version) return false;
+  if (themeExpected && live.state.hasStyle !== true) return false;
+  return true;
+}
+
+function buildDoctorI18nSection(targetDir, integrity, live, isCustomSandboxTarget = false) {
+  let installedDictCount = 0;
+  try {
+    const i18nPath = path.join(targetDir, 'core', 'i18n.json');
+    if (fs.existsSync(i18nPath)) {
+      const parsed = JSON.parse(fs.readFileSync(i18nPath, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        installedDictCount = Object.keys(parsed).length;
+      }
+    }
+  } catch {}
+
+  let patchEnabled = true;
+  let i18nModuleEnabled = true;
+  let installedLocale = installedDictCount > 0 ? 'zh-CN' : 'none';
+  try {
+    const cfgPath = path.join(targetDir, 'user', 'config.json');
+    if (fs.existsSync(cfgPath)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
+      if (cfg && typeof cfg === 'object') {
+        if (cfg.enabled === false) patchEnabled = false;
+        if (cfg.modules && cfg.modules.i18n === false) i18nModuleEnabled = false;
+        if (typeof cfg.installedLocale === 'string' && cfg.installedLocale.trim()) {
+          installedLocale = cfg.installedLocale.trim();
+        }
+      }
+    }
+  } catch {}
+
+  const isEnglishEdition = installedDictCount === 0 || installedLocale === 'none';
+  const enabledInConfig = Boolean(patchEnabled && i18nModuleEnabled && !isEnglishEdition);
+  const windowReachable = Boolean(live && live.reachable);
+  const st = live && live.state ? live.state : null;
+  const liveDictCount = st && typeof st.dictCount === 'number' ? st.dictCount : 0;
+  const uiLang = st && typeof st.uiLang === 'string' ? st.uiLang : null;
+  const runtimeInjected = Boolean(st && st.version);
+  const observerActive = Boolean(st && st.i18nObserverActive);
+  const loadedInWindow = Boolean(windowReachable && runtimeInjected && liveDictCount > 0);
+
+  let status = 'unknown';
+  let warning = null;
+  let remediation = null;
+  const verifyCmd = `node ${JSON.stringify(path.join(targetDir, 'install.mjs'))} verify`;
+
+  if (isEnglishEdition) {
+    status = 'english_edition';
+  } else if (!patchEnabled || !i18nModuleEnabled || (runtimeInjected && uiLang === 'en')) {
+    status = 'disabled_by_user';
+  } else if (isCustomSandboxTarget || !windowReachable) {
+    status = 'window_not_running';
+  } else if (!runtimeInjected) {
+    status = 'daemon_not_injected';
+    warning =
+      'i18n dictionary is installed and enabled, but the live Antigravity window has no active theme/i18n runtime injection (check background daemon).';
+    remediation = verifyCmd;
+  } else if (liveDictCount === 0 || !observerActive) {
+    status = 'dict_empty_or_observer_stopped';
+    warning =
+      'Theme runtime is attached, but live i18n dictionary is empty or translation observer is inactive.';
+    remediation = verifyCmd;
+  } else {
+    status = 'active';
+  }
+
+  return {
+    edition: isEnglishEdition ? 'en-lightweight' : 'zh-CN',
+    installed: Boolean(integrity && integrity.ok && installedDictCount > 0),
+    installedDictCount,
+    enabledInConfig,
+    windowReachable,
+    loadedInWindow,
+    observerActive,
+    liveDictCount,
+    uiLang,
+    status,
+    warning,
+    remediation
+  };
+}
+
 async function runDoctor() {
   const channel = getArg('--channel', 'auto');
+  const defaultTarget = resolveGlobalInstallDir();
   const targetDir = path.resolve(getArg('--target-dir', resolveDefaultTargetDir()));
+  const isCustomSandboxTarget =
+    hasFlag('--target-dir') || !isSameTargetPath(targetDir, defaultTarget);
   const env = await detectEnvironment(channel);
   const integrity = verifyCoreIntegrity(targetDir);
   const sourceSync = inspectSourceSync(__dirname, targetDir);
   const live = await inspectLiveWindow(env);
+  const themeExpected = isThemeStyleExpected(targetDir);
+  const injectionReady = evaluateLiveInjectionOk(live, themeExpected);
 
   const report = {
-    ok: Boolean(env.nodeBasicOk && integrity.ok && live.state?.hasStyle && live.state?.bodyReady),
+    ok: Boolean(env.nodeBasicOk && integrity.ok && injectionReady),
     coreReady: Boolean(env.nodeBasicOk && integrity.ok),
-    injectionReady: Boolean(live.state?.hasStyle && live.state?.bodyReady),
+    injectionReady: Boolean(injectionReady),
     node: {
       version: env.nodeVer,
       execPath: process.execPath,
@@ -841,6 +950,7 @@ async function runDoctor() {
       cdpGuidance: env.cdpGuidance
     },
     hosting: inspectHostingState(targetDir),
+    i18n: buildDoctorI18nSection(targetDir, integrity, live, isCustomSandboxTarget),
     coreIntegrity: {
       targetDir,
       clean: integrity.ok,
@@ -2288,13 +2398,15 @@ async function runVerify() {
   spawnSync(process.execPath, daemonArgs, { stdio: 'inherit' });
   const env = await detectEnvironment(channel);
   const live = await inspectLiveWindow(env);
-  const ok = Boolean(live.reachable && live.state?.hasStyle && live.state?.bodyReady);
+  const themeExpected = isThemeStyleExpected(targetDir);
+  const ok = evaluateLiveInjectionOk(live, themeExpected);
   console.log(
     JSON.stringify(
       {
         ok,
         version: live.state?.version || null,
         themeStyle: Boolean(live.state?.hasStyle),
+        themeExpected,
         safeMode,
         channel,
         live

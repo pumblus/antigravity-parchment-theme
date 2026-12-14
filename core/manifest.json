@@ -1,6 +1,6 @@
 {
   "name": "antigravity-parchment-theme",
-  "version": "6.3.10-eric.1",
+  "version": "6.3.16-eric.1",
   "minNodeVersion": "22.0.0",
   "minAntigravityVersion": "2.34.0",
   "fullMetricsNodeVersion": "22.13.0",
@@ -10,20 +10,20 @@
   },
   "files": {
     "daemon.mjs": {
-      "sha256": "0ab458a8ebbf5ee16e11b0daf33bf3674eab69fd6be0e30a46910ee96903ba1c",
-      "bytes": 327746
+      "sha256": "6121004b947a99b6d4b7a114c26c341094eb30d89ed7031315b4c5cf2b37c453",
+      "bytes": 335364
     },
     "runtime.js": {
-      "sha256": "cd87bebce190a333d6a580d5d94a33636c03b629db0c2f48e3f4e5cd1e4194fa",
-      "bytes": 526922
+      "sha256": "9e28687576963b275c4fb94160ced5b5acb8e4d584dad951e862e1a16855320d",
+      "bytes": 552441
     },
     "theme.css": {
-      "sha256": "75a9918f8272b55bb280746654cc5d6731bb411eaadcf6e3737a10eaa559c74d",
-      "bytes": 127128
+      "sha256": "5d5624f2408e436361d9fe72ce3b73afc0e293920f6964102201bcec45ce4255",
+      "bytes": 128641
     },
     "i18n.json": {
-      "sha256": "9f85584be9c0e9a7d50d92a38d892dc773f062bc5a32b23532c81e87cc4a6197",
-      "bytes": 187564
+      "sha256": "0c46434fd05d4555f26852bb77ba3365ded4b3926a02487a3d7421fe33bfbf25",
+      "bytes": 310368
     }
   }
 }

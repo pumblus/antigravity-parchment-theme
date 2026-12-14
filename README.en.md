@@ -1,20 +1,20 @@
 # Antigravity Parchment Theme (macOS)
 
-[![Antigravity](https://img.shields.io/badge/Antigravity-2.39.0%20(2.36.0%2B)-D97757.svg)](https://github.com/pumblus/antigravity-parchment-theme)
+[![Antigravity](https://img.shields.io/badge/Antigravity-2.40.0%20(2.36.0%2B)-D97757.svg)](https://github.com/pumblus/antigravity-parchment-theme)
 [![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://github.com/pumblus/antigravity-parchment-theme)
 [![Node](https://img.shields.io/badge/node-%3E%3D22.0.0-339933.svg)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [简体中文](./README.md) | English
 
-A macOS-only personal fork of [@Anarcadia/chuanban-antigravity-theme-patch](https://github.com/Anarcadia/chuanban-antigravity-theme-patch) (MIT License, manifest version **`6.3.10-eric.1`**) for Google Antigravity on macOS (adapted for **2.39.0**, compatible with **2.36.0+**). It provides warm parchment / dark ink themes, full Simplified Chinese localization, a native context-popover Performance section, multi-source local token analytics (`All / App / CLI` & multi-date filtering), and a flat context menu.
+A macOS-only personal fork of [@Anarcadia/chuanban-antigravity-theme-patch](https://github.com/Anarcadia/chuanban-antigravity-theme-patch) (MIT License, manifest version **`6.3.16-eric.1`**) for Google Antigravity on macOS (adapted for **2.40.0**, compatible with **2.36.0+**). It provides warm parchment / dark ink themes, full Simplified Chinese localization, a native context-popover Performance section, multi-source local token analytics (`All / App / CLI` & multi-date filtering), and a flat context menu.
 
 ![Light parchment UI with winter snowfall, 4px outer bezel ring, and two-column hover card](assets/preview-light-main.png)
 
 ## What's Included
 
-- **Warm Parchment / Dark Ink Themes**: Inspired by Anthropic's warm palette, switching automatically with the system or client between light (`#FAF9F5` / `#F0EEE6`) and dark (`#141413` / `#1F1E1C`). Preserves Antigravity 2.39.0's native concentric corner radii, a native-style 4px outer bezel ring and subtle elevation on the composer, compatibility with winter snowfall and frost effects without obstructing input, removes harsh white highlights and 2.39.0 floating widget shadows, and neutralizes sidebar section highlights. Set `"theme": false` in config to keep the official theme while using the remaining features.
-- **2,848 Chinese Translations & `[EN | 中文]` Toggle**: Covers the Antigravity 2.39.0 main UI, local conversation forking, inbox snooze/wake, built-in skill descriptions (with zero-`:has()` two-line `/` slash menu wrapping), Swarm panel, and native context menu; protects forked-banner parent titles, the sidebar PDF viewer, and community plugins from mis-translation while keeping `user/i18n.override.json` highest precedence; switch back to English anytime under Settings → Appearance.
+- **Warm Parchment / Dark Ink Themes**: Inspired by Anthropic's warm palette, switching automatically with the system or client between light (`#FAF9F5` / `#F0EEE6`) and dark (`#141413` / `#1F1E1C`). Preserves Antigravity 2.40.0's native concentric corner radii, a native-style 4px outer bezel ring and subtle elevation on the composer, compatibility with winter snowfall and frost effects without obstructing input, removes harsh white highlights and floating widget shadows (including `.agy-scroll-bottom` / `.agy-scroll-top`), and neutralizes sidebar section highlights. Supports split `modules.themeColors` / `modules.editorialCss` controls, or set `"theme": false` to keep the official theme while using the remaining features.
+- **4,478 Chinese Translations & `[EN | 中文]` Toggle**: Covers the Antigravity 2.40.0 main UI, project settings subtitles, three-segment inline permission cards, local conversation forking, inbox snooze/wake, built-in skill descriptions (with zero-`:has()` two-line `/` slash menu wrapping), Swarm panel, and native context menu; protects forked-banner parent titles, the PDF viewer (true O(1) subtree isolation), and community plugins from mis-translation while keeping `user/i18n.override.json` highest precedence; switch back to English anytime under Settings → Appearance.
 - **Native Context Popover Performance Section, External CLI Status & Local Token Analytics**: Appends a read-only local SQLite Performance section (`tok/s`, TTFT, and cache hit rate, filtering cloned parent rows in forked conversations) inside Antigravity 2.39.0's native context popover (background React Fiber quota polling retired); displays an idle-zero-footprint badge for active local `model-dispatch` external CLI tasks; includes a read-only local SQLite Token Usage Analytics panel in Settings with `All / App / CLI` scope switching, multi-date union filtering, `step_type=23` compaction billing, `/btw` deduplication, and official Gemini 4 reference API rates.
 - **Flat Context Menu & External IDE Bridge**: One-click code block copy, open code files at exact line numbers in your local IDE, and open `.html` / `.pdf` / `.svg` files in a browser. Hold `Shift + Right-Click` to open the native menu anytime.
 - **Non-Invasive Mounting & Hot Reload**: Does not modify the `.asar` bundle. Runs via Antigravity's native Plugin Sidecar so it starts and stops with the app, supports in-app updates and local repo sync, and keeps personal overrides in `~/.gemini/antigravity/theme-patch/user/` (preserved across upgrades, hot-reloaded in ~2.5s).
@@ -34,7 +34,7 @@ A macOS-only personal fork of [@Anarcadia/chuanban-antigravity-theme-patch](http
 
 ### Prerequisites
 
-- **Platform & Runtime**: macOS with Google Antigravity `2.36.0+` (adapted for `2.39.0`). Running the installer requires Node.js `>= 22.0.0`; once installed, the native Antigravity Sidecar reuses the client's bundled Node `24.x`.
+- **Platform & Runtime**: macOS with Google Antigravity `2.36.0+` (adapted for `2.40.0`). Running the installer requires Node.js `>= 22.0.0`; once installed, the native Antigravity Sidecar reuses the client's bundled Node `24.x`.
 - **Fonts**: Proprietary fonts are not bundled in this repository. If `Anthropic Sans` / `Anthropic Serif` / `Anthropic Mono` are installed locally, they are enabled automatically; otherwise the UI falls back to `PingFang SC` and system fonts.
 
 ### Option 1: Install via an AI Agent

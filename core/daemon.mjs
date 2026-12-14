@@ -166,7 +166,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261209-v6.3.10-eric.1';
+const BASE_VERSION = '20261214-v6.3.16-eric.1';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -223,6 +223,8 @@ let activeConfig = {
   contextLimitOverride: 0,
   modules: {
     theme: true,
+    themeColors: true,
+    editorialCss: true,
     i18n: true,
     metrics: true,
     quota: false,
@@ -1015,6 +1017,180 @@ function readUpgradeLogTailSummary(logPath) {
   }
 }
 
+function isRunnableNodeBinary(filePath, platform = process.platform, fsApi = fs) {
+  if (typeof filePath !== 'string' || !filePath || /[\0\r\n]/.test(filePath)) return false;
+  try {
+    const st = fsApi.statSync(filePath, { throwIfNoEntry: false });
+    if (!st || !st.isFile()) return false;
+    if (typeof fsApi.accessSync === 'function') {
+      const xOk = fsApi.constants?.X_OK ?? fs.constants.X_OK;
+      fsApi.accessSync(filePath, xOk);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseNvmVersionDirName(name) {
+  const m = String(name || '').match(/^v?(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+function isSameHomebrewFormulaCandidate(candPath, brewPrefix, formula, platform = process.platform, fsApi = fs) {
+  if (!candPath || !brewPrefix || !formula || typeof fsApi?.realpathSync !== 'function') return false;
+  try {
+    const realCand = String(fsApi.realpathSync(candPath) || '');
+    if (!realCand) return false;
+    let realPrefix = String(brewPrefix || '');
+    try {
+      realPrefix = String(fsApi.realpathSync(brewPrefix) || brewPrefix);
+    } catch {}
+    const expectedPrefix = `${realPrefix.replace(/\/+$/, '')}/Cellar/${formula}/`;
+    if (platform === 'darwin') {
+      return realCand.slice(0, expectedPrefix.length).toLowerCase() === expectedPrefix.toLowerCase();
+    }
+    return realCand.startsWith(expectedPrefix);
+  } catch {
+    return false;
+  }
+}
+
+function resolveUpgradeNodeExecPath({
+  execPath = process.execPath,
+  platform = process.platform,
+  home = os.homedir(),
+  env = process.env,
+  fsApi = fs
+} = {}) {
+  if (env?.ANTIGRAVITY_NODE_PATH && isRunnableNodeBinary(env.ANTIGRAVITY_NODE_PATH, platform, fsApi)) {
+    return env.ANTIGRAVITY_NODE_PATH;
+  }
+
+  const pathMod = path.posix;
+  const envExtra = env?.AG_STABLE_NODE_CANDIDATES
+    ? String(env.AG_STABLE_NODE_CANDIDATES)
+        .split(':')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
+  let cellarBrewPrefix = '';
+  let cellarFormula = '';
+  const cellarCandidates = [];
+  const derivedManagerCandidates = [];
+  const normalizedExec = String(execPath || '');
+
+  const cellarMatch = normalizedExec.match(/^(.*)\/Cellar\/([^/]+)\/[^/]+\/bin\/(node)$/i);
+  if (cellarMatch) {
+    cellarBrewPrefix = cellarMatch[1];
+    cellarFormula = cellarMatch[2];
+    const binName = cellarMatch[3];
+    if (cellarFormula.toLowerCase() !== 'node') {
+      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'opt', cellarFormula, 'bin', binName));
+      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'bin', binName));
+    } else {
+      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'bin', binName));
+      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'opt', cellarFormula, 'bin', binName));
+    }
+  }
+
+  const fnmMatch = normalizedExec.match(/^(.*\/\.?fnm)\/node-versions\/[^/]+\/installation\/bin\/(node)$/i);
+  if (fnmMatch) {
+    derivedManagerCandidates.push(pathMod.join(fnmMatch[1], 'aliases', 'default', 'bin', fnmMatch[2]));
+  }
+
+  const nvmMatch = normalizedExec.match(/^(.*\/\.nvm)\/versions\/node\/[^/]+\/bin\/(node)$/i);
+  if (nvmMatch) {
+    const nvmDir = nvmMatch[1];
+    const binName = nvmMatch[2];
+    derivedManagerCandidates.push(pathMod.join(nvmDir, 'current', 'bin', binName));
+    try {
+      const versionsDir = pathMod.join(nvmDir, 'versions', 'node');
+      if (typeof fsApi.readdirSync === 'function') {
+        const versions = fsApi
+          .readdirSync(versionsDir)
+          .map((entry) => ({ entry, parsed: parseNvmVersionDirName(entry) }))
+          .filter((item) => item.parsed)
+          .sort((a, b) => {
+            for (let i = 0; i < 3; i++) {
+              if (b.parsed[i] !== a.parsed[i]) return b.parsed[i] - a.parsed[i];
+            }
+            return 0;
+          });
+        for (const item of versions) {
+          derivedManagerCandidates.push(pathMod.join(versionsDir, item.entry, 'bin', binName));
+        }
+      }
+    } catch {}
+  }
+
+  const miseMatch = normalizedExec.match(/^(.*\/mise)\/installs\/node\/[^/]+\/bin\/(node)$/i);
+  if (miseMatch) {
+    derivedManagerCandidates.push(pathMod.join(miseMatch[1], 'shims', miseMatch[2]));
+  }
+
+  const asdfMatch = normalizedExec.match(/^(.*\/\.asdf)\/installs\/nodejs\/[^/]+\/bin\/(node)$/i);
+  if (asdfMatch) {
+    derivedManagerCandidates.push(pathMod.join(asdfMatch[1], 'shims', asdfMatch[2]));
+  }
+
+  const voltaMatch = normalizedExec.match(/^(.*)\/tools\/image\/node\/[^/]+\/bin\/(node)$/i);
+  if (voltaMatch) {
+    derivedManagerCandidates.push(pathMod.join(voltaMatch[1], 'bin', voltaMatch[2]));
+  }
+
+  const verifiedCellarCandidates = [];
+  if (cellarCandidates.length > 0) {
+    for (const cand of envExtra) {
+      if (isRunnableNodeBinary(cand, platform, fsApi)) return cand;
+    }
+    for (const cand of cellarCandidates) {
+      if (
+        isRunnableNodeBinary(cand, platform, fsApi) &&
+        isSameHomebrewFormulaCandidate(cand, cellarBrewPrefix, cellarFormula, platform, fsApi)
+      ) {
+        verifiedCellarCandidates.push(cand);
+        return cand;
+      }
+    }
+  }
+
+  if (isRunnableNodeBinary(execPath, platform, fsApi)) {
+    return execPath;
+  }
+
+  const pathCandidates = String(env?.PATH || '')
+    .split(':')
+    .map((dir) => dir.trim().replace(/^"+|"+$/g, ''))
+    .filter(Boolean)
+    .map((dir) => pathMod.join(dir, 'node'));
+
+  const staticCandidates = [
+    '/opt/homebrew/bin/node',
+    '/usr/local/bin/node',
+    '/opt/homebrew/opt/node/bin/node',
+    '/usr/local/opt/node/bin/node',
+    '/opt/homebrew/opt/node@24/bin/node',
+    '/opt/homebrew/opt/node@22/bin/node',
+    pathMod.join(home, 'Library', 'Application Support', 'fnm', 'aliases', 'default', 'bin', 'node'),
+    pathMod.join(home, '.local', 'share', 'fnm', 'aliases', 'default', 'bin', 'node'),
+    pathMod.join(home, '.volta', 'bin', 'node')
+  ];
+
+  const seen = new Set();
+  for (const cand of [...envExtra, ...verifiedCellarCandidates, ...derivedManagerCandidates, ...pathCandidates, ...staticCandidates]) {
+    if (!cand || seen.has(cand)) continue;
+    seen.add(cand);
+    if (isRunnableNodeBinary(cand, platform, fsApi)) {
+      return cand;
+    }
+  }
+
+  return execPath;
+}
+
 function triggerInPlaceHotUpgradeAsync({ mode = 'remote' } = {}) {
   if (SAFE_MODE || RUN_ONCE || daemonExiting) return false;
   if (activeConfig?.modules?.updateCheck === false) return false;
@@ -1068,10 +1244,12 @@ function triggerInPlaceHotUpgradeAsync({ mode = 'remote' } = {}) {
     logFd = null;
   }
 
-  const nodeBin =
-    process.env.ANTIGRAVITY_NODE_PATH && fs.existsSync(process.env.ANTIGRAVITY_NODE_PATH)
-      ? process.env.ANTIGRAVITY_NODE_PATH
-      : process.execPath;
+  const nodeBin = resolveUpgradeNodeExecPath();
+  if (nodeBin !== process.execPath) {
+    try {
+      logDaemonEvent(`[Update] Resolved hot-upgrade Node runtime ${nodeBin} (process.execPath=${process.execPath})`);
+    } catch {}
+  }
   const upgradeArgs = [installScript, 'upgrade', '--target-dir', ROOT_DIR];
   if (mode === 'local' && localSourceDir) {
     upgradeArgs.push('--from-local', localSourceDir);
@@ -2682,6 +2860,8 @@ function rebuildBundleIfNeeded(opts = {}) {
   const modules = Object.assign(
     {
       theme: true,
+      themeColors: true,
+      editorialCss: true,
       i18n: true,
       metrics: true,
       quota: false,
@@ -2785,8 +2965,11 @@ function rebuildBundleIfNeeded(opts = {}) {
       .trim()
   );
   const hasCustomAssets = hasCustomCssContent || hasCustomJsContent;
+  const themeColorsEnabled = modules.theme !== false && modules.themeColors !== false;
+  const editorialCssEnabled = modules.theme !== false && modules.editorialCss !== false;
   const allInjectionModulesOff =
-    modules.theme === false &&
+    !themeColorsEnabled &&
+    !editorialCssEnabled &&
     modules.i18n === false &&
     modules.metrics === false &&
     modules.contextMenu === false &&
@@ -2840,12 +3023,30 @@ function rebuildBundleIfNeeded(opts = {}) {
   const RE_STRIP_PERF_SHIELD_CSS = /\/\* __AG_PERF_SHIELD_CSS_START__ \*\/[\s\S]*?\/\* __AG_PERF_SHIELD_CSS_END__ \*\//g;
   const RE_STRIP_PERF_SHIELD_CONTAIN_CSS =
     /\/\* __AG_PERF_SHIELD_CONTAIN_START__ \*\/[\s\S]*?\/\* __AG_PERF_SHIELD_CONTAIN_END__ \*\//g;
+  const RE_STRIP_THEME_COLORS_LIGHT =
+    /\/\* __AG_THEME_COLORS_LIGHT_START__ \*\/[\s\S]*?\/\* __AG_THEME_COLORS_LIGHT_END__ \*\//g;
+  const RE_STRIP_THEME_COLORS_DARK =
+    /\/\* __AG_THEME_COLORS_DARK_START__ \*\/[\s\S]*?\/\* __AG_THEME_COLORS_DARK_END__ \*\//g;
+  const THEME_RULES_MARKER = '/* __AG_THEME_RULES_START__ */';
+  const THEME_COLORS_LIGHT_MARKER = '/* __AG_THEME_COLORS_LIGHT_START__ */';
   const WIDGETS_CSS_MARKER = '/* __AG_WIDGETS_CSS_START__ */';
 
   const stripThemeCssIfDisabled = (rawCss) => {
-    if (modules.theme !== false) return rawCss;
-    const wIdx = rawCss.indexOf(WIDGETS_CSS_MARKER);
-    return wIdx >= 0 ? rawCss.slice(wIdx) : '';
+    if (!themeColorsEnabled && !editorialCssEnabled) {
+      const wIdx = rawCss.indexOf(WIDGETS_CSS_MARKER);
+      return wIdx >= 0 ? rawCss.slice(wIdx) : '';
+    }
+    let out = rawCss;
+    if (!editorialCssEnabled) {
+      const lightIdx = out.indexOf(THEME_COLORS_LIGHT_MARKER);
+      if (lightIdx >= 0) {
+        out = `${THEME_RULES_MARKER}\n${out.slice(lightIdx)}`;
+      }
+    }
+    if (!themeColorsEnabled) {
+      out = out.replace(RE_STRIP_THEME_COLORS_LIGHT, '').replace(RE_STRIP_THEME_COLORS_DARK, '');
+    }
+    return out;
   };
 
   let cssPreOpt = stripThemeCssIfDisabled(baseCss);
@@ -8405,8 +8606,11 @@ function isZeroCdpIdleGateActive(cfg = activeConfig) {
   if (typeof FORCE_CLEANUP !== 'undefined' && FORCE_CLEANUP) return false;
   if (cfg.zeroCdpIdle === true) return true;
   const m = cfg.modules || {};
+  const themeColorsOff = m.theme === false || m.themeColors === false;
+  const editorialCssOff = m.theme === false || m.editorialCss === false;
   const allInjectionModulesOff =
-    m.theme === false &&
+    themeColorsOff &&
+    editorialCssOff &&
     m.i18n === false &&
     m.metrics === false &&
     m.contextMenu === false &&
@@ -8528,9 +8732,11 @@ async function maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels = nul
       const relaunchArgs = [...splitMacArgvPreservingSimpleFlags(proc.argv), '--remote-debugging-port=0'];
       const argsB64 = Buffer.from(JSON.stringify(relaunchArgs), 'utf8').toString('base64');
       const nodeBin =
-        process.env.ANTIGRAVITY_NODE_PATH && fs.existsSync(process.env.ANTIGRAVITY_NODE_PATH)
-          ? process.env.ANTIGRAVITY_NODE_PATH
-          : process.execPath;
+        typeof resolveUpgradeNodeExecPath === 'function'
+          ? resolveUpgradeNodeExecPath()
+          : process.env.ANTIGRAVITY_NODE_PATH && fs.existsSync(process.env.ANTIGRAVITY_NODE_PATH)
+            ? process.env.ANTIGRAVITY_NODE_PATH
+            : process.execPath;
 
       // 通过 detached 子进程执行接力重启，确保 Sidecar 随宿主退出时仍能完成等待与重新拉起
       const helper = spawn(

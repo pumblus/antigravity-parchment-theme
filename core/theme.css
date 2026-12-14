@@ -282,7 +282,7 @@ body[data-agy-theme] :where(.font-sans),
 body[data-agy-font],
 body[data-agy-font="google-sans"],
 body[data-agy-font="inter"],
-body[data-agy-font] :where(.font-sans, .pdf-sdk-root) {
+body[data-agy-font] :where(.font-sans) {
   --font-sans: 'Anthropic Sans', 'Anthropic Sans Text', 'Anthropic Sans Web', 'Anthropic Sans Web Text', 'Anthropic Sans Web Display Light', 'anthropic-sans', 'Styrene B', 'Styrene', 'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB', 'Sarasa UI SC', '更纱黑体 UI SC', -apple-system, BlinkMacSystemFont, system-ui, sans-serif !important;
   --font-serif: 'Anthropic Serif', 'Anthropic Serif Text', 'Anthropic Serif Web', 'Anthropic Serif Web Text Light', 'Anthropic Serif Web Display Light', 'anthropic-serif', 'Tiempos Text', 'Tiempos', Georgia, 'Times New Roman', Times, 'PingFang SC', 'Hiragino Sans GB', 'Sarasa UI SC', '更纱黑体 UI SC', serif !important;
   --font-serif-display: 'Anthropic Serif Display', 'Anthropic Serif', 'Anthropic Serif Web Display Light', 'Anthropic Serif Web', Georgia, 'Times New Roman', Times, 'PingFang SC', 'Hiragino Sans GB', 'Sarasa UI SC', '更纱黑体 UI SC', serif !important;
@@ -512,17 +512,26 @@ code, pre, samp, .font-mono, code[class*="language-"], pre[class*="language-"], 
   box-shadow: none !important;
 }
 
-/* 2.39.0 扁平零阴影对齐：清除接管浮卡、回底按钮、紧凑提示与选区胶囊的原生立体阴影 */
+/* 2.39.0 / 2.40.0 扁平零阴影对齐：清除接管浮卡、回底/回顶按钮、紧凑提示与选区胶囊的原生立体阴影 */
 body[data-agy-theme] .agy-takeover-card,
 .agy-takeover-card,
 body[data-agy-theme] .agy-scroll-bottom,
 .agy-scroll-bottom,
+body[data-agy-theme] .agy-scroll-top,
+.agy-scroll-top,
 body[data-agy-theme] .compact-tooltip,
 .compact-tooltip,
 body[data-agy-theme] .agy-selection-pill,
 .agy-selection-pill {
   box-shadow: none !important;
   border: 1px solid var(--border, #CCCBC8) !important;
+}
+
+/* PDF 预览视图只清除文字阴影，不覆写原生文本层字体度量（Issue #84 / #86） */
+.pdf-sdk-root,
+.pdf-viewer,
+.pdfViewer {
+  text-shadow: none !important;
 }
 
 /* 2.39.0 侧栏分组拖拽高亮：中和继承自 --primary (Clay) 的红陶外框与底色，回归暖石/燕麦中性色 */
@@ -604,8 +613,11 @@ body[data-agy-theme] .agy-selection-pill,
   border-color: var(--border, #CCCBC8) !important;
 }
 
-/* 输入框单层 1px 扁平细边几何（方案 B：类官方极淡微浮起层次 + 1px 同心内距承接官方 21px/20px 圆角，无硬黑边框与纯白顶边反光，从根源消除与 2.38.0 holiday-snow-overlay 的碰撞） */
-:is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
+/* 输入框单层 1px 扁平细边几何（方案 B：类官方极淡微浮起层次 + 1px 同心内距承接官方 21px/20px 圆角，无硬黑边框与纯白顶边反光，从根源消除与 2.38.0 holiday-snow-overlay 的碰撞；拆开 ID 与 class 保持 Bloom O(1) 快速拒绝） */
+#antigravity\.agentSidePanelInputBox,
+[id="antigravity.agentSidePanelInputBox"],
+.surface-composer,
+.surface-composer.bg-card-border {
   padding: 1px !important;
   border: 0 solid transparent !important;
   background-color: var(--ag-composer-tray-bg, #F0EEE6) !important;
@@ -615,21 +627,36 @@ body[data-agy-theme] .agy-selection-pill,
 }
 
 /* 常态 -> 悬停 -> 聚焦柔和微浮起递进（零 :has() 反向子树重算，无硬黑实线与冷白内高光） */
-html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
+html:not([data-ag-wax-seal="off"]) #antigravity\.agentSidePanelInputBox,
+html:not([data-ag-wax-seal="off"]) [id="antigravity.agentSidePanelInputBox"],
+html:not([data-ag-wax-seal="off"]) .surface-composer,
+html:not([data-ag-wax-seal="off"]) .surface-composer.bg-card-border {
   box-shadow: var(--ag-composer-frame-elev) !important;
 }
 
-html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):hover:not(:focus-within) {
+html:not([data-ag-wax-seal="off"]) #antigravity\.agentSidePanelInputBox:hover:not(:focus-within),
+html:not([data-ag-wax-seal="off"]) [id="antigravity.agentSidePanelInputBox"]:hover:not(:focus-within),
+html:not([data-ag-wax-seal="off"]) .surface-composer:hover:not(:focus-within),
+html:not([data-ag-wax-seal="off"]) .surface-composer.bg-card-border:hover:not(:focus-within) {
   box-shadow: var(--ag-composer-frame-elev-hover) !important;
 }
 
-html:not([data-ag-wax-seal="off"]) :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):focus-within {
+html:not([data-ag-wax-seal="off"]) #antigravity\.agentSidePanelInputBox:focus-within,
+html:not([data-ag-wax-seal="off"]) [id="antigravity.agentSidePanelInputBox"]:focus-within,
+html:not([data-ag-wax-seal="off"]) .surface-composer:focus-within,
+html:not([data-ag-wax-seal="off"]) .surface-composer.bg-card-border:focus-within {
   box-shadow: var(--ag-composer-frame-elev-focus) !important;
 }
 
 /* 显式关闭外框三态模块时固定 1px 石色细边 */
-html[data-ag-wax-seal="off"] :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border),
-html[data-ag-wax-seal="off"] :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):is(:hover, :focus-within) {
+html[data-ag-wax-seal="off"] #antigravity\.agentSidePanelInputBox,
+html[data-ag-wax-seal="off"] [id="antigravity.agentSidePanelInputBox"],
+html[data-ag-wax-seal="off"] .surface-composer,
+html[data-ag-wax-seal="off"] .surface-composer.bg-card-border,
+html[data-ag-wax-seal="off"] #antigravity\.agentSidePanelInputBox:is(:hover, :focus-within),
+html[data-ag-wax-seal="off"] [id="antigravity.agentSidePanelInputBox"]:is(:hover, :focus-within),
+html[data-ag-wax-seal="off"] .surface-composer:is(:hover, :focus-within),
+html[data-ag-wax-seal="off"] .surface-composer.bg-card-border:is(:hover, :focus-within) {
   box-shadow: var(--ag-composer-frame-elev) !important;
 }
 
@@ -684,11 +711,13 @@ html[data-ag-wax-seal="off"] [id="antigravity.agentSidePanelInputBox"]:is(:hover
 }
 
 /* 输入框顶部工具栏（排除 .surface-composer-card、.voice-glow-ring 与 2.38.0 节日彩蛋浮层）、底部普通控件与唯一主行动按钮（Clay Filled Button） */
-:is([id="antigravity.agentSidePanelInputBox"], .agy-floating-composer-expanded .surface-composer) > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) :is(button, span, svg):not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.text-red-500) {
+[id="antigravity.agentSidePanelInputBox"] > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) :is(button, span, svg):not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.text-red-500),
+.agy-floating-composer-expanded .surface-composer > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) :is(button, span, svg):not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.text-red-500) {
   color: var(--ag-composer-top-fg, #3D3D3A) !important;
 }
 
-:is([id="antigravity.agentSidePanelInputBox"], .agy-floating-composer-expanded .surface-composer) > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) button:hover {
+[id="antigravity.agentSidePanelInputBox"] > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) button:hover,
+.agy-floating-composer-expanded .surface-composer > div:not(.surface-composer-card):not(.voice-glow-ring):not(:where([data-testid^="holiday-"], .pointer-events-none.absolute.inset-0)) button:hover {
   background-color: var(--ag-composer-top-hover-bg, rgba(20, 20, 19, 0.06)) !important;
   color: var(--ag-composer-top-hover-fg, #141413) !important;
 }
@@ -945,17 +974,18 @@ body[data-agy-theme] [data-slot="toggle-group"] > button[data-pressed]:hover,
 [role="dialog"] :is(h2, h3) {
   font-weight: 600 !important;
   letter-spacing: -0.005em !important;
-  color: var(--ag-dialog-title-fg, #141413) !important;
+  color: var(--ag-dialog-title-fg, var(--foreground, #141413)) !important;
 }
 
 [role="dialog"] :is(.agy-card, [class*="agy-card"], [class*="divide-border"]) span.text-sm {
   font-weight: 400 !important;
   letter-spacing: -0.005em !important;
-  color: var(--ag-dialog-item-fg, #141413) !important;
+  color: var(--ag-dialog-item-fg, var(--foreground, #141413)) !important;
   text-shadow: none !important;
 }
 
 
+/* __AG_THEME_COLORS_LIGHT_START__ */
 /* ============================================================================
  * PART II. 白天模式（Light Mode · 纯正 Anthropic 官方暖羊皮纸色阶）
  * 严格遵循规范：零 #FFFFFF 纯冷白、零 box-shadow、1px #CCCBC8 石色细边、单一 #D97757 陶土色主按钮
@@ -1094,6 +1124,7 @@ html:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(.bg-sidebar a[class*="
 html:not([data-ag-theme-mode="dark"]) body:not(.dark) .bg-border {
   background-color: var(--border, #CCCBC8) !important;
 }
+/* __AG_THEME_COLORS_LIGHT_END__ */
 
 
 /* __AG_PERF_SHIELD_CSS_START__ */
@@ -1154,6 +1185,7 @@ html:not([data-ag-perf-shield="off"]) .agy-sidebar-row {
 /* __AG_PERF_SHIELD_CSS_END__ */
 
 /* __AG_DARK_RULES_START__ */
+/* __AG_THEME_COLORS_DARK_START__ */
 /* ============================================================================
  * PART III. 黑夜模式（Dark Mode · Anthropic / Claude 暖墨黑反色体系）
  * 基于官方 Inversion Surface (#141413 Slate Dark) + #3D3D3A 1px 细边 + #FAF9F5 象牙亮字 + #D97757 陶土主按钮
@@ -1300,6 +1332,7 @@ body[data-agy-theme].dark .agy-sidebar-row[data-selected="true"],
 :is(html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) :is([data-markdown-root], [data-testid="user-message-content"], .select-text, .prose, .markdown) :is(h1, h2, h3, h4, h5, h6, strong, b) {
   color: #FAF9F5;
 }
+/* __AG_THEME_COLORS_DARK_END__ */
 
 
 /* __AG_WIDGETS_CSS_START__ */
