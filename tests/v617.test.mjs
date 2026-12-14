@@ -145,167 +145,6 @@ test('v617 CSS ports voice bar .text-red-500 exemption & floating composer clear
   assert.doesNotMatch(runRelaunchSrc, /path\.join\(__dirname,\s*'\.cache'\)/);
 });
 
-test('v617 Issue #57: /btw fork snapshot (trajectory_type=22) deduplicates cloned parent calls, extracts post-fork prompt snippet, and folds under parent without inflating subagent count', async () => {
-  const { DatabaseSync } = await import('node:sqlite');
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v617-btw-'));
-  const convDir = path.join(tmpDir, 'conversations');
-  const cacheDir = path.join(tmpDir, '.cache');
-  fs.mkdirSync(convDir, { recursive: true });
-  fs.mkdirSync(cacheDir, { recursive: true });
-
-  const parentId = '11111111-1111-4111-8111-111111111111';
-  const btwId = '22222222-2222-4222-8222-222222222222';
-  const orphanBtwId = '33333333-3333-4333-8333-333333333333';
-  const nowSec = Math.floor(Date.now() / 1000);
-
-  try {
-    const initSchema = (db) => {
-      db.exec(`
-        CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, metadata BLOB, step_payload BLOB);
-        CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
-        CREATE TABLE trajectory_metadata_blob (data BLOB);
-        CREATE TABLE trajectory_meta (trajectory_type INTEGER);
-        CREATE TABLE parent_references (idx INTEGER PRIMARY KEY, data BLOB);
-      `);
-    };
-
-    // 1) Parent main conversation with 2 calls (req-p1, req-p2)
-    const pDb = new DatabaseSync(path.join(convDir, `${parentId}.db`));
-    initSchema(pDb);
-    pDb.prepare('INSERT INTO trajectory_meta (trajectory_type) VALUES (?)').run(1);
-    pDb.prepare('INSERT INTO steps (idx, step_type, metadata, step_payload) VALUES (?, ?, ?, ?)').run(
-      0, 14, makeStepMeta(nowSec - 120), makeUserPromptPayload('Main conversation prompt')
-    );
-    pDb.prepare('INSERT INTO steps (idx, step_type, metadata, step_payload) VALUES (?, ?, ?, ?)').run(
-      1, 15, makeStepMeta(nowSec - 110), null
-    );
-    pDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)').run(
-      0,
-      makeGenBlob({
-        inTok: 1000,
-        outTok: 200,
-        cacheRead: 5000,
-        stepIndices: [1],
-        kv: { cascade_id: parentId, request_id: 'req-p1' }
-      })
-    );
-    pDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)').run(
-      1,
-      makeGenBlob({
-        inTok: 800,
-        outTok: 100,
-        cacheRead: 4000,
-        stepIndices: [1],
-        kv: { cascade_id: parentId, request_id: 'req-p2' }
-      })
-    );
-    pDb.close();
-
-    // 2) /btw fork snapshot DB containing:
-    //    - cloned parent gen_metadata (cascade_id = parentId, req-p1) -> dropped in single-DB parse
-    //    - cloned gen_metadata missing cascade_id but same request_id = req-p2 -> dropped by global seenRequestIds
-    //    - genuine new /btw call (cascade_id = btwId, req-btw1) -> counted once!
-    const bDb = new DatabaseSync(path.join(convDir, `${btwId}.db`));
-    initSchema(bDb);
-    bDb.prepare('INSERT INTO trajectory_meta (trajectory_type) VALUES (?)').run(22);
-    bDb.prepare('INSERT INTO parent_references (idx, data) VALUES (?, ?)').run(0, makeParentRefBlob(parentId, 1));
-    bDb.prepare('INSERT INTO steps (idx, step_type, metadata, step_payload) VALUES (?, ?, ?, ?)').run(
-      0, 14, makeStepMeta(nowSec - 120), makeUserPromptPayload('Main conversation prompt')
-    );
-    bDb.prepare('INSERT INTO steps (idx, step_type, metadata, step_payload) VALUES (?, ?, ?, ?)').run(
-      2, 14, makeStepMeta(nowSec - 60), makeUserPromptPayload('Quick side question about cache invalidation')
-    );
-    bDb.prepare('INSERT INTO steps (idx, step_type, metadata, step_payload) VALUES (?, ?, ?, ?)').run(
-      3, 15, makeStepMeta(nowSec - 55), null
-    );
-    bDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)').run(
-      0,
-      makeGenBlob({
-        inTok: 1000,
-        outTok: 200,
-        cacheRead: 5000,
-        stepIndices: [1],
-        kv: { cascade_id: parentId, request_id: 'req-p1' }
-      })
-    );
-    bDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)').run(
-      1,
-      makeGenBlob({
-        inTok: 800,
-        outTok: 100,
-        cacheRead: 4000,
-        stepIndices: [1],
-        kv: { request_id: 'req-p2' }
-      })
-    );
-    bDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)').run(
-      2,
-      makeGenBlob({
-        inTok: 300,
-        outTok: 50,
-        cacheRead: 6000,
-        stepIndices: [3],
-        kv: { cascade_id: btwId, request_id: 'req-btw1' }
-      })
-    );
-    bDb.close();
-
-    // 3) Orphan /btw (parent deleted) with long prompt > 40 chars
-    const oDb = new DatabaseSync(path.join(convDir, `${orphanBtwId}.db`));
-    initSchema(oDb);
-    oDb.prepare('INSERT INTO trajectory_meta (trajectory_type) VALUES (?)').run(22);
-    oDb.prepare('INSERT INTO steps (idx, step_type, metadata, step_payload) VALUES (?, ?, ?, ?)').run(
-      0, 14, makeStepMeta(nowSec - 30), makeUserPromptPayload('Orphan side question whose parent session was deleted long ago')
-    );
-    oDb.prepare('INSERT INTO steps (idx, step_type, metadata, step_payload) VALUES (?, ?, ?, ?)').run(
-      1, 15, makeStepMeta(nowSec - 25), null
-    );
-    oDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)').run(
-      0,
-      makeGenBlob({
-        inTok: 200,
-        outTok: 40,
-        cacheRead: 1000,
-        stepIndices: [1],
-        kv: { cascade_id: orphanBtwId, request_id: 'req-orphan1' }
-      })
-    );
-    oDb.close();
-
-    const api = buildTaVm(DatabaseSync, cacheDir);
-    assert.equal(api.TA_CACHE_SCHEMA_REV, 8);
-
-    const res = await api.queryTokenAnalytics({ conversationsDir: convDir }, { maxDays: 30, force: true, nowSec });
-    // Total calls = 2 (parent) + 1 (btw) + 1 (orphan btw) = 4 (cloned req-p1 & req-p2 strictly excluded!)
-    assert.equal(res.stats.totalCalls, 4);
-
-    const parentConv = res.conversations[parentId];
-    const btwConv = res.conversations[btwId];
-    const orphanConv = res.conversations[orphanBtwId];
-    assert.ok(parentConv && btwConv && orphanConv);
-    assert.equal(btwConv.isSideQuestion, true);
-    assert.equal(btwConv.isSubagent, false);
-    assert.equal(btwConv.parentId, parentId);
-    assert.equal(btwConv.rootId, parentId);
-    assert.equal(btwConv.title, 'Quick side question about cache invalid…');
-
-    assert.equal(orphanConv.isSideQuestion, true);
-    assert.equal(orphanConv.isSubagent, false);
-    assert.equal(orphanConv.rootId, orphanBtwId);
-    assert.ok(orphanConv.title.startsWith('[/btw] '), `orphan /btw title should have [/btw] prefix: ${orphanConv.title}`);
-
-    const btwFacts = res.facts.filter((f) => f.cid === btwId);
-    assert.equal(btwFacts.length, 1);
-    assert.equal(btwFacts[0].calls, 1);
-    assert.equal(btwFacts[0].inTok, 300);
-    assert.equal(btwFacts[0].outTok, 50);
-    assert.equal(btwFacts[0].scenario, 'chat', '/btw must not be misclassified as subagent scenario');
-    assert.equal(btwFacts[0].subagentType, '');
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-});
-
 test('v617 Sidecar M2 post-update cooldown guard: dual-state confirmed/unconfirmed cooldown, in-window defer, channel isolation & 5m burst limit', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v617-m2-'));
   const cacheDir = path.join(tmp, '.cache');
@@ -771,7 +610,7 @@ test('v617 runtime DOM checks: 2.37.0 Retry loading sign-in aria-label, /btw Tok
     cssText: cssSrc,
     i18nDict: {},
     amarkInstalled: true,
-    modules: { i18n: true, metrics: false, quota: false, tokenAnalytics: true, contextMenu: true, deadlockHealer: false, zoomShortcuts: false }
+    modules: { i18n: true, metrics: false, quota: false, contextMenu: true, deadlockHealer: false, zoomShortcuts: false }
   };
 
   await page.evaluate(
@@ -786,27 +625,7 @@ test('v617 runtime DOM checks: 2.37.0 Retry loading sign-in aria-label, /btw Tok
   await page.waitForFunction(() => document.getElementById('retry-signin-btn')?.getAttribute('aria-label') === '重试加载 GitHub 登录');
   assert.equal(await page.locator('#retry-signin-btn').getAttribute('aria-label'), '重试加载 GitHub 登录');
 
-  // 2) Issue #57 Token Analytics UI renders distinct /btw badge and Side Question subrow in both ZH and EN
-  await page.waitForSelector('#ag-token-nav-btn');
-  await page.locator('#ag-token-nav-btn').click();
-  await page.waitForFunction(() => document.querySelector('#ag-ta-sessions-tbody .ag-ta-sub-badge')?.textContent?.includes('/btw'));
-  const badgeZh = await page.locator('#ag-ta-sessions-tbody .ag-ta-sub-badge').first().textContent();
-  assert.equal(badgeZh.trim(), '含 1 条支线 (/btw)');
-  await page.locator('#ag-ta-sessions-tbody .ag-ta-exp-btn').first().click();
-  await page.waitForSelector('#ag-ta-sessions-tbody .ag-ta-subrow');
-  const subRowZh = await page.locator('#ag-ta-sessions-tbody .ag-ta-subrow').first().textContent();
-  assert.match(subRowZh, /\/btw/);
-  assert.match(subRowZh, /What about cache TTL\?/);
-  assert.match(subRowZh, /支线提问/);
-
-  await page.evaluate(() => window.__ag_set_host_ui_lang('en'));
-  const badgeEn = await page.locator('#ag-ta-sessions-tbody .ag-ta-sub-badge').first().textContent();
-  const subRowEn = await page.locator('#ag-ta-sessions-tbody .ag-ta-subrow').first().textContent();
-  assert.equal(badgeEn.trim(), '+1 /btw');
-  assert.match(subRowEn, /Side Question/);
-  await page.evaluate(() => window.__ag_set_host_ui_lang('zh-CN'));
-
-  // 3) Amark v2 context menu: .md pill offers BOTH "用 Amark 打开" and "在编辑器中打开", and clicking Amark does NOT trigger clickableEl.click()
+  // 2) Amark v2 context menu: .md pill offers BOTH "用 Amark 打开" and "在编辑器中打开", and clicking Amark does NOT trigger clickableEl.click()
   await page.locator('#md-pill').click({ button: 'right' });
   await page.waitForSelector('#ag-custom-context-menu');
   const menuLabels = await page.evaluate(() =>

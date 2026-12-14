@@ -7,7 +7,7 @@
 
 简体中文 | [English](./README.en.md)
 
-本仓库是基于 [@Anarcadia/chuanban-antigravity-theme-patch](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT 协议）维护的 macOS 专用个人分支（清单版本 **`6.3.16-eric.1`**），面向 macOS 版 Google Antigravity（已适配 **2.40.0**，兼容 **2.36.0+**），提供暖羊皮纸 / 暖墨黑双色外观、全量中文汉化、原生上下文小窗「性能」分区、本地 Token 分析（支持 App/CLI 多源与多日期筛选）及扁平右键菜单。
+本仓库是基于 [@Anarcadia/chuanban-antigravity-theme-patch](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT 协议）维护的 macOS 专用个人分支（清单版本 **`6.3.16-eric.2`**，在官方放开 `enable-plugin-themes` 启用 `v7` 前沿用 `6.3.16-eric.x` 版本线），面向 macOS 版 Google Antigravity（已适配 **2.40.0**，兼容 **2.36.0+**），提供暖羊皮纸 / 暖墨黑双色外观、全量中文汉化、原生上下文小窗「性能」分区、**官方独立 MCP App Token 消耗分析**（彻底退出设置弹窗 DOM/CDP 注入，支持 App/CLI 双仓与多日期联合筛选）及扁平右键菜单。
 
 ![浅色暖羊皮纸主界面与底部配额悬浮双列卡](assets/preview-light-main.png)
 
@@ -15,9 +15,9 @@
 
 - **暖羊皮纸 / 暖墨黑双模式**：参考 Anthropic 暖色调，浅色（`#FAF9F5` / `#F0EEE6`）与深色（`#141413` / `#1F1E1C`）随系统或客户端自动切换。完整沿用 Antigravity 2.40.0 原生同心圆角，输入框保留类官方 4px 外托环与微浮起层次，兼容冬季飘雪和霜花彩蛋且不遮挡输入；扁平化侧栏按钮白边与 `.agy-scroll-bottom` / `.agy-scroll-top` 等原生悬浮控件投影，并中和侧栏分组高亮色。支持 `modules.themeColors` 与 `modules.editorialCss` 独立拆层，或设 `"theme": false` 仅保留汉化与增强功能。
 - **4,478 条中文汉化与 `[EN | 中文]` 一键切换**：覆盖 Antigravity 2.40.0 主界面、项目设置副标题、三段式内联权限审批卡、本地对话分叉、收件箱延后/唤醒、内置技能说明（支持 `/` 斜杠菜单双行折行）、Swarm 面板及系统右键菜单；隔离分叉横幅用户父标题、PDF 预览（真 O(1) 子树隔离）与社区插件以防误译，确保 `user/i18n.override.json` 最高优先级；可在「设置 → 外观」一键切回英文。
-- **原生上下文小窗「性能」分区、外部 CLI 状态与本地 Token 分析**：点击 Antigravity 2.39.0 原生上下文指示器时，于小窗底部内嵌只读 SQLite「性能」分区（本轮生成速度 `tok/s`、首字耗时与缓存命中率，分叉对话自动过滤克隆父记录，已停用后台 Fiber 配额轮询）；支持 `model-dispatch` 外部 CLI 空闲零占位临时徽标；设置页内置本地只读 SQLite Token 消耗统计，支持 `All / App / CLI` 范围切换、多日期联合筛选、`step_type=23` 压缩计费、`/btw` 支线去重与 Gemini 4 官方参考费率估算。
+- **原生上下文小窗「性能」分区、外部 CLI 状态与独立 MCP App Token 分析**：点击 Antigravity 2.39.0/2.40.0 原生上下文指示器时，于小窗底部内嵌只读 SQLite「性能」分区（本轮生成速度 `tok/s`、首字耗时与缓存命中率，分叉对话自动过滤克隆父记录，已停用后台 Fiber 配额轮询）；支持 `model-dispatch` 外部 CLI 空闲零占位临时徽标；「Token 消耗分析」迁出设置弹窗与 CDP 注入，由统一插件内的官方独立 MCP App（`mcp/token-analytics/` + `mcp_config.json`，`TA_CACHE_SCHEMA_REV = 8`）承载，完整保留 `All / App / CLI` 范围切换、多日期联合筛选、`step_type=23` 压缩计费、`/btw` 支线去重、冷热磁盘缓存与 Gemini 4（2026-12-01）官方参考费率估算。
 - **扁平右键菜单与外部 IDE 桥接**：支持一键复制代码块、在本地 IDE 打开代码文件并跳行、用浏览器打开 `.html` / `.pdf` / `.svg`；按住 `Shift + 右键` 可随时呼出原生菜单。
-- **零侵入挂载与热更新**：不修改客户端 `.asar` 安装包，通过 Antigravity 原生 Sidecar 随应用自动启停；内置应用内热更新与本地仓库热同步；个人配置存放于 `~/.gemini/antigravity/theme-patch/user/`，升级不覆盖且约 2.5 秒热重载。
+- **零侵入挂载与双源热更新**：不修改客户端 `.asar` 安装包，通过 Antigravity 原生 Sidecar 随应用自动启停（同步托管 `themes/` 与 `mcp/token-analytics/`）；保留应用内双源热更新（GitHub Releases + 本地源码仓 `--from-local`）并同步更新 MCP App 运行时；个人配置存放于 `~/.gemini/antigravity/theme-patch/user/`，升级不覆盖且约 2.5 秒热重载。
 
 ## 更多预览
 

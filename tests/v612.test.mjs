@@ -194,7 +194,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
     spawnSync: (cmd, args, opts) => spawnSync(cmd, args, opts)
   });
   const repo = path.join(h.tmp, 'pack-repo');
-  createFakeCore(path.join(repo, 'core'), '6.3.16-eric.1', 'pack');
+  createFakeCore(path.join(repo, 'core'), '6.3.16-eric.2', 'pack');
   fs.mkdirSync(path.join(repo, 'user'), { recursive: true });
   for (const f of ['config.json', 'custom.css', 'custom.js', 'i18n.override.json']) {
     fs.writeFileSync(path.join(repo, 'user', f), '{}\n', 'utf8');
@@ -210,7 +210,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
 
   const latest1 = JSON.parse(fs.readFileSync(out1.latestJsonPath, 'utf8'));
   assert.equal(latest1.name, 'antigravity-parchment-theme');
-  assert.equal(latest1.version, '6.3.16-eric.1');
+  assert.equal(latest1.version, '6.3.16-eric.2');
   assert.equal(latest1.coreUpdateBundle.sha256, h.api.sha256File(out1.coreZipPath));
   assert.equal(latest1.fullBundle.sha256, h.api.sha256File(out1.zipPath));
   assert.equal(latest1.coreUpdateBundle.bytes, fs.statSync(out1.coreZipPath).size);
@@ -777,8 +777,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
             coldBootHealer: false,
             zoomShortcuts: false,
             perfShield: true,
-            updateCheck: true,
-            tokenAnalytics: true
+            updateCheck: true
           },
           updateStatus: {
             enabled: true,
@@ -868,41 +867,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
   assert.ok(actions.some((a) => a.action === 'upgrade'), 'Primary CTA must send upgrade action');
   assert.ok(actions.some((a) => a.action === 'upgradeLocal'), 'Local sync CTA must send upgradeLocal action');
 
-  // 4) Settings top search box exiting Token Analytics tab (while Clear search keeps it active)
-  await page.evaluate(() => window.__ag_open_token_analytics_tab?.());
-  await page.waitForTimeout(100);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    '1'
-  );
-  await page.click('#clear-search-btn');
-  await page.waitForTimeout(60);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    '1',
-    'Clear search button must NOT exit Token Analytics tab'
-  );
-  await page.click('#search-opt-1');
-  await page.waitForTimeout(60);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    null,
-    'Clicking settings search option must exit Token Analytics tab'
-  );
-
-  // Re-open Token Analytics and verify Enter key inside settings-search-input also exits cleanly
-  await page.evaluate(() => window.__ag_open_token_analytics_tab?.());
-  await page.waitForTimeout(80);
-  await page.focus('[data-testid="settings-search-input"]');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(60);
-  assert.equal(
-    await page.evaluate(() => document.getElementById('settings-modal').getAttribute('data-ag-token-tab-active')),
-    null,
-    'Pressing Enter in settings search input must exit Token Analytics tab'
-  );
-
-  // 5) Closing settings modal disables #ag-ui-widgets-settings after 220ms delay
+  // 4) Closing settings modal disables #ag-ui-widgets-settings after 220ms delay
   await page.evaluate(() => document.getElementById('settings-modal')?.remove());
   await page.waitForTimeout(350);
   assert.equal(

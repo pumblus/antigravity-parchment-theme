@@ -150,58 +150,35 @@ test('Phase 3 daemon: hot/cold split Token Analytics cache avoids rewriting cold
   const coldDb = makeDb(coldId, 111, 15);
   const hotDb = makeDb(hotId, 222, 0.01);
 
-  const buildVm = () => {
-    const taCode =
-      sliceBetween(daemonSrc, 'function parseProtoAll(', 'function fmtTok(') +
-      '\n' +
-      sliceBetween(daemonSrc, 'const textDecoder =', 'const MAX_CHILD_METRICS_CACHE_SIZE =') +
-      '\n' +
-      sliceBetween(daemonSrc, 'function getDbStatByPath(', 'function resolveConversationDbPath(') +
-      '\n' +
-      sliceBetween(daemonSrc, 'const TA_MEM_FILE_RE =', '// ============================================================================\n// 5. CDP 目标发现');
-    const ctx = vm.createContext({
-      fs, path, os, crypto, process, Buffer, performance, TextDecoder, DatabaseSync,
-      setImmediate, setTimeout, clearTimeout,
-      BASE_VERSION: '20261128-v6.0.6-eric.1',
-      CACHE_DIR: cacheDir,
-      SAFE_MODE: false,
-      RUN_ONCE: false,
-      daemonExiting: false,
-      tokenAnalyticsDbCache: new Map(),
-      tokenAnalyticsSummariesCache: new Map(),
-      tokenAnalyticsCacheState: {
-        diskLoaded: false, persistTimer: null, flushInFlight: false, flushPending: false,
-        coldDirty: false, hotDirty: false, lastJsonDataRef: null, lastJsonStr: ''
-      },
-      lastTokenAnalyticsAccessMs: 0,
-      inFlightTokenAnalyticsPromise: null,
-      inFlightTokenAnalyticsKey: ''
+  const hotCacheFile = path.join(cacheDir, 'token-analytics-hot.json');
+  const coldCacheFile = path.join(cacheDir, 'token-analytics-cold.json');
+  const legacyCacheFile = path.join(cacheDir, 'token-analytics-index.json');
+  const { createTokenAnalyticsEngine, TA_CACHE_SALT } = await import('../mcp/token-analytics/engine.mjs');
+  const makeEngine = () =>
+    createTokenAnalyticsEngine({
+      dataDir: cacheDir,
+      conversationsDir: convDir,
+      cliConversationsDir: path.join(tmpRoot, 'missing-cli'),
+      getConfig: () => ({})
     });
-    vm.runInContext(
-      `${taCode}\nglobalThis.api={queryTokenAnalytics,flushTokenAnalyticsDiskCacheAsync,TA_CACHE_HOT_FILE,TA_CACHE_COLD_FILE,TA_CACHE_LEGACY_FILE,TA_CACHE_SALT,tokenAnalyticsDbCache,tokenAnalyticsCacheState};`,
-      ctx
-    );
-    return ctx.api;
-  };
 
-  const api1 = buildVm();
+  const api1 = makeEngine();
   const nowSec = Math.floor(Date.now() / 1000);
-  const r1 = await api1.queryTokenAnalytics({ conversationsDir: convDir }, { maxDays: 365, nowSec });
+  const r1 = await api1.queryTokenAnalytics({ maxDays: 365, nowSec });
   assert.equal(r1.stats.cacheMisses, 2);
-  if (api1.tokenAnalyticsCacheState.persistTimer) clearTimeout(api1.tokenAnalyticsCacheState.persistTimer);
-  await api1.flushTokenAnalyticsDiskCacheAsync();
+  await api1.flushDiskCache();
 
-  assert.ok(fs.existsSync(api1.TA_CACHE_HOT_FILE), 'hot cache file created');
-  assert.ok(fs.existsSync(api1.TA_CACHE_COLD_FILE), 'cold cache file created');
-  const hotJson1 = JSON.parse(fs.readFileSync(api1.TA_CACHE_HOT_FILE, 'utf8'));
-  const coldJson1 = JSON.parse(fs.readFileSync(api1.TA_CACHE_COLD_FILE, 'utf8'));
+  assert.ok(fs.existsSync(hotCacheFile), 'hot cache file created');
+  assert.ok(fs.existsSync(coldCacheFile), 'cold cache file created');
+  const hotJson1 = JSON.parse(fs.readFileSync(hotCacheFile, 'utf8'));
+  const coldJson1 = JSON.parse(fs.readFileSync(coldCacheFile, 'utf8'));
   assert.ok(hotJson1.entries[hotDb] && !hotJson1.entries[coldDb], 'hot cache holds only hot DB');
   assert.ok(coldJson1.entries[coldDb] && !coldJson1.entries[hotDb], 'cold cache holds only cold DB');
 
   // Set a distinctive past mtime on the cold cache file to detect any rewrite
   const sentinelTime = new Date(Date.now() - 60000);
-  fs.utimesSync(api1.TA_CACHE_COLD_FILE, sentinelTime, sentinelTime);
-  const coldStatBefore = fs.statSync(api1.TA_CACHE_COLD_FILE);
+  fs.utimesSync(coldCacheFile, sentinelTime, sentinelTime);
+  const coldStatBefore = fs.statSync(coldCacheFile);
 
   // Mutate ONLY the hot DB and re-query + flush
   const hdb = new DatabaseSync(hotDb);
@@ -210,37 +187,33 @@ test('Phase 3 daemon: hot/cold split Token Analytics cache avoids rewriting cold
   const freshStamp = new Date(Date.now() + 2000);
   fs.utimesSync(hotDb, freshStamp, freshStamp);
 
-  const r2 = await api1.queryTokenAnalytics({ conversationsDir: convDir }, { maxDays: 365, nowSec });
+  const r2 = await api1.queryTokenAnalytics({ maxDays: 365, nowSec });
   assert.equal(r2.stats.cacheHits, 1, 'cold DB remains cache hit');
   assert.equal(r2.stats.cacheMisses, 1, 'only hot DB reparsed');
-  assert.equal(api1.tokenAnalyticsCacheState.coldDirty, false, 'cold tier stays clean');
-  assert.equal(api1.tokenAnalyticsCacheState.hotDirty, true, 'hot tier marked dirty');
-  if (api1.tokenAnalyticsCacheState.persistTimer) clearTimeout(api1.tokenAnalyticsCacheState.persistTimer);
-  await api1.flushTokenAnalyticsDiskCacheAsync();
+  await api1.flushDiskCache();
 
-  const coldStatAfter = fs.statSync(api1.TA_CACHE_COLD_FILE);
+  const coldStatAfter = fs.statSync(coldCacheFile);
   assert.equal(coldStatAfter.mtimeMs, coldStatBefore.mtimeMs, 'cold cache file must NOT be rewritten on hot-only change');
 
   // Cold restart loads BOTH tiers cleanly
-  const api2 = buildVm();
-  const r3 = await api2.queryTokenAnalytics({ conversationsDir: convDir }, { maxDays: 365, nowSec });
+  const api2 = makeEngine();
+  const r3 = await api2.queryTokenAnalytics({ maxDays: 365, nowSec });
   assert.equal(r3.stats.cacheHits, 2);
   assert.equal(r3.stats.cacheMisses, 0);
 
   // Legacy single-file migration splits and cleans up token-analytics-index.json
-  const combinedEntries = { ...coldJson1.entries, ...JSON.parse(fs.readFileSync(api1.TA_CACHE_HOT_FILE, 'utf8')).entries };
-  fs.unlinkSync(api1.TA_CACHE_HOT_FILE);
-  fs.unlinkSync(api1.TA_CACHE_COLD_FILE);
-  fs.writeFileSync(api1.TA_CACHE_LEGACY_FILE, JSON.stringify({ salt: api1.TA_CACHE_SALT, updatedAt: Date.now(), entries: combinedEntries }), 'utf8');
+  const combinedEntries = { ...coldJson1.entries, ...JSON.parse(fs.readFileSync(hotCacheFile, 'utf8')).entries };
+  fs.unlinkSync(hotCacheFile);
+  fs.unlinkSync(coldCacheFile);
+  fs.writeFileSync(legacyCacheFile, JSON.stringify({ salt: TA_CACHE_SALT, updatedAt: Date.now(), entries: combinedEntries }), 'utf8');
 
-  const apiMig = buildVm();
-  const rMig = await apiMig.queryTokenAnalytics({ conversationsDir: convDir }, { maxDays: 365, nowSec });
+  const apiMig = makeEngine();
+  const rMig = await apiMig.queryTokenAnalytics({ maxDays: 365, nowSec });
   assert.equal(rMig.stats.cacheHits, 2);
-  if (apiMig.tokenAnalyticsCacheState.persistTimer) clearTimeout(apiMig.tokenAnalyticsCacheState.persistTimer);
-  await apiMig.flushTokenAnalyticsDiskCacheAsync();
-  assert.equal(fs.existsSync(api1.TA_CACHE_LEGACY_FILE), false, 'legacy cache file removed after migration');
-  assert.equal(fs.existsSync(api1.TA_CACHE_HOT_FILE), true);
-  assert.equal(fs.existsSync(api1.TA_CACHE_COLD_FILE), true);
+  await apiMig.flushDiskCache();
+  assert.equal(fs.existsSync(legacyCacheFile), false, 'legacy cache file removed after migration');
+  assert.equal(fs.existsSync(hotCacheFile), true);
+  assert.equal(fs.existsSync(coldCacheFile), true);
 });
 
 test('Phase 3 daemon: modules.theme=false strips core theme/font CSS while preserving widget CSS', async (t) => {

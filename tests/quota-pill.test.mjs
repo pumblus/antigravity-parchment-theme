@@ -96,7 +96,7 @@ test('native popover CSS & runtime invariants: zero #FFFFFF, zero :has(), zero b
   const partIvCss = sliceBetween(
     cssSrc,
     '/* __AG_CORE_WIDGETS_CSS_START__ */',
-    '/* __AG_TOKEN_ANALYTICS_CSS_START__ */'
+    '/* __AG_CONTEXT_MENU_CSS_START__ */'
   ).replace(/\/\*[\s\S]*?\*\//g, '');
 
   assert.ok(!/#FFFFFF\b/i.test(partIvCss), 'PART IV CSS must not contain #FFFFFF');

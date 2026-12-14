@@ -30,16 +30,10 @@ async function launchBrowser() {
   return browser;
 }
 
-test('v613 static invariants: Base UI close selectors, DOM single-source-of-truth, fast-skip and flex panel', () => {
-  assert.match(cssSrc, /#ag-token-analytics-panel\s*\{[^}]*flex:\s*1 1 0%;[^}]*min-height:\s*0;/s);
+test('v613 static invariants: Base UI close selectors and settings surface lifecycle', () => {
   assert.match(runtimeSrc, /SETTINGS_OPEN_MODAL_SEL\s*=/);
   assert.match(runtimeSrc, /settingsSurfaceAttrObs/);
-  assert.match(runtimeSrc, /function isModalContainerClosed\(/);
-  assert.match(runtimeSrc, /function findNavMountTarget\(/);
-  assert.match(runtimeSrc, /function findRightContentMountTarget\(/);
-  assert.match(runtimeSrc, /function isOwnTokenMutation\(/);
-  assert.match(runtimeSrc, /\[data-ag-native-settings-scroll="1"\]/);
-  assert.doesNotMatch(runtimeSrc, /if \(tabActive\) modal\.setAttribute\('data-ag-token-tab-active', '1'\)/);
+  assert.doesNotMatch(cssSrc, /#ag-token-analytics-panel/);
 });
 
 test('v613-eric.2 hot-upgrade race guards: daemon yields during upgrade.lock/version mismatch, Stage B --once clears stale PID, and installer preserves newer Sidecar PID', async (t) => {
@@ -237,8 +231,7 @@ test('v613 runtime DOM: Base UI data-closed sleep, DOM single-source-of-truth, a
             quota: false,
             deadlockHealer: false,
             zoomShortcuts: false,
-            updateCheck: true,
-            tokenAnalytics: true
+            updateCheck: true
           },
           updateStatus: {
             enabled: true,
@@ -255,136 +248,33 @@ test('v613 runtime DOM: Base UI data-closed sleep, DOM single-source-of-truth, a
   await inject();
   await page.waitForTimeout(150);
 
-  // 1) Initial mount: settings sheet active, native scroll tagged, click Token Analytics works
-  const initial = await page.evaluate(() => {
-    const btn = document.getElementById('ag-token-nav-btn');
-    btn?.click();
-    const modal = document.querySelector('.settings-modal-container');
-    const panel = document.getElementById('ag-token-analytics-panel');
-    const panelStyle = panel ? getComputedStyle(panel) : null;
-    return {
-      settingsDisabled: document.getElementById('ag-ui-widgets-settings')?.disabled,
-      nativeTagged: document.getElementById('native-scroll')?.getAttribute('data-ag-native-settings-scroll'),
-      activeAttr: modal?.getAttribute('data-ag-token-tab-active'),
-      panelHidden: panel?.hidden,
-      panelFlexGrow: panelStyle?.flexGrow,
-      panelMinHeight: panelStyle?.minHeight
-    };
-  });
+  // 1) Initial mount: settings sheet active, zero injected Token Analytics DOM
+  const initial = await page.evaluate(() => ({
+    settingsDisabled: document.getElementById('ag-ui-widgets-settings')?.disabled,
+    hasNavBtn: Boolean(document.getElementById('ag-token-nav-btn')),
+    hasPanel: Boolean(document.getElementById('ag-token-analytics-panel'))
+  }));
   assert.equal(initial.settingsDisabled, false);
-  assert.equal(initial.nativeTagged, '1');
-  assert.equal(initial.activeAttr, '1');
-  assert.equal(initial.panelHidden, false);
-  assert.equal(initial.panelFlexGrow, '1');
-  assert.equal(initial.panelMinHeight, '0px');
+  assert.equal(initial.hasNavBtn, false);
+  assert.equal(initial.hasPanel, false);
 
-  // 2) Clicking sidebar collapse button (.hover:underline) must NOT exit Token Analytics
-  await page.evaluate(() => document.getElementById('sidebar-expand-all')?.click());
-  await page.waitForTimeout(60);
-  assert.equal(
-    await page.evaluate(() => document.querySelector('.settings-modal-container')?.getAttribute('data-ag-token-tab-active')),
-    '1'
-  );
-
-  // 3) DOM single source of truth: stripping data-ag-token-tab-active + expanding native content must NOT hijack back
-  const afterExpand = await page.evaluate(() => {
-    const modal = document.querySelector('.settings-modal-container');
-    modal.removeAttribute('data-ag-token-tab-active');
-    const list = document.getElementById('conv-details-list');
-    const extra = document.createElement('div');
-    extra.textContent = 'Expanded conversation details';
-    list.appendChild(extra);
-    window.__ag_sync_token_analytics_fn?.();
-    return {
-      activeAttr: modal.getAttribute('data-ag-token-tab-active'),
-      panelHidden: document.getElementById('ag-token-analytics-panel')?.hidden,
-      navBtnActive: document.getElementById('ag-token-nav-btn')?.getAttribute('data-active')
-    };
-  });
-  assert.equal(afterExpand.activeAttr, null);
-  assert.equal(afterExpand.panelHidden, true);
-  assert.equal(afterExpand.navBtnActive, '0');
-
-  // 4) Base UI resident data-closed: closes Token Analytics and puts #ag-ui-widgets-settings to sleep
+  // 2) Base UI resident data-closed: puts #ag-ui-widgets-settings to sleep and waking clears it
   await page.evaluate(() => {
-    document.getElementById('ag-token-nav-btn')?.click();
     document.querySelector('.settings-modal-container')?.setAttribute('data-closed', '');
   });
   await page.waitForTimeout(320);
-  const afterClose = await page.evaluate(() => ({
-    activeAttr: document.querySelector('.settings-modal-container')?.getAttribute('data-ag-token-tab-active'),
-    panelHidden: document.getElementById('ag-token-analytics-panel')?.hidden,
-    settingsDisabled: document.getElementById('ag-ui-widgets-settings')?.disabled
-  }));
-  assert.equal(afterClose.activeAttr, null);
-  assert.equal(afterClose.panelHidden, true);
-  assert.equal(afterClose.settingsDisabled, true);
+  assert.equal(await page.evaluate(() => document.getElementById('ag-ui-widgets-settings')?.disabled), true);
 
-  // 5) With no settings-button while modal is closed, __ag_open_token_analytics_tab must NOT arm sticky pendingOpenTokenTab
-  await page.evaluate(() => {
-    window.__ag_open_token_analytics_tab?.();
-    document.querySelector('.settings-modal-container')?.removeAttribute('data-closed');
-    window.__ag_sync_token_analytics_fn?.();
-  });
-  await page.waitForTimeout(80);
-  assert.equal(
-    await page.evaluate(() => document.querySelector('.settings-modal-container')?.getAttribute('data-ag-token-tab-active')),
-    null,
-    'Reopening modal must not be hijacked when __ag_open_token_analytics_tab had no settings-button'
-  );
-
-  // 6) Full-screen drawer mode: mount panel without sidebar, then open drawer and click native nav -> closes drawer
-  const drawerResult = await page.evaluate(() => {
-    const modal = document.querySelector('.settings-modal-container');
-    modal.querySelector('[data-testid="settings-sidebar"]')?.remove();
-    window.__ag_open_token_analytics_tab?.();
-    const mountedWithoutSidebar =
-      modal.getAttribute('data-ag-token-tab-active') === '1' &&
-      !document.getElementById('ag-token-analytics-panel')?.hidden &&
-      modal.__ag_ta_prev_active_nav === null;
-
-    let drawerCloseClicks = 0;
-    const drawer = document.createElement('div');
-    drawer.className = 'surface-opaque absolute bg-sidebar';
-    drawer.innerHTML =
-      '<div><button type="button" id="drawer-close-btn">Close</button></div>' +
-      '<div data-testid="settings-sidebar"><div class="overflow-y-auto">' +
-      '<div class="group/nav-item"><button type="button" data-testid="settings-nav-item-Conversations">Conversations</button></div>' +
-      '</div></div>';
-    modal.prepend(drawer);
-    drawer.querySelector('#drawer-close-btn').addEventListener('click', () => {
-      drawerCloseClicks += 1;
-    });
-    window.__ag_sync_token_analytics_fn?.();
-    const baselineAfterDrawer = modal.__ag_ta_prev_active_nav;
-    drawer.querySelector('[data-testid="settings-nav-item-Conversations"]').click();
-    return new Promise((resolve) =>
-      setTimeout(() => {
-        resolve({
-          mountedWithoutSidebar,
-          baselineAfterDrawer,
-          activeAfterNativeClick: modal.getAttribute('data-ag-token-tab-active'),
-          drawerCloseClicks
-        });
-      }, 40)
-    );
-  });
-  assert.equal(drawerResult.mountedWithoutSidebar, true);
-  assert.equal(drawerResult.baselineAfterDrawer, '');
-  assert.equal(drawerResult.activeAfterNativeClick, null);
-  assert.equal(drawerResult.drawerCloseClicks, 1);
-
-  // 7) Token Analytics disabled (appearance-only mode): data-closed still sleeps #ag-ui-widgets-settings
   await inject({
     modules: {
       metrics: false,
       quota: false,
       deadlockHealer: false,
       zoomShortcuts: false,
-      updateCheck: true,
-      tokenAnalytics: false
+      updateCheck: true
     }
   });
+  await page.evaluate(() => document.querySelector('.settings-modal-container')?.removeAttribute('data-closed'));
   await page.waitForTimeout(80);
   assert.equal(await page.evaluate(() => document.getElementById('ag-ui-widgets-settings')?.disabled), false);
   await page.evaluate(() => document.querySelector('.settings-modal-container')?.setAttribute('data-closed', ''));

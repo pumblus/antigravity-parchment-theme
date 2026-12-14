@@ -84,7 +84,7 @@ test('v238 static CSS invariants: zero host radius overrides, zero :has(), B-cla
   assert.match(themePart, /body\[data-agy-theme\] \[data-slot="toggle-group"\] > button\[data-pressed\][\s\S]*?box-shadow:\s*none\s*!important;/, 'pressed toggle-group button strips native white inset highlight');
 
   const widgetsPart = cssSrc.slice(cssSrc.indexOf('/* __AG_CORE_WIDGETS_CSS_START__ */'));
-  for (const token of ['--ag-radius-card', '--ag-radius-menu', '--ag-radius-menu-inset', '--ag-radius-menu-item', '--ag-radius-control', '--ag-radius-inline']) {
+  for (const token of ['--ag-radius-menu', '--ag-radius-menu-inset', '--ag-radius-menu-item', '--ag-radius-control']) {
     assert.ok(widgetsPart.includes(token), `B-class widget token ${token} must remain in PART IV`);
   }
 });

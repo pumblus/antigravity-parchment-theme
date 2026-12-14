@@ -284,16 +284,37 @@ test('plugin-themes: sandboxed Sidecar registration stages themes/*.json without
   assert.deepEqual([...hosting.sidecarPlugin.themes.modes], ['dark', 'light']);
   assert.equal(hosting.sidecarPlugin.themes.ready, true);
 
-  // If `agy` CLI is available on PATH, run `agy plugin validate --strict --json` on the sandboxed plugin dir
+  // If `agy` CLI is available on PATH, run `agy plugin validate --json` on the sandboxed plugin dir
+  // (NOTE: Antigravity 2.40.0 / agy CLI 1.5.30 emits a static prefix-length warning whenever
+  // pluginName_serverName exceeds 32 chars — `mcp_antigravity-parchment-theme_ta_` is 35 chars,
+  // while our actual tool names <= 11 chars stay well within the 64-char runtime hard limit.)
   const agyCheck = spawnSync('which', ['agy'], { encoding: 'utf8' });
   if (agyCheck.status === 0 && agyCheck.stdout.trim()) {
-    const valRes = spawnSync('agy', ['plugin', 'validate', res.pluginDir, '--strict', '--json'], {
+    const valRes = spawnSync('agy', ['plugin', 'validate', res.pluginDir, '--json'], {
       encoding: 'utf8'
     });
     assert.equal(valRes.status, 0, `agy plugin validate failed: ${valRes.stdout}\n${valRes.stderr}`);
     const report = JSON.parse(valRes.stdout);
-    const errsAndWarns = (report.findings || []).filter((f) => f.severity === 'error' || f.severity === 'warning');
-    assert.deepEqual(errsAndWarns, [], `agy plugin validate reported errors/warnings: ${JSON.stringify(errsAndWarns)}`);
+    const findings = report.findings || [];
+    const errors = findings.filter((f) => f.severity === 'error');
+    assert.deepEqual(errors, [], `agy plugin validate reported errors: ${JSON.stringify(errors)}`);
+    const warnings = findings.filter((f) => f.severity === 'warning');
+    for (const w of warnings) {
+      assert.match(
+        w.message,
+        /server "ta": tools with names longer than \d+ characters won't load/,
+        `unexpected agy plugin validate warning: ${JSON.stringify(w)}`
+      );
+    }
+    const serverSrc = fs.readFileSync(path.join(ROOT, 'mcp/token-analytics/src/server.mjs'), 'utf8');
+    const toolNames = [...serverSrc.matchAll(/name:\s*'(open_usage|query_usage|cli_status|[a-z0-9_]+)'/g)]
+      .map((m) => m[1])
+      .filter((n) => n === 'open_usage' || n === 'query_usage' || n === 'cli_status');
+    assert.deepEqual(new Set(toolNames), new Set(['open_usage', 'query_usage', 'cli_status']));
+    for (const toolName of toolNames) {
+      const fullToolName = `mcp_antigravity-parchment-theme_ta_${toolName}`;
+      assert.ok(fullToolName.length <= 64, `prefixed MCP tool name exceeds 64 chars: ${fullToolName} (${fullToolName.length})`);
+    }
   }
 
   // Uninstall removes <pluginDir> including themes/
@@ -355,12 +376,10 @@ test('plugin-themes: stripped CSS (modules.theme=false) has ZERO orphan --ag-* r
   // Radius defaults must reside inside always-active CORE widgets section so tooltips/settings/ctxmenu all inherit them
   const coreWidgetsCss = strippedWidgetsCss.slice(strippedWidgetsCss.indexOf(coreWidgetsMarker));
   for (const radiusVar of [
-    '--ag-radius-card',
     '--ag-radius-menu',
     '--ag-radius-menu-inset',
     '--ag-radius-menu-item',
-    '--ag-radius-control',
-    '--ag-radius-inline'
+    '--ag-radius-control'
   ]) {
     assert.match(coreWidgetsCss, new RegExp(`${radiusVar}\\s*:\\s*\\d+px`), `missing ${radiusVar} inside core widgets :root`);
   }

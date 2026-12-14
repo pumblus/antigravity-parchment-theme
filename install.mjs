@@ -40,7 +40,7 @@ const UPSTREAM_REPO_URL = 'https://github.com/Anarcadia/chuanban-antigravity-the
 const GITHUB_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
 const OFFICIAL_LATEST_JSON_URL = `${GITHUB_REPO_URL}/releases/latest/download/latest.json`;
 const MANIFEST_NAME = 'antigravity-parchment-theme';
-const PATCH_VERSION = '6.3.16-eric.1';
+const PATCH_VERSION = '6.3.16-eric.2';
 const MIN_ANTIGRAVITY_VERSION = '2.34.0';
 const ALLOWED_MANIFEST_NAMES = new Set([MANIFEST_NAME, 'chuanban-antigravity-theme-patch']);
 const DETERMINISTIC_ZIP_MTIME = new Date('2026-01-01T00:00:00Z');
@@ -235,7 +235,11 @@ function buildDistZip(baseDir = __dirname) {
     '.gitignore',
     'core',
     'themes',
+    'mcp/token-analytics/server.mjs',
+    'mcp/token-analytics/engine.mjs',
+    'mcp/token-analytics/app.html',
     'scripts/build-themes.mjs',
+    'scripts/build-mcp-app.mjs',
     'user',
     'assets'
   ].filter((item) => fs.existsSync(path.join(baseDir, item)));
@@ -264,7 +268,15 @@ function buildDistZip(baseDir = __dirname) {
 
   const fullEntries = collectEntriesFromList(includeItems);
   const coreEntries = collectEntriesFromList(
-    ['LICENSE', 'install.mjs', 'core', 'themes'].filter((item) => fs.existsSync(path.join(baseDir, item)))
+    [
+      'LICENSE',
+      'install.mjs',
+      'core',
+      'themes',
+      'mcp/token-analytics/server.mjs',
+      'mcp/token-analytics/engine.mjs',
+      'mcp/token-analytics/app.html'
+    ].filter((item) => fs.existsSync(path.join(baseDir, item)))
   );
 
   const fullPack = packAndVerifyDeterministicZip(baseDir, zipPath, fullEntries, manifest);
@@ -652,6 +664,7 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
                   version: window.__ag_patch_version || null,
                   bodyReady: window.__ag_body_ready === true,
                   hasStyle: !!document.getElementById('ag-custom-fonts'),
+                  hasWidgetStyle: !!document.getElementById('ag-ui-widgets'),
                   hasUserStyle: !!document.getElementById('antigravity-user-custom-style'),
                   preset: document.documentElement ? document.documentElement.getAttribute('data-ag-preset') : null,
                   themeMode: document.documentElement ? document.documentElement.getAttribute('data-ag-theme-mode') : null,
@@ -784,6 +797,19 @@ function inspectSourceSync(sourceDir, targetDir) {
     const dstInstaller = path.join(targetDir, 'install.mjs');
     if (fs.existsSync(srcInstaller) && fs.existsSync(dstInstaller) && sha256File(srcInstaller) !== sha256File(dstInstaller)) {
       outdatedFiles.push('install.mjs');
+    }
+    const mcpFiles =
+      typeof MCP_TOKEN_ANALYTICS_RUNTIME_FILES !== 'undefined'
+        ? MCP_TOKEN_ANALYTICS_RUNTIME_FILES
+        : ['app.html', 'engine.mjs', 'server.mjs'];
+    if (mcpFiles.every((f) => fs.existsSync(path.join(sourceDir, 'mcp', 'token-analytics', f)))) {
+      for (const f of mcpFiles) {
+        const srcMcpFile = path.join(sourceDir, 'mcp', 'token-analytics', f);
+        const dstMcpFile = path.join(targetDir, 'mcp', 'token-analytics', f);
+        if (!fs.existsSync(dstMcpFile) || sha256File(srcMcpFile) !== sha256File(dstMcpFile)) {
+          outdatedFiles.push(`mcp/token-analytics/${f}`);
+        }
+      }
     }
     const verCmp = compareSemverTuples(
       extractBaseSemverTuple(srcManifest.version),
@@ -1174,18 +1200,134 @@ function registerSystemService(targetDir, wrapperDaemon) {
   return { platform: 'darwin', serviceFile: activePlist, label, nodeExec: serviceNodeExec, runningNow };
 }
 
+const MCP_TOKEN_ANALYTICS_RUNTIME_FILES = ['app.html', 'engine.mjs', 'server.mjs'];
+
 function resolveSidecarPluginPaths(home = os.homedir()) {
   const pluginDir = path.join(home, '.gemini', 'config', 'plugins', MANIFEST_NAME);
   const sidecarDir = path.join(pluginDir, 'sidecars', 'theme-bridge');
+  const mcpDir = path.join(pluginDir, 'mcp');
+  const mcpTokenAnalyticsDir = path.join(mcpDir, 'token-analytics');
   return {
     pluginDir,
     pluginJsonPath: path.join(pluginDir, 'plugin.json'),
     themesDir: path.join(pluginDir, 'themes'),
+    mcpConfigPath: path.join(pluginDir, 'mcp_config.json'),
+    mcpDir,
+    mcpTokenAnalyticsDir,
     sidecarDir,
     bridgeScriptPath: path.join(sidecarDir, 'bridge.mjs'),
     sidecarJsonPath: path.join(sidecarDir, 'sidecar.json'),
     sidecarDataDir: path.join(home, '.gemini', 'antigravity', 'sidecar_data', MANIFEST_NAME, 'theme-bridge')
   };
+}
+
+function resolveMcpAppNodeCommand(home = os.homedir()) {
+  const helperCandidates = [
+    '/Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper',
+    path.join(home, 'Applications', 'Antigravity.app', 'Contents', 'Frameworks', 'Antigravity Helper.app', 'Contents', 'MacOS', 'Antigravity Helper'),
+    '/Applications/Antigravity - Insiders.app/Contents/Frameworks/Antigravity - Insiders Helper.app/Contents/MacOS/Antigravity - Insiders Helper',
+    '/Applications/Antigravity - Insiders.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper',
+    path.join(home, 'Applications', 'Antigravity - Insiders.app', 'Contents', 'Frameworks', 'Antigravity - Insiders Helper.app', 'Contents', 'MacOS', 'Antigravity - Insiders Helper'),
+    path.join(home, 'Applications', 'Antigravity - Insiders.app', 'Contents', 'Frameworks', 'Antigravity Helper.app', 'Contents', 'MacOS', 'Antigravity Helper')
+  ];
+  for (const helperPath of helperCandidates) {
+    try {
+      if (fs.existsSync(helperPath) && fs.statSync(helperPath).isFile()) {
+        return { command: helperPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
+      }
+    } catch {}
+  }
+  return { command: resolveStableNodeExecPath(process.execPath, process.platform, home), env: null };
+}
+
+function syncSidecarPluginMcpApp(targetDir, destMcpDir) {
+  const candidates = [
+    path.join(targetDir, 'mcp', 'token-analytics'),
+    path.join(__dirname, 'mcp', 'token-analytics')
+  ];
+  const srcMcpDir = candidates.find(
+    (dir) =>
+      fs.existsSync(dir) &&
+      fs.statSync(dir).isDirectory() &&
+      MCP_TOKEN_ANALYTICS_RUNTIME_FILES.every((f) => fs.existsSync(path.join(dir, f)))
+  );
+  if (!srcMcpDir) return [];
+  fs.mkdirSync(destMcpDir, { recursive: true });
+  const keepSet = new Set(MCP_TOKEN_ANALYTICS_RUNTIME_FILES);
+  for (const existing of fs.readdirSync(destMcpDir)) {
+    if (!keepSet.has(existing)) {
+      try {
+        fs.rmSync(path.join(destMcpDir, existing), { recursive: true, force: true });
+      } catch {}
+    }
+  }
+  const staged = [];
+  for (const file of MCP_TOKEN_ANALYTICS_RUNTIME_FILES) {
+    const srcPath = path.join(srcMcpDir, file);
+    const st = fs.statSync(srcPath, { throwIfNoEntry: false });
+    if (!st || !st.isFile()) continue;
+    const content = fs.readFileSync(srcPath);
+    const destPath = path.join(destMcpDir, file);
+    if (!fs.existsSync(destPath) || !fs.readFileSync(destPath).equals(content)) {
+      fs.writeFileSync(destPath, content);
+    }
+    staged.push(file);
+  }
+  return staged;
+}
+
+function inspectStagedMcpApp(mcpConfigPath, mcpTokenAnalyticsDir) {
+  let hasServerConfig = false;
+  let command = null;
+  try {
+    if (fs.existsSync(mcpConfigPath)) {
+      const parsed = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+      const srv = parsed?.mcpServers?.ta;
+      if (srv && typeof srv.command === 'string' && Array.isArray(srv.args)) {
+        hasServerConfig = true;
+        command = srv.command;
+      }
+    }
+  } catch {}
+  const files = MCP_TOKEN_ANALYTICS_RUNTIME_FILES.filter((f) => {
+    try {
+      return fs.statSync(path.join(mcpTokenAnalyticsDir, f), { throwIfNoEntry: false })?.isFile();
+    } catch {
+      return false;
+    }
+  });
+  return {
+    configPath: mcpConfigPath,
+    dir: mcpTokenAnalyticsDir,
+    serverName: 'ta',
+    command,
+    files,
+    ready: hasServerConfig && files.length === MCP_TOKEN_ANALYTICS_RUNTIME_FILES.length
+  };
+}
+
+function writeSidecarPluginMcpConfig(paths, home = os.homedir()) {
+  const mcpNode = resolveMcpAppNodeCommand(home);
+  const serverEntry = {
+    command: mcpNode.command,
+    args: ['${PLUGIN_ROOT}/mcp/token-analytics/server.mjs', '--data-dir=${PLUGIN_DATA}']
+  };
+  if (mcpNode.env) {
+    serverEntry.env = mcpNode.env;
+  }
+  const mcpConfigJson =
+    JSON.stringify(
+      {
+        mcpServers: {
+          ta: serverEntry
+        }
+      },
+      null,
+      2
+    ) + '\n';
+  if (!fs.existsSync(paths.mcpConfigPath) || fs.readFileSync(paths.mcpConfigPath, 'utf8') !== mcpConfigJson) {
+    fs.writeFileSync(paths.mcpConfigPath, mcpConfigJson, 'utf8');
+  }
 }
 
 function syncSidecarPluginThemes(targetDir, destThemesDir) {
@@ -1293,7 +1435,7 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
         name: MANIFEST_NAME,
         version: PATCH_VERSION,
         description:
-          'Warm Anthropic parchment theme, Chinese UI localization, live SQLite metrics, and in-app hot updater for Antigravity on macOS.',
+          'Warm Anthropic parchment theme, Chinese UI localization, live SQLite metrics, Token Analytics MCP App, and in-app hot updater for Antigravity on macOS.',
         repository: GITHUB_REPO_URL
       },
       null,
@@ -1305,6 +1447,12 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
 
   // Day-0 预适配：同步官方原生 Plugin Themes（themes/*.json 目录约定，不在 plugin.json 中写入 themes 字段）
   const stagedThemes = syncSidecarPluginThemes(targetDir, paths.themesDir);
+
+  // 同步独立 MCP App（Token Analytics & Usage）并写入 mcp_config.json（位于 sidecar.json 原子落盘之前）
+  const stagedMcpFiles = syncSidecarPluginMcpApp(targetDir, paths.mcpTokenAnalyticsDir);
+  if (stagedMcpFiles.length === MCP_TOKEN_ANALYTICS_RUNTIME_FILES.length) {
+    writeSidecarPluginMcpConfig(paths, home);
+  }
 
   // 先落盘入口脚本 bridge.mjs，再原子写入 sidecar.json，防止 AGY 毫秒级热发现时入口文件尚未就绪
   const realDaemonUrl = pathToFileURL(realDaemon).href;
@@ -1343,6 +1491,8 @@ function registerSidecarPlugin(targetDir, realDaemon, home = os.homedir()) {
     pluginDir: paths.pluginDir,
     themesDir: paths.themesDir,
     stagedThemes,
+    mcpApp: inspectStagedMcpApp(paths.mcpConfigPath, paths.mcpTokenAnalyticsDir),
+    stagedMcpFiles,
     sidecarJsonPath: paths.sidecarJsonPath,
     bridgeScriptPath: paths.bridgeScriptPath,
     sidecarLogPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log'),
@@ -1389,7 +1539,8 @@ function inspectHostingState(targetDir, home = os.homedir()) {
       sidecarJsonPath: paths.sidecarJsonPath,
       bridgeScriptPath: paths.bridgeScriptPath,
       logPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log'),
-      themes: inspectStagedNativeThemes(paths.themesDir)
+      themes: inspectStagedNativeThemes(paths.themesDir),
+      mcpApp: inspectStagedMcpApp(paths.mcpConfigPath, paths.mcpTokenAnalyticsDir)
     },
     legacyLaunchAgents,
     localSourceRepo
@@ -1677,6 +1828,7 @@ async function runUpgrade() {
   let stagedCoreDir = null;
   let stagedInstallerPath = null;
   let stagedThemesDir = null;
+  let stagedMcpDir = null;
   let remoteMeta = null;
 
   try {
@@ -1725,6 +1877,10 @@ async function runUpgrade() {
         stagedThemesDir = path.join(stageRoot, 'themes');
         syncSidecarPluginThemes(localDir, stagedThemesDir);
       }
+      if (MCP_TOKEN_ANALYTICS_RUNTIME_FILES.every((f) => fs.existsSync(path.join(localDir, 'mcp', 'token-analytics', f)))) {
+        stagedMcpDir = path.join(stageRoot, 'mcp', 'token-analytics');
+        syncSidecarPluginMcpApp(localDir, stagedMcpDir);
+      }
       const changedFiles = reqFiles.filter(
         (f) => sha256File(path.join(stagedCoreDir, f)) !== (fs.existsSync(path.join(targetCore, f)) ? sha256File(path.join(targetCore, f)) : '')
       );
@@ -1734,6 +1890,15 @@ async function runUpgrade() {
         sha256File(stagedInstallerPath) !== sha256File(path.join(targetDir, 'install.mjs'))
       ) {
         changedFiles.push('install.mjs');
+      }
+      if (stagedMcpDir) {
+        for (const f of MCP_TOKEN_ANALYTICS_RUNTIME_FILES) {
+          const srcMcpFile = path.join(stagedMcpDir, f);
+          const dstMcpFile = path.join(targetDir, 'mcp', 'token-analytics', f);
+          if (!fs.existsSync(dstMcpFile) || sha256File(srcMcpFile) !== sha256File(dstMcpFile)) {
+            changedFiles.push(`mcp/token-analytics/${f}`);
+          }
+        }
       }
       if (checkOnly) {
         console.log(
@@ -1852,6 +2017,9 @@ async function runUpgrade() {
           if (fs.existsSync(path.join(extractDir, 'themes')) && fs.statSync(path.join(extractDir, 'themes')).isDirectory()) {
             stagedThemesDir = path.join(extractDir, 'themes');
           }
+          if (MCP_TOKEN_ANALYTICS_RUNTIME_FILES.every((f) => fs.existsSync(path.join(extractDir, 'mcp', 'token-analytics', f)))) {
+            stagedMcpDir = path.join(extractDir, 'mcp', 'token-analytics');
+          }
           lastBundleErr = null;
           break;
         } catch (err) {
@@ -1914,6 +2082,29 @@ async function runUpgrade() {
         const hosting = inspectHostingState(targetDir);
         if (hosting.sidecarPlugin.installed) {
           syncSidecarPluginThemes(targetDir, resolveSidecarPluginPaths().themesDir);
+        }
+      }
+    }
+
+    if (stagedMcpDir && fs.existsSync(stagedMcpDir)) {
+      syncSidecarPluginMcpApp(path.dirname(path.dirname(stagedMcpDir)), path.join(targetDir, 'mcp', 'token-analytics'));
+      if (!isCustomSandboxTarget) {
+        const hosting = inspectHostingState(targetDir);
+        if (hosting.sidecarPlugin.installed) {
+          const paths = resolveSidecarPluginPaths();
+          const stagedMcp = syncSidecarPluginMcpApp(targetDir, paths.mcpTokenAnalyticsDir);
+          if (stagedMcp.length === MCP_TOKEN_ANALYTICS_RUNTIME_FILES.length) {
+            writeSidecarPluginMcpConfig(paths, os.homedir());
+          }
+          try {
+            if (fs.existsSync(paths.pluginJsonPath)) {
+              const pObj = JSON.parse(fs.readFileSync(paths.pluginJsonPath, 'utf8'));
+              if (pObj && typeof pObj === 'object' && pObj.version !== toVersion) {
+                pObj.version = toVersion;
+                fs.writeFileSync(paths.pluginJsonPath, JSON.stringify(pObj, null, 2) + '\n', 'utf8');
+              }
+            }
+          } catch {}
         }
       }
     }
@@ -2301,6 +2492,9 @@ async function runInstall() {
       syncSidecarPluginThemes(__dirname, path.join(targetDir, 'themes'));
     }
 
+    // 同步独立 MCP App 运行时产物（供 Sidecar 插件目录与 sandbox 验证使用）
+    syncSidecarPluginMcpApp(__dirname, path.join(targetDir, 'mcp', 'token-analytics'));
+
     // 记录本地源码仓库路径，支持在 AGY 设置界面内一键热同步本地改动
     recordLocalSourceRepo(__dirname, targetDir);
   }
@@ -2457,7 +2651,7 @@ function isValidCoreBackup(dir) {
 // Reject nested links escaping the selected target before touching mutable directories.
 function assertTargetContained(targetDir) {
   const root = canonicalPath(targetDir);
-  for (const part of ['core', 'core.prev', 'backups', 'themes', 'user', 'user/config.json', 'user/custom.css', 'user/custom.js', 'user/i18n.override.json', 'install.mjs', 'SKILL.md', 'README.md', 'FORK.md', 'CHANGELOG.md']) {
+  for (const part of ['core', 'core.prev', 'backups', 'themes', 'mcp', 'mcp/token-analytics', 'user', 'user/config.json', 'user/custom.css', 'user/custom.js', 'user/i18n.override.json', 'install.mjs', 'SKILL.md', 'README.md', 'FORK.md', 'CHANGELOG.md']) {
     const rel = path.relative(root, canonicalPath(path.join(targetDir, part)));
     if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
       throw new Error(`Target path escapes selected directory: ${part}`);

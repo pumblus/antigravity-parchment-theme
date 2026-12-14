@@ -328,65 +328,7 @@ test('v606 runtime: excludes Review/Diff .code-line & hot-restores code tokens, 
   });
   assert.ok(customCmOverride.includes('自定义复制代码块'), `Expected override label, got: ${customCmOverride.join(', ')}`);
 
-  // 4. Token Analytics full bilingual switch (zh <-> en) + Claude & GPT pool display + no duplicate click listeners
-  const taCheck = await page.evaluate(async () => {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const today = new Date(nowSec * 1000);
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    let fetchCount = 0;
-    window.__agRequestTokenAnalytics = (raw) => {
-      fetchCount += 1;
-      const req = JSON.parse(raw);
-      window.__ag_on_token_analytics(req.reqId, {
-        ok: true,
-        data: {
-          nowSec,
-          elapsedMs: 12,
-          stats: { scannedDbs: 2, dbCount: 2, totalCalls: 3 },
-          projects: [{ key: 'demo', name: 'demo' }],
-          conversations: {
-            c1: { id: 'c1', rootId: 'c1', title: 'Test Session', projectKey: 'demo', projectName: 'demo', source: 'desktop', isSubagent: false, lastTs: nowSec }
-          },
-          facts: [
-            { cid: 'c1', date: todayStr, model: 'Claude Sonnet 4.6', pool: 'Claude', scenario: 'tools', calls: 3, inTok: 1000, cacheRead: 9000, outTok: 500, thinkTok: 0, respTok: 500, total: 10500, weighted: 4900, billable: 1500 }
-          ]
-        }
-      });
-    };
-
-    document.getElementById('ag-token-nav-btn').click();
-    await new Promise((r) => setTimeout(r, 30));
-    const zhTitle = document.querySelector('#ag-token-analytics-panel .ag-ta-h1')?.textContent;
-    const zhPoolBadge = document.querySelector('#ag-token-analytics-panel .ag-ta-pool-badge')?.textContent;
-    const zhScen = document.querySelector('#ag-ta-scenario-list .ag-ta-row-label')?.textContent;
-
-    window.__ag_set_host_ui_lang('en');
-    await new Promise((r) => setTimeout(r, 30));
-    const enTitle = document.querySelector('#ag-token-analytics-panel .ag-ta-h1')?.textContent;
-    const enScen = document.querySelector('#ag-ta-scenario-list .ag-ta-row-label')?.textContent;
-    const enKpiLbl = document.querySelector('#ag-ta-kpi-grid .ag-ta-kpi-lbl')?.textContent;
-
-    // Switch back to zh and click Refresh once: ensure fetchCount increments by exactly 1 (no stacked listeners)
-    window.__ag_set_host_ui_lang('target');
-    await new Promise((r) => setTimeout(r, 30));
-    const beforeRefresh = fetchCount;
-    document.getElementById('ag-ta-refresh-btn').click();
-    await new Promise((r) => setTimeout(r, 30));
-    const afterRefresh = fetchCount;
-    const backZhTitle = document.querySelector('#ag-token-analytics-panel .ag-ta-h1')?.textContent;
-
-    return { zhTitle, zhPoolBadge, zhScen, enTitle, enScen, enKpiLbl, refreshDelta: afterRefresh - beforeRefresh, backZhTitle };
-  });
-  assert.equal(taCheck.zhTitle, 'Token 消耗分析');
-  assert.equal(taCheck.zhPoolBadge, 'Claude/GPT');
-  assert.equal(taCheck.zhScen, '工具执行轮次');
-  assert.equal(taCheck.enTitle, 'Token Analytics');
-  assert.equal(taCheck.enScen, 'Tool Execution');
-  assert.equal(taCheck.enKpiLbl, 'Equiv. Cost');
-  assert.equal(taCheck.refreshDelta, 1, 'Repeated language switches must not stack duplicate click handlers on #ag-token-analytics-panel');
-  assert.equal(taCheck.backZhTitle, 'Token 消耗分析');
-
-  // 5. Swarm DOM shield preserves SELECT.value across innerHTML rewrites and language toggles
+  // 4. Swarm DOM shield preserves SELECT.value across innerHTML rewrites and language toggles
   const swarmPage = await sharedBrowser.newPage();
   t.after(() => swarmPage.close());
   await swarmPage.setContent(`<!doctype html><html><head></head><body>

@@ -3,7 +3,7 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.3.16-eric.1`，已完成 Antigravity `2.40.0` 全量适配、选择性融合上游 `v6.3.11..v6.3.16`、`4,478` 条零冲突汉化词典、真 O(1) PDF 预览隔离、`modules.themeColors` / `modules.editorialCss` 主题拆层与 `doctor` 汉化诊断）。
+- 当前基线：`main`（清单版本 `6.3.16-eric.2`，在 AGY 官方放开 `enable-plugin-themes` 启用 `v7` 前沿用 `6.3.16-eric.x` 版本线；已完成 Token Analytics 独立官方 MCP App 统一架构迁移与 `TA_CACHE_SCHEMA_REV = 8` 全能力对齐，并保留应用内双源热更新与 MCP 热同步）。
 - 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.3.16` / `3c52b45`（跳过 `v6.1.0..v6.3.x` 莫兰迪/壁纸/7–8 槽切换器、侧栏配额卡与 `agy usage` 轮询、`v6.3.14..v6.3.15` 流式配额蓄水池刷新、`user/` 自动改写、6 层凹槽投影、松绿外观框、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
@@ -18,6 +18,22 @@
 | **更新与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | GitHub Releases OTA + 本地源码仓一键热同步（`--from-local`）；Sidecar + 4 重守卫与双态冷却的冷启动/AGY 升级后安全 CDP 自动接力（支持 `modules.cdpAutoRelaunch: false` 关闭与 Zero-CDP Idle Gate） |
 | **底栏性能与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | AGY 2.39.0 原生上下文点击小窗内嵌只读 SQLite「性能」分区（生成速度 + 缓存命中率，分叉对话按 `cascade_id` 过滤克隆父记录，已移除旧底栏胶囊并停用后台 Fiber 配额轮询）+ `model-dispatch` 外部 CLI 空闲 0 占位临时徽标（`modules.externalCliStatus`） |
 | **明确排除的上游项** | `--sync-user`、商业字体镜像自动下载、`v6.1.0..v6.3.x` 莫兰迪新肤/壁纸与 7–8 槽切换器、侧栏配额卡/`agy usage` 轮询、`config.json`/`user/custom.*` 自动改写、`coldBootHealer` 强刷、外部中文标题脚本 | 均不带入：保留原有 `user/` 字节不覆盖，不改写桌面快捷方式或 `argv.json`/`config.json`，不调用仓库外脚本 |
+
+## 6.3.16-eric.2 Token Analytics 迁移至统一官方 MCP App（`REV=8`/App+CLI/多日期全量对齐）与双源热更新同步（2026-12-14）
+
+- **1. 统一插件 × 独立官方 MCP App（彻底退出 CDP 与设置弹窗 DOM 注入）**：
+  - 将此前随 `feat/v7-modular-mcp-app` 验证的独立 MCP App（`mcp/token-analytics/{app.html,engine.mjs,server.mjs}` + `scripts/build-mcp-app.mjs`）正式并入 `main` 统一插件包，同时**保留** `6.3.16-eric.1` 的主题拆层、双态冷却与全部应用内双源热更新能力；
+  - 彻底剥离 `core/theme.css`、`core/runtime.js` 与 `core/daemon.mjs` 中约 1,500+ 行注入式 Token 分析样式/面板/IPC/SQLite 扫描逻辑（`core/runtime.js` 仅保留轻量 `cleanupLegacyTokenAnalyticsDom()` 清理历史热切换残留节点，同时修复 `#ag-ui-widgets-settings` 在移除注入观测器后的睡眠/唤醒边界）。
+- **2. MCP Engine / UI 与 `6.3.16-eric.1` 全量能力对齐（`TA_CACHE_SCHEMA_REV = 8`）**：
+  - `mcp/token-analytics/engine.mjs`（零第三方依赖，`node:*` 纯标准库）补齐 Gemini 4（2026-12-01）官方参考费率、`step_type = 23` 压缩计费、`TA_ENUM_ID_INFO`、`~/.gemini/antigravity-cli/conversations` 双仓扫描（`storeCounts` / `hasCliStore` / `scope`）、多日期联合过滤（`dates`）及 `/btw` 支线去重与冷热双层磁盘缓存；
+  - `mcp/token-analytics/src/server.mjs` 新增 `--cli-conversations-dir` 参数并为 `open_usage` / `query_usage` 补齐可选 `scope` / `dates` 参数（所有工具全名含插件/服务前缀保持 `<= 64` 字符，通过 `agy plugin validate --json` 零错误校验）；
+  - `mcp/token-analytics/src/{app.js,app.css}` 同步 `All / App / CLI` 范围切换、`uiState.selectedDates` 多日期联合点选与 `(App X · CLI Y)` 徽标。
+- **3. 保留双源热更新与 MCP App 联动打包（`install.mjs` / `core/daemon.mjs`）**：
+  - 保留 `GitHub Releases` + `--from-local` 双源热更新及 `v6.3.13` `resolveUpgradeNodeExecPath()`；
+  - 扩展 `buildDistZip`（`pack` 全量包与 `core-update` 包）、`inspectSourceSync`、`core/daemon.mjs` `inspectLocalSourceRepoState()`、`registerSidecarPlugin` 与 `runUpgrade`：统一 staging/校验 `mcp/token-analytics/{app.html,engine.mjs,server.mjs}` 与 `mcp_config.json`（先于 `sidecar.json` 原子落盘，并兼容 Stable/Insiders Helper 路径与 `assertTargetContained` `mcp/` 防逃逸校验）。
+- **4. 版本线与验证**：
+  - 在 AGY 开启 `enable-plugin-themes`（切入 `v7`）前保持 `6.3.16-eric.x` 版本线（当前 `6.3.16-eric.2`），删除已过时的本地分支 `feat/v7-modular-mcp-app`；
+  - 新增 `tests/v6316-mcp-unification.test.mjs` 并更新 `tests/mcp-app.test.mjs` / `tests/v239.test.mjs` / `tests/v236-phase23.test.mjs` 等，已完成 `build:mcp-app --check`、`build-manifest`、`npm run check`、`build-themes --check`、`npm run test:unit`、`npm test` 与 `install.mjs pack` 全绿验收。
 
 ## 6.3.16-eric.1 Antigravity `2.40.0` 全量适配、选择性融合上游 `v6.3.11..v6.3.16` 与 `themeColors`/`editorialCss` 拆层（2026-12-14）
 

@@ -1,15 +1,16 @@
 # Antigravity Parchment Theme (Developer Guide)
 
-macOS-only personal fork (`antigravity-parchment-theme`) of `Anarcadia/chuanban-antigravity-theme-patch` providing an Anthropic parchment/slate-dark theme, Chinese i18n, context-popover performance metrics, Token Analytics, and AGY native Plugin Sidecar hosting for Antigravity 2.40.0 (compatible with 2.36.0+).
+macOS-only personal fork (`antigravity-parchment-theme`) of `Anarcadia/chuanban-antigravity-theme-patch` providing an Anthropic parchment/slate-dark theme, Chinese i18n, context-popover performance metrics, standalone Token Analytics MCP App (`mcp/token-analytics/`), and AGY native Plugin Sidecar hosting for Antigravity 2.40.0 (compatible with 2.36.0+).
 
-Role split: this `AGENTS.md` governs developing and maintaining the repo (`core/*`, `install.mjs`, `tests/`); for end-user installation or `user/` customization, follow [SKILL.md](SKILL.md). Shared engineering skills and domain docs live in `../dev-home/`.
+Role split: this `AGENTS.md` governs developing and maintaining the repo (`core/*`, `mcp/token-analytics/*`, `themes/*`, `install.mjs`, `tests/`); for end-user installation or `user/` customization, follow [SKILL.md](SKILL.md). Shared engineering skills and domain docs live in `../dev-home/`.
 
 ## Toolchain & Verification
 
-- **Runtime & package manager:** `npm`, Node >= 22 (SQLite metrics and token analytics require Node >= 22.13.0).
+- **Runtime & package manager:** `npm`, Node >= 22 (SQLite metrics and MCP token analytics require Node >= 22.13.0).
+- **MCP App bundle regeneration:** after any edit to `mcp/token-analytics/src/*`, run `npm run build:mcp-app` (`node scripts/build-mcp-app.mjs`) so bundled `app.html` and `server.mjs` stay in sync (`--check` verifies drift).
 - **Manifest regeneration:** after any edit to `core/*`, run `node install.mjs build-manifest` so `core/manifest.json` SHA-256 hashes stay in sync (integrity checks and tests fail otherwise).
 - **Completion checks:** run `npm run check` (syntax), `npm run test:unit` (fast offline suite), and `npm test` (full suite including Playwright DOM tests).
-- **Deterministic release bundles:** run `node install.mjs pack` to generate `dist/` zips and `dist/latest.json`.
+- **Deterministic release bundles:** run `node install.mjs pack` to generate `dist/` zips (including `core/`, `themes/`, and `mcp/token-analytics/`) and `dist/latest.json`.
 
 ## Context Pointers
 

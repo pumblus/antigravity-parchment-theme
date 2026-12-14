@@ -2,6 +2,14 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.3.16-eric.2（2026-12-14 · macOS 专用 · Token Analytics 迁入统一官方 MCP App + 双源热同步扩展）
+
+- **Token Analytics 迁出设置弹窗与 CDP 注入，接入统一官方 MCP App（`mcp/token-analytics/`）**：
+  - 清零 `core/{theme.css,runtime.js,daemon.mjs}` 内的注入式 Token 统计 CSS/面板/IPC/SQLite 扫描，显著减重注入负载并保留 `cleanupLegacyTokenAnalyticsDom()` 清理历史节点及 `#ag-ui-widgets-settings` 弹窗休眠唤醒修复；
+  - `mcp/token-analytics/{engine.mjs,src/server.mjs,src/app.js,src/app.css}` 完整对齐 `TA_CACHE_SCHEMA_REV = 8`：`step_type = 23` 压缩计费、App + CLI 双仓扫描、`All / App / CLI` 范围切换、多日期联合筛选、Gemini 4（2026-12-01）官方费率、`/btw` 支线去重、冷热双层缓存与外部 CLI 探针；工具名均通过 `agy plugin validate --json`（0 error，前缀总长 `<= 64`）。
+- **保留应用内双源热更新并同步打包 MCP App（`install.mjs` / `core/daemon.mjs`）**：
+  - `pack` 全量包与 `core-update` 包、`inspectSourceSync`、`daemon.mjs` `inspectLocalSourceRepoState()`、`registerSidecarPlugin` 与 `upgrade`（含 `--from-local`）同步覆盖 `mcp/token-analytics/{app.html,engine.mjs,server.mjs}` 与 `mcp_config.json`，并保留 `resolveUpgradeNodeExecPath()` 与 `themes/` Day-0 预适配。详细变更见 [FORK.md](FORK.md)。
+
 ## 6.3.16-eric.1（2026-12-14 · macOS 专用 · Antigravity `2.40.0` 适配、上游 `v6.3.11..v6.3.16` 选择性融合与主题拆层）
 
 - **Antigravity `2.40.0` 适配与右键让位（`core/runtime.js` / `core/theme.css` / `core/i18n.json`）**：

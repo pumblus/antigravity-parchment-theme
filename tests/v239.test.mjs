@@ -181,7 +181,6 @@ test('v239 i18n unit: replaceTrimmedRegex whitespace preservation, relaunching, 
     'webview-download-filename',
     'data-agy-ext-root',
     'data-agy-powertools-root',
-    'ag-ta-cursor-tip',
     'pdf-sdk-root'
   ];
   for (const tok of requiredExcludes) {
@@ -272,43 +271,31 @@ test('v239 CSS invariants: zero #FFFFFF/:has()/inset-white, 2.39.0 zero-shadow f
       `perfShield hidden-window pause missing ${cls}`
     );
   }
-  // Settings search input focus + no-:has() slash menu wrap + TA scope/multi-date
+  // Settings search input focus + no-:has() slash menu wrap + MCP App TA scope/multi-date
   assert.ok(uncommented.includes('[data-testid="settings-search-input"]'), 'settings-search-input must be in search-focus rule');
   assert.ok(uncommented.includes('[data-ag-slash-menu="1"]'), 'missing [data-ag-slash-menu="1"] styles');
   assert.ok(uncommented.includes('[data-ag-slash-item="1"]'), 'missing [data-ag-slash-item="1"] styles');
+  const mcpAppCss = fs.readFileSync(path.join(ROOT, 'mcp/token-analytics/src/app.css'), 'utf8');
   for (const cls of ['.ag-ta-scope-group', '.ag-ta-scope-btn', '.ag-ta-date-bar.selected', '.ag-ta-date-multi-hint']) {
-    assert.ok(uncommented.includes(cls), `missing Token Analytics style ${cls}`);
+    assert.ok(mcpAppCss.includes(cls), `missing MCP App Token Analytics style ${cls}`);
   }
 
   // Zero orphan --ag-* vars in slash wrap block under PART IV core widgets
-  const coreWidgetsCss = sliceBetween(cssSrc, '/* __AG_CORE_WIDGETS_CSS_START__ */', '/* __AG_TOKEN_ANALYTICS_CSS_START__ */').replace(/\/\*[\s\S]*?\*\//g, '');
+  const coreWidgetsCss = sliceBetween(cssSrc, '/* __AG_CORE_WIDGETS_CSS_START__ */', '/* __AG_CONTEXT_MENU_CSS_START__ */').replace(/\/\*[\s\S]*?\*\//g, '');
   const slashBlock = sliceBetween(coreWidgetsCss, '[data-ag-slash-menu="1"]', '.ag-native-perf-sec');
   assert.doesNotMatch(slashBlock, /var\(--ag-/, 'slash wrap CSS in PART IV must not depend on theme-layer --ag-* vars');
 });
 
 test('v239 Token Analytics unit: Gemini 4 official 2026-12-01 rates, All/App/CLI scope filtering & multi-date union view-model', () => {
-  const taStart = runtimeSrc.indexOf('const taPricingMemo = new Map();');
-  const taEnd = runtimeSrc.indexOf('const uiState = {');
-  assert.ok(taStart > 0 && taEnd > taStart, 'Token Analytics pricing/view-model block not found');
-  const taVmBlock = runtimeSrc.slice(taStart, taEnd);
+  const appJsSrc = fs.readFileSync(path.join(ROOT, 'mcp/token-analytics/src/app.js'), 'utf8');
+  const taStart = appJsSrc.indexOf('function taFormatCompact(');
+  const taEnd = appJsSrc.indexOf('function getOrComputeViewModel(');
+  assert.ok(taStart > 0 && taEnd > taStart, 'MCP App Token Analytics pricing/view-model block not found');
+  const taVmBlock = appJsSrc.slice(taStart, taEnd);
 
   const ctx = vm.createContext({
-    boot: { tokenPricing: null },
-    taFilterAndSortSessions: (sessions) => sessions,
-    taGetMetricVal: (row, m) => Number(row?.[m] || 0),
-    taMakeEmptyTotals: () => ({ calls: 0, inTok: 0, cacheRead: 0, outTok: 0, thinkTok: 0, respTok: 0, total: 0, weighted: 0, billable: 0, costUsd: 0 }),
-    taAddTotals: (dst, src) => {
-      dst.calls += Number(src.calls || 0);
-      dst.inTok += Number(src.inTok || 0);
-      dst.cacheRead += Number(src.cacheRead || 0);
-      dst.outTok += Number(src.outTok || 0);
-      dst.total += Number(src.total || 0);
-      dst.weighted += Number(src.weighted || 0);
-      dst.billable += Number(src.billable || 0);
-    },
-    taCalcCacheRate: (t) => (t.inTok + t.cacheRead > 0 ? t.cacheRead / (t.inTok + t.cacheRead) : null),
-    taCalcDateRangeBounds: () => null,
-    taIsDateInRange: () => true
+    dataState: { pricingMemo: new Map(), userPricingEntries: [] },
+    uiState: { lang: 'zh' }
   });
   vm.runInContext(
     `${taVmBlock}\nglobalThis.api = { taResolveModelPricing, taComputeViewModel };`,
@@ -407,7 +394,7 @@ test('v239 daemon unit: forked live metrics filter, step_type=23 compaction bill
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v239-daemon-'));
   try {
     // 1) Forked-conversation live popover metrics filtering (full + incremental)
-    const mSlice = sliceBetween(daemonSrc, '// 4. SQLite', '// 4.5 SQLite');
+    const mSlice = sliceBetween(daemonSrc, '// 4. SQLite', '// 5. CDP');
     const mCache = new Map();
     const incMap = new Map();
     const mCtx = vm.createContext({
@@ -444,23 +431,11 @@ test('v239 daemon unit: forked live metrics filter, step_type=23 compaction bill
     assert.equal(r1.perf.sessionCachePct, 80);
     assert.equal(r1.perf.tps, 50);
 
-    // 2) step_type=23 compaction billing + TA_ENUM_ID_INFO + CLI store + scope + multi-date union
-    const taSlice = sliceBetween(daemonSrc, 'const TA_MEM_FILE_RE', '// 5. CDP');
-    const protoSlice = sliceBetween(daemonSrc, '// 4. SQLite', 'function parseProto(');
-    const statSlice = sliceBetween(daemonSrc, 'function getDbStatByPath(', 'function resolveConversationDbPath(');
+    // 2) step_type=23 compaction billing + TA_ENUM_ID_INFO + CLI store + scope + multi-date union (via MCP engine)
+    const { createTokenAnalyticsEngine, TA_CACHE_SCHEMA_REV } = await import('../mcp/token-analytics/engine.mjs');
     const cacheDir = path.join(tmp, 'cache');
     fs.mkdirSync(cacheDir, { recursive: true });
-    const taCtx = vm.createContext({
-      fs, path, os, crypto, process, Buffer, Uint8Array, performance, TextDecoder, DatabaseSync,
-      setImmediate, setTimeout, clearTimeout,
-      textDecoder: new TextDecoder('utf-8', { fatal: false }),
-      BASE_VERSION: 'test', CACHE_DIR: cacheDir, SAFE_MODE: false, RUN_ONCE: false, daemonExiting: false,
-      tokenAnalyticsDbCache: new Map(), tokenAnalyticsSummariesCache: new Map(),
-      tokenAnalyticsCacheState: { diskLoaded: false, persistTimer: null, flushInFlight: false, flushPending: false, coldDirty: false, hotDirty: false, lastJsonDataRef: null, lastJsonStr: '' },
-      lastTokenAnalyticsAccessMs: 0, inFlightTokenAnalyticsPromise: null, inFlightTokenAnalyticsKey: ''
-    });
-    vm.runInContext(`${protoSlice}\n${statSlice}\n${taSlice}\nglobalThis.api = { queryTokenAnalytics, TA_CACHE_SCHEMA_REV };`, taCtx);
-    assert.equal(taCtx.api.TA_CACHE_SCHEMA_REV, 8);
+    assert.equal(TA_CACHE_SCHEMA_REV, 8);
 
     const day1Sec = Math.floor(new Date('2026-12-06T12:00:00').getTime() / 1000);
     const day2Sec = Math.floor(new Date('2026-12-07T12:00:00').getTime() / 1000);
@@ -486,7 +461,14 @@ test('v239 daemon unit: forked live metrics filter, step_type=23 compaction bill
     db.prepare('INSERT INTO gen_metadata VALUES (0, ?)').run(mkGenRow({ cid: cliCid, reqId: 'cli-1', inTok: 300, outTok: 100, cacheRead: 0, enumId: 1405, slug: '' }));
     db.close();
 
-    const allRes = norm(await taCtx.api.queryTokenAnalytics({ conversationsDir: appDir, cliConversationsDir: cliDir }, { maxDays: 30, force: true, nowSec }));
+    const taEngine = createTokenAnalyticsEngine({
+      dataDir: cacheDir,
+      conversationsDir: appDir,
+      cliConversationsDir: cliDir,
+      getConfig: () => ({})
+    });
+
+    const allRes = norm(await taEngine.queryTokenAnalytics({ maxDays: 30, force: true, nowSec }));
     assert.deepEqual(allRes.stats.storeCounts, { all: 2, app: 1, cli: 1 });
     assert.equal(allRes.stats.hasCliStore, true);
     assert.equal(allRes.stats.totalCalls, 3);
@@ -496,16 +478,22 @@ test('v239 daemon unit: forked live metrics filter, step_type=23 compaction bill
     assert.equal(allRes.conversations[cliCid].store, 'cli');
     assert.equal(allRes.conversations[appCid].store, 'app');
 
-    const cliRes = norm(await taCtx.api.queryTokenAnalytics({ conversationsDir: appDir, cliConversationsDir: cliDir }, { maxDays: 30, scope: 'cli', nowSec }));
+    const cliRes = norm(await taEngine.queryTokenAnalytics({ maxDays: 30, scope: 'cli', nowSec }));
     assert.equal(cliRes.scope, 'cli');
     assert.equal(cliRes.stats.totalCalls, 1);
     assert.deepEqual(Object.keys(cliRes.conversations), [cliCid]);
 
-    const datesRes = norm(await taCtx.api.queryTokenAnalytics({ conversationsDir: appDir, cliConversationsDir: cliDir }, { maxDays: 30, dates: ['2026-12-08', '2026-12-06'], nowSec }));
+    const datesRes = norm(await taEngine.queryTokenAnalytics({ maxDays: 30, dates: ['2026-12-08', '2026-12-06'], nowSec }));
     assert.deepEqual(datesRes.selectedDates, ['2026-12-06', '2026-12-08']);
     assert.equal(datesRes.stats.totalCalls, 2);
 
-    const noCliRes = norm(await taCtx.api.queryTokenAnalytics({ conversationsDir: appDir, cliConversationsDir: path.join(tmp, 'missing-cli') }, { maxDays: 30, nowSec }));
+    const noCliEngine = createTokenAnalyticsEngine({
+      dataDir: path.join(tmp, 'cache-nocli'),
+      conversationsDir: appDir,
+      cliConversationsDir: path.join(tmp, 'missing-cli'),
+      getConfig: () => ({})
+    });
+    const noCliRes = norm(await noCliEngine.queryTokenAnalytics({ maxDays: 30, nowSec }));
     assert.deepEqual(noCliRes.stats.storeCounts, { all: 1, app: 1, cli: 0 });
     assert.equal(noCliRes.stats.hasCliStore, false);
 
