@@ -4,7 +4,7 @@
  * Forked from Anarcadia/chuanban-antigravity-theme-patch (MIT License)
  *
  * 支持子命令：
- *   node install.mjs install       [--channel auto|stable|insiders] [--preset high-contrast] [--legacy-launchd] [--target-dir <dir>]
+ *   node install.mjs install       [--channel auto|stable|insiders] [--preset high-contrast] [--target-dir <dir>]
  *   node install.mjs upgrade       [--check] [--from-local <repo-dir>] [--manifest-url <url>] [--force] [--target-dir <dir>]
  *   node install.mjs relaunch      [--channel auto|stable|insiders] [--force]
  *   node install.mjs install-fonts --from <font-folder-path>
@@ -40,7 +40,7 @@ const UPSTREAM_REPO_URL = 'https://github.com/Anarcadia/chuanban-antigravity-the
 const GITHUB_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
 const OFFICIAL_LATEST_JSON_URL = `${GITHUB_REPO_URL}/releases/latest/download/latest.json`;
 const MANIFEST_NAME = 'antigravity-parchment-theme';
-const PATCH_VERSION = '6.3.16-eric.2';
+const PATCH_VERSION = '6.3.17-eric.1';
 const MIN_ANTIGRAVITY_VERSION = '2.34.0';
 const ALLOWED_MANIFEST_NAMES = new Set([MANIFEST_NAME, 'chuanban-antigravity-theme-patch']);
 const DETERMINISTIC_ZIP_MTIME = new Date('2026-01-01T00:00:00Z');
@@ -645,9 +645,6 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
             method: 'Runtime.evaluate',
             params: {
               expression: `(() => {
-                const extCliPills = typeof document !== 'undefined' && typeof document.querySelectorAll === 'function'
-                  ? Array.from(document.querySelectorAll('[data-ag-ext-cli-pill="1"]'))
-                  : [];
                 const nativePerfSections = typeof document !== 'undefined' && typeof document.querySelectorAll === 'function'
                   ? Array.from(document.querySelectorAll('[data-ag-native-ctx-ext="1"]'))
                   : [];
@@ -675,9 +672,7 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
                   i18nObserverActive: Boolean(window.__ag_i18n_observer),
                   protoSafe: window.__ag_i18n_dict ? Object.getPrototypeOf(window.__ag_i18n_dict) === null : false,
                   ctxPopoverExtReady: window.__ag_ctx_popover_ext_ready === true,
-                  nativePerfMounted: nativePerfSections.length > 0,
-                  extCliPillCount: extCliPills.length,
-                  extCliText: extCliPills[0] ? (extCliPills[0].textContent || null) : null
+                  nativePerfMounted: nativePerfSections.length > 0
                 };
               })()`,
               returnByValue: true
@@ -1103,101 +1098,6 @@ function resolveStableNodeExecPath(execPath = process.execPath, platform = proce
     } catch {}
   }
   return execPath;
-}
-
-function registerSystemService(targetDir, wrapperDaemon) {
-  assertMacOsHost('LaunchAgent registration');
-  const home = os.homedir();
-  const serviceNodeExec = resolveStableNodeExecPath();
-  const launchAgentsDir = path.join(home, 'Library', 'LaunchAgents');
-  fs.mkdirSync(launchAgentsDir, { recursive: true });
-  const existingCustomFontPlist = path.join(launchAgentsDir, 'com.antigravity.customfont.plist');
-  const themePlist = path.join(launchAgentsDir, 'com.antigravity.theme.plist');
-  const activePlist = fs.existsSync(existingCustomFontPlist) ? existingCustomFontPlist : themePlist;
-  const label = path.basename(activePlist, '.plist');
-
-  const plistContent = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>${label}</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>${serviceNodeExec}</string>
-        <string>--disable-warning=ExperimentalWarning</string>
-        <string>${wrapperDaemon}</string>
-    </array>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-    </dict>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-    <key>StandardOutPath</key>
-    <string>/tmp/antigravity-font-daemon.log</string>
-    <key>StandardErrorPath</key>
-    <string>/tmp/antigravity-font-daemon.err</string>
-</dict>
-</plist>
-`;
-  const prevPlist = fs.existsSync(activePlist) ? fs.readFileSync(activePlist, 'utf8') : '';
-  const plistChanged = prevPlist !== plistContent;
-  if (plistChanged) {
-    fs.writeFileSync(activePlist, plistContent, 'utf8');
-  }
-
-  const uid = process.getuid ? process.getuid() : 501;
-  const domainTarget = `gui/${uid}/${label}`;
-  const sleepSync = (ms) => {
-    try {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-    } catch {}
-  };
-  const queryServiceState = () => {
-    const r = spawnSync('launchctl', ['print', domainTarget], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const out = String(r.stdout || '');
-    return { loaded: r.status === 0, running: r.status === 0 && /\bpid\s*=\s*\d+/i.test(out) };
-  };
-
-  let runningNow = false;
-  try {
-    const initial = queryServiceState();
-    if (initial.loaded && !plistChanged) {
-      spawnSync('launchctl', ['kickstart', '-k', domainTarget], { stdio: 'ignore' });
-    } else {
-      if (initial.loaded) {
-        spawnSync('launchctl', ['bootout', domainTarget], { stdio: 'ignore' });
-        for (let i = 0; i < 20 && queryServiceState().loaded; i++) {
-          sleepSync(100);
-        }
-      }
-      for (let i = 0; i < 6; i++) {
-        if (!queryServiceState().loaded) {
-          const bootRes = spawnSync('launchctl', ['bootstrap', `gui/${uid}`, activePlist], { stdio: 'ignore' });
-          if (bootRes.status !== 0 && !queryServiceState().loaded) {
-            spawnSync('launchctl', ['load', '-w', activePlist], { stdio: 'ignore' });
-          }
-        }
-        if (queryServiceState().loaded) break;
-        sleepSync(120);
-      }
-      spawnSync('launchctl', ['kickstart', '-k', domainTarget], { stdio: 'ignore' });
-    }
-    for (let i = 0; i < 5; i++) {
-      const st = queryServiceState();
-      if (st.running) {
-        runningNow = true;
-        break;
-      }
-      sleepSync(60);
-    }
-    if (!runningNow) runningNow = queryServiceState().running;
-  } catch {}
-  return { platform: 'darwin', serviceFile: activePlist, label, nodeExec: serviceNodeExec, runningNow };
 }
 
 const MCP_TOKEN_ANALYTICS_RUNTIME_FILES = ['app.html', 'engine.mjs', 'server.mjs'];
@@ -2168,11 +2068,6 @@ async function runUpgrade() {
       const hosting = inspectHostingState(targetDir);
       if (hosting.mode === 'sidecar-plugin') {
         stopRunningDaemonProcesses({ onlyOlderThanMs: lockStartedAtMs });
-      } else if (hosting.mode === 'launchd-legacy') {
-        const uid = process.getuid ? process.getuid() : 501;
-        try {
-          execSync(`launchctl kickstart -k gui/${uid}/com.antigravity.customfont 2>/dev/null || launchctl kickstart -k gui/${uid}/com.antigravity.theme 2>/dev/null || true`);
-        } catch {}
       }
     }
 
@@ -2201,11 +2096,6 @@ async function runUpgrade() {
       const hosting = inspectHostingState(targetDir);
       if (hosting.mode === 'sidecar-plugin') {
         stopRunningDaemonProcesses();
-      } else if (hosting.mode === 'launchd-legacy') {
-        const uid = process.getuid ? process.getuid() : 501;
-        try {
-          execSync(`launchctl kickstart -k gui/${uid}/com.antigravity.customfont 2>/dev/null || launchctl kickstart -k gui/${uid}/com.antigravity.theme 2>/dev/null || true`);
-        } catch {}
       }
     }
     console.error(JSON.stringify({ ok: false, source: sourceKind, fromVersion, toVersion, rolledBack, error: errMsg }, null, 2));
@@ -2409,6 +2299,10 @@ async function runInstall() {
   const targetDir = path.resolve(getArg('--target-dir', defaultTarget));
   const isCustomSandboxTarget =
     hasFlag('--target-dir') || !isSameTargetPath(targetDir, defaultTarget);
+  if (hasFlag('--legacy-launchd')) {
+    console.error('[ERROR] --legacy-launchd has been removed. AGY native Plugin Sidecar is now the sole supported hosting mode.');
+    process.exit(1);
+  }
   if (isCustomSandboxTarget && hasFlag('--register-service')) {
     throw new Error('--register-service is not supported for an isolated --target-dir; omit --target-dir for a global install.');
   }
@@ -2530,7 +2424,6 @@ async function runInstall() {
 
   if (!isCustomSandboxTarget) {
     const skipServiceRestart = hasFlag('--skip-service-restart');
-    const useLegacyLaunchd = hasFlag('--legacy-launchd');
     argvStatus = { skipped: true, reason: 'explicit-launch-opt-in-required', guidance: env.cdpGuidance };
 
     // 保留兼容包装脚本 ~/.gemini/antigravity/scripts/antigravity-font-daemon.mjs
@@ -2546,11 +2439,8 @@ async function runInstall() {
 
     if (skipServiceRestart) {
       serviceInfo = { skipped: true, reason: 'skip-service-restart' };
-    } else if (useLegacyLaunchd) {
-      unregisterSidecarPlugin();
-      serviceInfo = registerSystemService(targetDir, wrapperDaemon);
     } else {
-      // 默认使用 AGY 原生 Plugin Sidecar 托管（免常驻 LaunchAgent、零外部 Node 依赖、随 AGY 自动启停与升级跟随）
+      // 使用 AGY 原生 Plugin Sidecar 托管（自动清理旧版 LaunchAgent，随 AGY 自动启停）
       serviceInfo = registerSidecarPlugin(targetDir, realDaemon);
     }
 
@@ -2664,6 +2554,10 @@ async function runRollback() {
   const targetDir = path.resolve(getArg('--target-dir', resolveDefaultTargetDir()));
   const isCustomSandboxTarget =
     hasFlag('--target-dir') || !isSameTargetPath(targetDir, defaultTarget);
+  if (hasFlag('--legacy-launchd')) {
+    console.error('[ERROR] --legacy-launchd has been removed. AGY native Plugin Sidecar is now the sole supported hosting mode.');
+    process.exit(1);
+  }
   if (isCustomSandboxTarget && hasFlag('--register-service')) {
     throw new Error('--register-service is not supported for an isolated --target-dir; omit --target-dir for a global install.');
   }
@@ -2734,11 +2628,6 @@ async function runRollback() {
       const hosting = inspectHostingState(targetDir);
       if (hosting.mode === 'sidecar-plugin') {
         stopRunningDaemonProcesses();
-      } else if (hosting.mode === 'launchd-legacy') {
-        const uid = process.getuid ? process.getuid() : 501;
-        try {
-          execSync(`launchctl kickstart -k gui/${uid}/com.antigravity.customfont 2>/dev/null || launchctl kickstart -k gui/${uid}/com.antigravity.theme 2>/dev/null || true`);
-        } catch {}
       }
     }
     spawnSync(resolvePreferredNodeExecForSubprocess(), ['--disable-warning=ExperimentalWarning', realDaemon, '--once'], {
@@ -2818,6 +2707,10 @@ async function runUninstall() {
   const targetDir = path.resolve(getArg('--target-dir', resolveDefaultTargetDir()));
   const isCustomSandboxTarget =
     hasFlag('--target-dir') || !isSameTargetPath(targetDir, defaultTarget);
+  if (hasFlag('--legacy-launchd')) {
+    console.error('[ERROR] --legacy-launchd has been removed. AGY native Plugin Sidecar is now the sole supported hosting mode.');
+    process.exit(1);
+  }
   if (isCustomSandboxTarget && hasFlag('--register-service')) {
     throw new Error('--register-service is not supported for an isolated --target-dir; omit --target-dir for a global install.');
   }
@@ -2903,7 +2796,7 @@ switch (subcommand) {
     break;
   default:
     console.log(`Usage:
-  node install.mjs install          [--channel auto|stable|insiders] [--preset high-contrast] [--legacy-launchd]
+  node install.mjs install          [--channel auto|stable|insiders] [--preset high-contrast]
   node install.mjs upgrade          [--check] [--from-local <repo-dir>] [--manifest-url <url>] [--force]
   node install.mjs relaunch         [--channel auto|stable|insiders] [--force]
   node install.mjs install-fonts    --from <font-folder-path>

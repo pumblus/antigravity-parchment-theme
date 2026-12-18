@@ -252,113 +252,7 @@ test('v617 Sidecar M2 post-update cooldown guard: dual-state confirmed/unconfirm
   }
 });
 
-test('v617 Amark v2 daemon capability beacon writes _theme_bridge_caps.json when enabled and removes it when disabled or cleaned up', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v617-amark-'));
-  const pluginDir = path.join(tmp, '.gemini', 'config', 'plugins', 'amark');
-  const focusDir = path.join(tmp, '.gemini', 'antigravity', 'plugin_data', 'amark', 'focus');
-  const userDir = path.join(tmp, 'user');
-  fs.mkdirSync(pluginDir, { recursive: true });
-  fs.mkdirSync(focusDir, { recursive: true });
-  fs.mkdirSync(userDir, { recursive: true });
-  fs.writeFileSync(path.join(pluginDir, 'plugin.json'), '{"name":"amark"}\n', 'utf8');
-  fs.writeFileSync(path.join(userDir, 'config.json'), JSON.stringify({ enabled: true }), 'utf8');
-
-  try {
-    const amarkCode = sliceBetween(
-      daemonSrc,
-      'let cachedAmarkPluginState =',
-      'function preloadSafeFileInAmark('
-    );
-    const makeAmarkCtx = ({ runOnce = false, forceCleanup = false, homeDir = tmp } = {}) => {
-      const c = vm.createContext({
-        fs,
-        path,
-        os: { homedir: () => homeDir },
-        process,
-        Date,
-        Set,
-        Map,
-        Array,
-        JSON,
-        Boolean,
-        String,
-        Promise,
-        USER_DIR: userDir,
-        HOST_CONFIG_PATH: path.join(homeDir, '.gemini', 'config', 'config.json'),
-        RUN_ONCE: runOnce,
-        SAFE_MODE: false,
-        FORCE_CLEANUP: forceCleanup,
-        attachedTargets: new Map(),
-        getFileMtimeSig(p) {
-          try {
-            const st = fs.statSync(p);
-            return `${st.mtimeMs}:${st.size}`;
-          } catch {
-            return '0:0';
-          }
-        },
-        readJsonSafe(p, fb) {
-          try {
-            return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : fb;
-          } catch {
-            return fb;
-          }
-        }
-      });
-      vm.runInContext(
-        `${amarkCode}\nglobalThis.api = { getAmarkPluginBundleState, clearAllAmarkThemeBridgeCaps, syncAmarkFocusWatchers };`,
-        c
-      );
-      return c.api;
-    };
-
-    const api = makeAmarkCtx();
-    const capsFile = path.join(focusDir, '_theme_bridge_caps.json');
-    const st1 = api.getAmarkPluginBundleState();
-    assert.equal(st1.installed, true);
-    assert.equal(fs.existsSync(capsFile), true, '_theme_bridge_caps.json should be written when Amark is active');
-    const caps = JSON.parse(fs.readFileSync(capsFile, 'utf8'));
-    assert.equal(caps.version, 3);
-    assert.equal(caps.themeSync, true);
-    assert.equal(caps.createConversation, true);
-    assert.equal(caps.openAuxPane, true);
-
-    // Disabling theme via user/config.json removes the capability beacon
-    fs.writeFileSync(path.join(userDir, 'config.json'), JSON.stringify({ enabled: false }), 'utf8');
-    const future = new Date(Date.now() + 2000);
-    fs.utimesSync(path.join(userDir, 'config.json'), future, future);
-    const st2 = api.getAmarkPluginBundleState();
-    assert.equal(st2.installed, false);
-    assert.equal(fs.existsSync(capsFile), false, '_theme_bridge_caps.json must be removed when theme is disabled');
-    api.clearAllAmarkThemeBridgeCaps();
-    api.syncAmarkFocusWatchers([]);
-
-    // Cold-start with stale beacon on disk while enabled: false -> fresh daemon clears stale file even with empty in-memory set
-    fs.writeFileSync(capsFile, '{"stale":true}\n', 'utf8');
-    const coldDisabledApi = makeAmarkCtx();
-    const stCold = coldDisabledApi.getAmarkPluginBundleState();
-    assert.equal(stCold.installed, false);
-    assert.equal(fs.existsSync(capsFile), false, 'cold-start with enabled:false must delete stale _theme_bridge_caps.json');
-
-    // --cleanup-only (FORCE_CLEANUP=true, RUN_ONCE=true) removes stale beacon even when config.json says enabled:true
-    fs.writeFileSync(path.join(userDir, 'config.json'), JSON.stringify({ enabled: true }), 'utf8');
-    fs.writeFileSync(capsFile, '{"stale":true}\n', 'utf8');
-    const cleanupApi = makeAmarkCtx({ runOnce: true, forceCleanup: true });
-    const stCleanup = cleanupApi.getAmarkPluginBundleState();
-    assert.equal(stCleanup.installed, false);
-    assert.equal(fs.existsSync(capsFile), false, '--cleanup-only must delete stale _theme_bridge_caps.json');
-
-    // When Amark is NOT installed, clearing creates zero directories/files
-    const emptyHome = path.join(tmp, 'no-amark-home');
-    fs.mkdirSync(emptyHome, { recursive: true });
-    const noAmarkApi = makeAmarkCtx({ homeDir: emptyHome });
-    assert.equal(noAmarkApi.getAmarkPluginBundleState().installed, false);
-    noAmarkApi.clearAllAmarkThemeBridgeCaps();
-    assert.equal(fs.existsSync(path.join(emptyHome, '.gemini')), false, 'must not create .gemini dirs when Amark is absent');
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
+// (v6.3.17-eric.1: Amark bridge & custom context menu removed; kept 2.37.0 i18n retry aria-label check below)
 
 test('v617 2.37.0 i18n dictionary (2,474 entries), user overrides, Swarm dedup, legacy fragment cleanup & §1.10 dynamic rules', () => {
   const i18nRaw = fs.readFileSync(path.join(ROOT, 'core/i18n.json'), 'utf8');
@@ -479,7 +373,7 @@ test('v617 2.37.0 i18n dictionary (2,474 entries), user overrides, Swarm dedup, 
   assert.equal(tr(' to use Voice.', null), null, 'unscoped "to use Voice." must NOT translate globally');
 });
 
-test('v617 runtime DOM checks: 2.37.0 Retry loading sign-in aria-label, /btw Token Analytics row, Amark artifact menu coexistence & Lexical single-paste', async (t) => {
+test('v617 runtime DOM checks: 2.37.0 Retry loading sign-in aria-label', async (t) => {
   const { chromium } = require('playwright');
   const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const browser = await chromium.launch({
@@ -491,126 +385,26 @@ test('v617 runtime DOM checks: 2.37.0 Retry loading sign-in aria-label, /btw Tok
   t.after(() => browser.close());
 
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
-  const cid = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-  const btwCid = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
   await page.route('**/*', (route) =>
     route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!doctype html><html><head><title>Antigravity — my-workspace</title></head><body data-agy-theme="1">
         <button id="retry-signin-btn" aria-label="Retry loading sign-in for GitHub">Try again</button>
-        <div class="settings-modal-backdrop">
-          <div class="settings-modal-container" style="display:flex;width:960px;height:600px;">
-            <div data-testid="settings-sidebar" style="width:200px;">
-              <div class="group/nav-item">
-                <button data-testid="settings-nav-item-Appearance">Appearance</button>
-              </div>
-            </div>
-            <div style="flex:1;display:flex;flex-direction:column;">
-              <div class="overflow-auto" style="flex:1;">Appearance content</div>
-            </div>
-          </div>
-        </div>
-        <div class="agy-home">
-          <div id="antigravity.agentSidePanelInputBox" class="surface-composer">
-            <div class="surface-composer-card">
-              <div id="lexical-ed" data-lexical-editor="true" contenteditable="true" style="width:400px;height:40px;"></div>
-              <div class="agy-composer-footer">
-                <button id="send-btn" data-testid="send-button" style="width:32px;height:32px;">Send</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div data-testid="conversation-view">
-          <div data-markdown-root="true">
-            <span id="md-pill" class="inline-pill" data-uri="file:///Users/test/brain/${cid}/plan.md" style="display:inline-block;padding:4px;">plan.md</span>
-          </div>
-        </div>
       </body></html>`
     })
   );
 
-  await page.goto(`http://127.0.0.1:41997/c/${cid}`);
-
-  // Instrument Lexical paste/beforeinput handlers + Amark IPC stub + Token Analytics mock response
-  await page.evaluate(({ parentId, sideId }) => {
-    window.__pasteEvents = 0;
-    window.__beforeInputEvents = 0;
-    window.__amarkOpened = [];
-    window.__pillClicks = 0;
-    const ed = document.getElementById('lexical-ed');
-    ed.addEventListener('paste', (e) => {
-      window.__pasteEvents += 1;
-      e.preventDefault();
-      ed.textContent = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
-    });
-    ed.addEventListener('beforeinput', () => {
-      window.__beforeInputEvents += 1;
-    });
-    document.getElementById('md-pill').addEventListener('click', () => {
-      window.__pillClicks += 1;
-    });
-    window.__agOpenInAmark = (json) => window.__amarkOpened.push(JSON.parse(json));
-    window.__agRequestTokenAnalytics = (raw) => {
-      const req = JSON.parse(raw);
-      const nowSec = Math.floor(Date.now() / 1000);
-      const d = new Date(nowSec * 1000);
-      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      window.__ag_on_token_analytics(req.reqId, {
-        ok: true,
-        data: {
-          nowSec,
-          elapsedMs: 5,
-          stats: { scannedDbs: 2, dbCount: 2, totalCalls: 2 },
-          projects: [{ key: 'demo', name: 'demo', path: '/tmp/demo' }],
-          conversations: {
-            [parentId]: {
-              id: parentId,
-              title: 'Main Task',
-              projectKey: 'demo',
-              projectName: 'demo',
-              source: 'desktop',
-              isSubagent: false,
-              isSideQuestion: false,
-              agentName: '',
-              parentId: '',
-              rootId: parentId,
-              lastTs: nowSec - 60,
-              models: ['Claude Sonnet 4.6']
-            },
-            [sideId]: {
-              id: sideId,
-              title: 'What about cache TTL?',
-              projectKey: 'demo',
-              projectName: 'demo',
-              source: 'desktop',
-              isSubagent: false,
-              isSideQuestion: true,
-              agentName: '',
-              parentId: parentId,
-              rootId: parentId,
-              lastTs: nowSec - 30,
-              models: ['Claude Sonnet 4.6']
-            }
-          },
-          facts: [
-            { date: dateStr, cid: parentId, model: 'Claude Sonnet 4.6', pool: 'Claude & GPT', scenario: 'chat', subagentType: '', calls: 1, inTok: 1000, cacheRead: 4000, outTok: 200, thinkTok: 0, respTok: 200, total: 5200, weighted: 2600, billable: 1200 },
-            { date: dateStr, cid: sideId, model: 'Claude Sonnet 4.6', pool: 'Claude & GPT', scenario: 'chat', subagentType: '', calls: 1, inTok: 300, cacheRead: 2000, outTok: 50, thinkTok: 0, respTok: 50, total: 2350, weighted: 800, billable: 350 }
-          ]
-        }
-      });
-    };
-  }, { parentId: cid, sideId: btwCid });
+  await page.goto('http://127.0.0.1:41997/');
 
   const bootPayload = {
-    version: '20261202-v6.1.7-eric.1',
+    version: '20261218-v6.3.17-eric.1',
     platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',
     installedLocale: 'zh-CN',
     cssText: cssSrc,
     i18nDict: {},
-    amarkInstalled: true,
-    modules: { i18n: true, metrics: false, quota: false, contextMenu: true, deadlockHealer: false, zoomShortcuts: false }
+    modules: { i18n: true, metrics: false, quota: false, deadlockHealer: false, zoomShortcuts: false }
   };
 
   await page.evaluate(
@@ -621,43 +415,6 @@ test('v617 runtime DOM checks: 2.37.0 Retry loading sign-in aria-label, /btw Tok
     { src: runtimeSrc, payload: bootPayload }
   );
 
-  // 1) 2.37.0 dynamic aria-label rule for plugin sign-in retry button
   await page.waitForFunction(() => document.getElementById('retry-signin-btn')?.getAttribute('aria-label') === '重试加载 GitHub 登录');
   assert.equal(await page.locator('#retry-signin-btn').getAttribute('aria-label'), '重试加载 GitHub 登录');
-
-  // 2) Amark v2 context menu: .md pill offers BOTH "用 Amark 打开" and "在编辑器中打开", and clicking Amark does NOT trigger clickableEl.click()
-  await page.locator('#md-pill').click({ button: 'right' });
-  await page.waitForSelector('#ag-custom-context-menu');
-  const menuLabels = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('#ag-custom-context-menu button')).map((b) => b.textContent.trim())
-  );
-  assert.ok(menuLabels.some((l) => l.includes('Amark')), `expected Open in Amark in ${JSON.stringify(menuLabels)}`);
-  assert.ok(menuLabels.some((l) => l.includes('在编辑器中打开')), `expected Open in Editor to coexist for .md in ${JSON.stringify(menuLabels)}`);
-
-  await page.locator('#ag-custom-context-menu button', { hasText: 'Amark' }).click();
-  await page.waitForTimeout(60);
-  const amarkRes = await page.evaluate(() => ({
-    opened: window.__amarkOpened,
-    pillClicks: window.__pillClicks
-  }));
-  assert.equal(amarkRes.opened.length, 1);
-  assert.equal(amarkRes.opened[0].conversationId, cid);
-  assert.equal(amarkRes.pillClicks, 0, 'Open in Amark must not simulate clickableEl.click() that hijacks brain/*.md');
-
-  // 4) Amark v2 Lexical single-paste fix: fires synchronous ClipboardEvent('paste') once, zero duplicate beforeinput fallback
-  await page.evaluate(() => {
-    window.__ag_amark_create_conversation(
-      { requestId: 'req-single-paste', prompt: 'Hello Lexical once', autoSubmit: false, openAuxPane: false },
-      { fromFrame: true }
-    );
-  });
-  await page.waitForFunction(() => document.getElementById('lexical-ed')?.textContent === 'Hello Lexical once');
-  const pasteStats = await page.evaluate(() => ({
-    text: document.getElementById('lexical-ed').textContent,
-    pasteEvents: window.__pasteEvents,
-    beforeInputEvents: window.__beforeInputEvents
-  }));
-  assert.equal(pasteStats.text, 'Hello Lexical once');
-  assert.equal(pasteStats.pasteEvents, 1);
-  assert.equal(pasteStats.beforeInputEvents, 0, 'must not fire fallback beforeinput when Lexical calls paste.preventDefault()');
 });

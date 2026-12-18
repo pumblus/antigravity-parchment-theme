@@ -4476,5 +4476,15 @@
   "No user input step found to reroll": "未找到可重新生成的用户输入步骤",
   "We couldn't load your available plans. Please try again.": "无法加载可用套餐，请重试。",
   "Mute Tab": "静音标签页",
-  "Unmute Tab": "取消静音标签页"
+  "Unmute Tab": "取消静音标签页",
+  "Side question message": "支线提问消息",
+  "Ask a side question": "发起支线提问",
+  "Message subagent": "向子 Agent 发送消息",
+  "Preferences": "偏好设置",
+  "Needs review": "待审阅",
+  "Show tool arguments": "显示工具参数",
+  "Hide tool arguments": "隐藏工具参数",
+  "Text direction": "文字方向",
+  "Enable": "启用",
+  "Reveal": "显示文件"
 }

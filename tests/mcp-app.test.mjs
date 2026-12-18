@@ -12,7 +12,6 @@ import {
   ENGINE_VERSION,
   TA_CACHE_SCHEMA_REV,
   parseProtoAll,
-  readExternalCliStateSnapshot,
   taClassifyModelPool,
   taEstimateFactCost,
   taFormatUsd,
@@ -275,12 +274,12 @@ test('engine.mjs and bundled server.mjs have zero external npm runtime imports',
 });
 
 // ============================================================================
-// 2. Engine Unit Tests (Pricing, Pool Classification, External CLI Probe)
+// 2. Engine Unit Tests (Pricing, Pool Classification, Protobuf Parser)
 // ============================================================================
 
 test('engine offline API pricing, custom override, pool classification, and protobuf parser work accurately', () => {
   assert.equal(TA_CACHE_SCHEMA_REV, 8);
-  assert.equal(ENGINE_VERSION, '6.3.16-eric.2');
+  assert.equal(ENGINE_VERSION, '6.3.17-eric.1');
   assert.equal(taClassifyModelPool({ label: 'Claude Sonnet 4.6' }), 'Claude');
   assert.equal(taClassifyModelPool({ slug: 'gpt-oss-120b-maas' }), 'Claude');
   assert.equal(taClassifyModelPool({ slug: 'gemini-4-argon-high' }), 'Argon');
@@ -334,79 +333,6 @@ test('engine offline API pricing, custom override, pool classification, and prot
   assert.equal(Buffer.from(parsed.find((x) => x.f === 19)?.buf).toString('utf8'), 'claude-sonnet-4-6');
 });
 
-test('external CLI status probe handles missing file, live PID, dead PID, and stale 10-min heartbeat safely', (t) => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-mcp-extcli-'));
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
-
-  const missingSnap = readExternalCliStateSnapshot({ stateFile: path.join(tmpDir, 'nonexistent.json') });
-  assert.equal(missingSnap.activeCount, 0);
-  assert.deepEqual(missingSnap.workers, []);
-  assert.equal(missingSnap.sig, 'empty');
-
-  const now = Date.now();
-  const stateFile = path.join(tmpDir, 'state.json');
-  fs.writeFileSync(
-    stateFile,
-    JSON.stringify({
-      workers: [
-        {
-          sessionId: 'w-live',
-          engine: 'codex',
-          model: 'gpt-5.3-codex',
-          role: 'auditor',
-          mode: 'read-only',
-          status: 'running',
-          phase: 'tool',
-          pid: process.pid,
-          startedAt: now - 30_000,
-          updatedAt: now - 5_000,
-          toolCalls: 4,
-          filesChanged: ['a.js'],
-          usage: { inputTokens: 12000, cacheReadTokens: 8000, outputTokens: 1500, costUsd: 0.12 },
-          lastActivity: 'Inspecting engine.mjs'
-        },
-        {
-          sessionId: 'w-stale',
-          engine: 'claude',
-          model: 'claude-sonnet-4-6',
-          mode: 'edit',
-          status: 'running',
-          phase: 'thinking',
-          pid: process.pid,
-          startedAt: now - 12 * 60_000,
-          updatedAt: now - 11 * 60_000, // >10m stale AND >5m old -> fails and falls out of recent window
-          lastActivity: 'Stalled'
-        },
-        {
-          sessionId: 'w-deadpid',
-          engine: 'claude',
-          model: 'claude-opus-4-6',
-          mode: 'read-only',
-          status: 'running',
-          phase: 'tool',
-          pid: 99999999, // dead PID
-          startedAt: now - 20_000,
-          updatedAt: now - 10_000, // recent enough to show as failed
-          lastActivity: 'Crashed worker'
-        }
-      ]
-    }),
-    'utf8'
-  );
-
-  const snap = readExternalCliStateSnapshot({
-    stateFile,
-    now,
-    pidAliveFn: (pid) => pid === process.pid
-  });
-  assert.equal(snap.activeCount, 1);
-  assert.equal(snap.workers.length, 2);
-  assert.equal(snap.workers[0].sessionId, 'w-live');
-  assert.equal(snap.workers[0].status, 'running');
-  assert.equal(snap.workers[1].sessionId, 'w-deadpid');
-  assert.equal(snap.workers[1].status, 'failed');
-});
-
 // ============================================================================
 // 3. Full Real Stdio JSON-RPC Integration Test (Isolated Standalone Dir + SQLite)
 // ============================================================================
@@ -427,7 +353,6 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   const convDir = path.join(convRoot, 'conversations');
   const dataDir = path.join(tmpDir, 'plugin-data');
   const cfgPath = path.join(tmpDir, 'user-config.json');
-  const extCliPath = path.join(tmpDir, 'ext-cli-state.json');
   fs.mkdirSync(convDir, { recursive: true });
 
   // Custom tokenPricing override for GPT-OSS 120B (override to $1.00 in / $0.10 cache / $4.00 out)
@@ -441,32 +366,7 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
     'utf8'
   );
 
-  // External CLI live state
   const nowMs = Date.now();
-  fs.writeFileSync(
-    extCliPath,
-    JSON.stringify({
-      workers: [
-        {
-          sessionId: 'ext-1',
-          engine: 'codex',
-          model: 'gpt-5.3-codex',
-          role: 'reviewer',
-          mode: 'read-only',
-          status: 'running',
-          phase: 'responding',
-          pid: process.pid,
-          startedAt: nowMs - 15_000,
-          updatedAt: nowMs - 2_000,
-          toolCalls: 2,
-          filesChanged: [],
-          usage: { inputTokens: 5000, cacheReadTokens: 2000, outputTokens: 800, costUsd: 0.05 },
-          lastActivity: 'Drafting review findings'
-        }
-      ]
-    }),
-    'utf8'
-  );
 
   const nowSec = Math.floor(nowMs / 1000);
   const oldSec = nowSec - 12 * 86400; // >7d -> cold cache tier
@@ -647,8 +547,7 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   const client = spawnMcpServer(path.join(standaloneDir, 'server.mjs'), [
     `--data-dir=${dataDir}`,
     `--conversations-dir=${convDir}`,
-    `--config-path=${cfgPath}`,
-    `--ext-cli-state=${extCliPath}`
+    `--config-path=${cfgPath}`
   ]);
   t.after(async () => {
     await client.close();
@@ -681,7 +580,6 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   const toolsRes = await client.request('tools/list');
   const byName = new Map(toolsRes.tools.map((tool) => [tool.name, tool]));
   assert.deepEqual([...byName.keys()].sort(), [
-    'cli_status',
     'open_usage',
     'query_usage'
   ]);
@@ -704,7 +602,6 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   assert.ok(!openTool.inputSchema.required || openTool.inputSchema.required.length === 0);
 
   assert.deepEqual(byName.get('query_usage')._meta?.ui?.visibility, ['app']);
-  assert.deepEqual(byName.get('cli_status')._meta?.ui?.visibility, ['app']);
 
   // 4. tools/call open_usage with empty {} (entrypoint launch contract)
   const openRes = await client.request('tools/call', {
@@ -775,16 +672,6 @@ test('real stdio MCP server works standalone (no node_modules), serves MCP App r
   assert.equal(queryHard.structuredContent.stats.cacheHits, 0);
   assert.equal(queryHard.structuredContent.stats.cacheMisses, 3);
   assert.equal(queryHard.structuredContent.stats.totalCalls, 4);
-
-  // 7. tools/call cli_status
-  const extRes = await client.request('tools/call', {
-    name: 'cli_status',
-    arguments: {}
-  });
-  assert.ok(!extRes.isError);
-  assert.equal(extRes.structuredContent.activeCount, 1);
-  assert.equal(extRes.structuredContent.workers[0].sessionId, 'ext-1');
-  assert.equal(extRes.structuredContent.workers[0].engine, 'codex');
 });
 
 test('server.mjs supports --html=<path> override for fast UI iteration', async (t) => {

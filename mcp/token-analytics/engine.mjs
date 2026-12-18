@@ -1,5 +1,5 @@
 /**
- * Token Analytics & External CLI Read-Only Engine (Pure Node >= 22.13, zero npm deps).
+ * Token Analytics Read-Only Engine (Pure Node >= 22.13, zero npm deps).
  *
  * Extracted from antigravity-parchment-theme baseline (7d0773c:core/daemon.mjs + runtime.js):
  * - Protobuf wire parser (parseProtoAll / parseProto)
@@ -8,7 +8,6 @@
  * - Dual-store scanning (App + ~/.gemini/antigravity-cli/conversations) with scope & multi-date filtering
  * - Model label normalization, memory attribution, and Claude & GPT pool classification
  * - Offline reference API cost estimation with read-only user/config.json tokenPricing override
- * - Read-only model-dispatch external CLI worker status probe (PID liveness + 10-min heartbeat)
  */
 
 import fs from 'node:fs';
@@ -17,11 +16,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
-export const ENGINE_VERSION = '6.3.16-eric.2';
+export const ENGINE_VERSION = '6.3.17-eric.1';
 export const TA_CACHE_SCHEMA_REV = 8;
 export const TA_HOT_WINDOW_MS = 7 * 86400 * 1000;
-export const EXT_CLI_RECENT_WINDOW_MS = 5 * 60 * 1000;
-export const EXT_CLI_STALE_RUNNING_MS = 10 * 60 * 1000;
 
 export const TA_MEM_FILE_RE =
   /(?:^|[\\/])MEMORY\.md$|[\\/]\.gemini[\\/]antigravity(?:-insiders|-cli)?[\\/]knowledge[\\/]|[\\/]memories[\\/]/i;
@@ -1340,97 +1337,6 @@ function taParseConversationDetailDb(DatabaseSync, dbPath, statInfo, prevCacheEn
 }
 
 // ============================================================================
-// Read-Only model-dispatch External CLI Status Reader
-// ============================================================================
-
-export function resolveExtCliStateFile(explicitPath = '') {
-  if (explicitPath && String(explicitPath).trim()) {
-    return path.resolve(String(explicitPath).trim());
-  }
-  const customDir = String(process.env.MODEL_DISPATCH_DATA_DIR || '').trim();
-  if (customDir) return path.join(path.resolve(customDir), 'state.json');
-  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'model-dispatch', 'state.json');
-}
-
-export function isLocalPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return err?.code === 'EPERM';
-  }
-}
-
-export function readExternalCliStateSnapshot({ stateFile = '', now = Date.now(), pidAliveFn = isLocalPidAlive } = {}) {
-  const resolvedPath = resolveExtCliStateFile(stateFile);
-  const fileSig = getFileMtimeSig(resolvedPath);
-  if (fileSig === '0:0') {
-    return { activeCount: 0, workers: [], sig: 'empty', updatedAt: now };
-  }
-  const raw = readJsonSafe(resolvedPath, null);
-  if (!raw || !Array.isArray(raw.workers) || raw.workers.length === 0) {
-    return { activeCount: 0, workers: [], sig: 'empty', updatedAt: now };
-  }
-  const visible = [];
-  for (const w of raw.workers) {
-    if (!w || typeof w !== 'object' || typeof w.sessionId !== 'string') continue;
-    const engine = w.engine === 'codex' || w.engine === 'claude' ? w.engine : '';
-    if (!engine) continue;
-    let status = String(w.status || '');
-    const updatedAt = Number(w.updatedAt || w.startedAt || 0);
-    const startedAt = Number(w.startedAt || updatedAt || now);
-    if (status === 'running') {
-      const pidDead = Number.isInteger(w.pid) && w.pid > 0 && !pidAliveFn(w.pid);
-      const stale = updatedAt > 0 && now - updatedAt > EXT_CLI_STALE_RUNNING_MS;
-      if (pidDead || stale) status = 'failed';
-    }
-    const finishedAt = Number(w.finishedAt || 0) || null;
-    if (status !== 'running') {
-      const refTime = finishedAt || updatedAt;
-      if (!refTime || now - refTime > EXT_CLI_RECENT_WINDOW_MS) continue;
-    }
-    const durationMs =
-      status === 'running'
-        ? Math.max(0, now - startedAt)
-        : Math.max(0, Number(w.durationMs) || (finishedAt ? finishedAt - startedAt : 0));
-    visible.push({
-      sessionId: w.sessionId,
-      engine,
-      model: String(w.model || 'default').slice(0, 64),
-      role: String(w.role || '').slice(0, 48),
-      mode: String(w.mode || 'read-only').slice(0, 20),
-      status,
-      phase: String(w.phase || '').slice(0, 20),
-      lastActivity: String(w.lastActivity || '').slice(0, 120),
-      startedAt,
-      updatedAt,
-      finishedAt,
-      durationMs,
-      toolCalls: Math.max(0, Number(w.toolCalls) || 0),
-      filesChangedCount: Array.isArray(w.filesChanged) ? w.filesChanged.length : 0,
-      inputTokens: Math.max(0, Number(w.usage?.inputTokens) || 0),
-      cacheReadTokens: Math.max(0, Number(w.usage?.cacheReadTokens) || 0),
-      outputTokens: Math.max(0, Number(w.usage?.outputTokens) || 0),
-      costUsd: typeof w.usage?.costUsd === 'number' && Number.isFinite(w.usage.costUsd) ? w.usage.costUsd : null,
-      error: String(w.error || '').slice(0, 140)
-    });
-    if (visible.length >= 4) break;
-  }
-  if (visible.length === 0) {
-    return { activeCount: 0, workers: [], sig: 'empty', updatedAt: now };
-  }
-  const activeCount = visible.filter((w) => w.status === 'running').length;
-  const sig = visible
-    .map(
-      (w) =>
-        `${w.sessionId}:${w.status}:${w.phase}:${w.toolCalls}:${w.filesChangedCount}:${Math.floor(w.durationMs / 1000)}:${w.lastActivity}:${w.error}`
-    )
-    .join('|');
-  return { activeCount, workers: visible, sig, updatedAt: now };
-}
-
-// ============================================================================
 // Compact Summary Builder (for open_token_analytics < 1 MiB trajectory result)
 // ============================================================================
 
@@ -1551,8 +1457,7 @@ export function createTokenAnalyticsEngine({
   conversationsDir = '',
   cliConversationsDir = '',
   channel = 'stable',
-  configPath = '',
-  extCliStateFile = ''
+  configPath = ''
 } = {}) {
   const resolvedDataDir = dataDir && String(dataDir).trim() ? path.resolve(String(dataDir).trim()) : resolveDefaultDataDir();
   const resolvedConfigPath =
@@ -2199,20 +2104,11 @@ export function createTokenAnalyticsEngine({
     return run;
   }
 
-  function getExternalCliStatus(opts = {}) {
-    return readExternalCliStateSnapshot({
-      stateFile: opts.stateFile || extCliStateFile,
-      now: opts.now,
-      pidAliveFn: opts.pidAliveFn
-    });
-  }
-
   return {
     dataDir: resolvedDataDir,
     hotCacheFile,
     coldCacheFile,
     queryTokenAnalytics,
-    getExternalCliStatus,
     flushDiskCache
   };
 }

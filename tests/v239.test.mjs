@@ -281,7 +281,7 @@ test('v239 CSS invariants: zero #FFFFFF/:has()/inset-white, 2.39.0 zero-shadow f
   }
 
   // Zero orphan --ag-* vars in slash wrap block under PART IV core widgets
-  const coreWidgetsCss = sliceBetween(cssSrc, '/* __AG_CORE_WIDGETS_CSS_START__ */', '/* __AG_CONTEXT_MENU_CSS_START__ */').replace(/\/\*[\s\S]*?\*\//g, '');
+  const coreWidgetsCss = cssSrc.slice(cssSrc.indexOf('/* __AG_CORE_WIDGETS_CSS_START__ */')).replace(/\/\*[\s\S]*?\*\//g, '');
   const slashBlock = sliceBetween(coreWidgetsCss, '[data-ag-slash-menu="1"]', '.ag-native-perf-sec');
   assert.doesNotMatch(slashBlock, /var\(--ag-/, 'slash wrap CSS in PART IV must not depend on theme-layer --ag-* vars');
 });
@@ -419,13 +419,13 @@ test('v239 daemon unit: forked live metrics filter, step_type=23 compaction bill
     db.prepare('INSERT INTO gen_metadata VALUES (0, ?)').run(mkGenRow({ cid: parentId, inTok: 9999, outTok: 888, cacheRead: 77777 }));
     db.close();
 
-    const r0 = mCtx.api.parseConversationMetrics(forkId, convDir, { dbPath: forkDbPath, sig: 's0' }, { sig: 'c0', descendantIds: [] });
+    const r0 = mCtx.api.parseConversationMetrics(forkId, convDir, { dbPath: forkDbPath, sig: 's0' });
     assert.equal(r0.hasData, false, 'fork with only cloned parent rows must report hasData=false');
 
     db = new DatabaseSync(forkDbPath);
     db.prepare('INSERT INTO gen_metadata VALUES (1, ?)').run(mkGenRow({ cid: forkId, inTok: 200, outTok: 100, cacheRead: 800, ttft: 1, stream: 2 }));
     db.close();
-    const r1 = mCtx.api.parseConversationMetrics(forkId, convDir, { dbPath: forkDbPath, sig: 's1' }, { sig: 'c1', descendantIds: [] });
+    const r1 = mCtx.api.parseConversationMetrics(forkId, convDir, { dbPath: forkDbPath, sig: 's1' });
     assert.equal(r1.hasData, true);
     assert.equal(r1.perf.calls, 1);
     assert.equal(r1.perf.sessionCachePct, 80);
@@ -496,42 +496,6 @@ test('v239 daemon unit: forked live metrics filter, step_type=23 compaction bill
     const noCliRes = norm(await noCliEngine.queryTokenAnalytics({ maxDays: 30, nowSec }));
     assert.deepEqual(noCliRes.stats.storeCounts, { all: 1, app: 1, cli: 0 });
     assert.equal(noCliRes.stats.hasCliStore, false);
-
-    // 3) Amark v3 theme-state bridge
-    const amSlice = sliceBetween(daemonSrc, '// 2.45 Amark', '// 2.46 model-dispatch');
-    const homeDir = path.join(tmp, 'amark-home');
-    const focusDir = path.join(homeDir, '.gemini', 'antigravity', 'plugin_data', 'amark', 'focus');
-    const pluginDir = path.join(homeDir, '.gemini', 'config', 'plugins', 'amark');
-    const userDir = path.join(tmp, 'amark-user');
-    fs.mkdirSync(focusDir, { recursive: true });
-    fs.mkdirSync(pluginDir, { recursive: true });
-    fs.mkdirSync(userDir, { recursive: true });
-    fs.writeFileSync(path.join(pluginDir, 'plugin.json'), '{}');
-    fs.writeFileSync(path.join(userDir, 'config.json'), JSON.stringify({ enabled: true }));
-    const amCtx = vm.createContext({
-      fs, path, os: { ...os, homedir: () => homeDir }, process,
-      USER_DIR: userDir, HOST_CONFIG_PATH: path.join(homeDir, '.gemini', 'config', 'config.json'),
-      RUN_ONCE: false, SAFE_MODE: false, FORCE_CLEANUP: false, attachedTargets: new Map(),
-      activeConfig: { enabled: true, modules: { theme: true } }, cachedHostThemeMode: 'light',
-      getFileMtimeSig(p) { try { const st = fs.statSync(p); return `${st.mtimeMs}:${st.size}`; } catch { return '0:0'; } },
-      readJsonSafe(p, fb) { try { return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : fb; } catch { return fb; } }
-    });
-    vm.runInContext(`${amSlice}\nglobalThis.api = { getAmarkPluginBundleState, syncAmarkHostThemeState, clearAllAmarkThemeBridgeCaps };`, amCtx);
-
-    amCtx.api.getAmarkPluginBundleState();
-    const caps = JSON.parse(fs.readFileSync(path.join(focusDir, '_theme_bridge_caps.json'), 'utf8'));
-    const stLight = JSON.parse(fs.readFileSync(path.join(focusDir, '_host_theme_state.json'), 'utf8'));
-    assert.equal(caps.version, 3);
-    assert.equal(caps.themeSync, true);
-    assert.equal(stLight.mode, 'light');
-    assert.equal(stLight.activePreset, 'parchment');
-    amCtx.api.syncAmarkHostThemeState({ mode: 'dark' });
-    const stDark = JSON.parse(fs.readFileSync(path.join(focusDir, '_host_theme_state.json'), 'utf8'));
-    assert.equal(stDark.mode, 'dark');
-    assert.equal(stDark.activePreset, 'slate-dark');
-    amCtx.api.clearAllAmarkThemeBridgeCaps();
-    assert.equal(fs.existsSync(path.join(focusDir, '_theme_bridge_caps.json')), false);
-    assert.equal(fs.existsSync(path.join(focusDir, '_host_theme_state.json')), false);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

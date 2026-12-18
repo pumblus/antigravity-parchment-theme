@@ -436,7 +436,7 @@ test('Phase 2A + Phase 3 real Chrome DOM: 2.36.0 floating composer corners, casc
       presetAttr: document.documentElement.getAttribute('data-ag-preset'),
       waxSealAttr: document.documentElement.getAttribute('data-ag-wax-seal'),
       hostBg: csBody.getPropertyValue('--background').trim(),
-      pillFg: csBody.getPropertyValue('--ag-pill-fg').trim(),
+      ttFg: csBody.getPropertyValue('--ag-tt-fg').trim(),
       curtainCalls: window.__curtainCalls.slice()
     };
   });
@@ -446,7 +446,7 @@ test('Phase 2A + Phase 3 real Chrome DOM: 2.36.0 floating composer corners, casc
   assert.equal(themeOffState.presetAttr, null);
   assert.equal(themeOffState.waxSealAttr, null);
   assert.equal(themeOffState.hostBg, '#232A2E', 'native host theme --background shines through untouched');
-  assert.equal(themeOffState.pillFg, '#9DA9A0', 'widget pill inherits host --secondary-foreground');
+  assert.equal(themeOffState.ttFg, '#D3C6AA', 'widget --ag-tt-fg inherits host --foreground');
   assert.ok(themeOffState.curtainCalls.length > curtainCountBeforeOff, 'restores host curtain color once on theme true->false');
   assert.equal(themeOffState.curtainCalls.at(-1), '#232A2E', 'restored curtain hex matches native host --background');
 

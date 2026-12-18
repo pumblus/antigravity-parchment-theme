@@ -2,10 +2,10 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（融合版 v6.3.16-eric.2 · macOS 专用 · AGY Plugin Sidecar + MCP App 托管）：
+ * 架构特性（精简版 v6.3.17-eric.1 · macOS 专用 · AGY Plugin Sidecar + MCP App 托管）：
  * 1. 动态 Node 分级：
- *    - Node >= 22.0：完整启用昼夜双模式独立主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、仿 Claude 右键浮窗卡片与 macOS 外部 IDE / 本地浏览器白名单安全桥接、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与实验性冷启动普通重载（默认关闭）及 curtainView/Swarm 适配。
- *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁上下文小窗实时性能指标（O(1) 增量尾行解析）；「Token 消耗分析」由独立官方 MCP App 提供。
+ *    - Node >= 22.0：昼夜双模式主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与 Swarm 适配。
+ *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁原生上下文小窗实时性能指标（单库 `gen_metadata` O(1) 增量尾行解析）；「Token 消耗分析」由独立官方 MCP App 提供。
  * 2. 模块化与热重载：
  *    - 周期性检测 `user/config.json`、`user/custom.css`、`user/i18n.override.json`、`user/custom.js` 的 mtime，
  *      用户或对方 Agent 修改 `user/` 层后 2.5 秒内自动重新构建签名并热更新至所有打开的 Antigravity 窗口。
@@ -21,7 +21,7 @@ import os from 'node:os';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -166,7 +166,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261214-v6.3.16-eric.2';
+const BASE_VERSION = '20261218-v6.3.17-eric.1';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';
@@ -203,7 +203,6 @@ let activeConfig = {
   channel: 'auto',
   preset: 'high-contrast',
   installedLocale: 'zh-CN',
-  metricsMode: 'compact',
   contextLimit: 256000,
   contextLimitOverride: 0,
   modules: {
@@ -212,10 +211,10 @@ let activeConfig = {
     editorialCss: true,
     i18n: true,
     metrics: true,
-    quota: false,
-    externalCliStatus: true,
-    contextMenu: true,
     composerWaxSeal: true,
+    perfShield: true,
+    perfShieldContain: false,
+    cdpAutoRelaunch: true,
     deadlockHealer: true,
     zoomShortcuts: true,
     cdpEventDiscovery: true,
@@ -360,66 +359,14 @@ function persistUiLangToUserConfig(rawUiLang, skipNewDocSync = false) {
 }
 
 // ============================================================================
-// 2.2 双源更新检测与 AGY 内一键热更新（GitHub Releases + 本地源码仓库同步）
+// 2.2 命令行升级锁让步守卫（防止 install.mjs upgrade Stage B 覆盖竞态）
 // ============================================================================
-const UPDATE_MANIFEST_NAME = 'antigravity-parchment-theme';
-const UPDATE_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
-const UPDATE_OFFICIAL_GH_URL = `${UPDATE_REPO_URL}/releases/latest/download/latest.json`;
-const UPDATE_OFFICIAL_GH_LATEST_URL = `${UPDATE_REPO_URL}/releases/latest`;
-const UPDATE_CACHE_FILE = path.join(CACHE_DIR, 'update-check.json');
-const UPDATE_LAST_RESULT_FILE = path.join(CACHE_DIR, 'last-upgrade-result.json');
 const UPDATE_UPGRADE_LOCK_FILE = path.join(CACHE_DIR, 'upgrade.lock');
-const UPDATE_UPGRADE_LOG_FILE = path.join(CACHE_DIR, 'last-upgrade.log');
-const UPDATE_SOURCE_REPO_FILE = path.join(CACHE_DIR, 'source-repo.json');
-const UPDATE_LOOPBACK_TEST_FILE = path.join(CACHE_DIR, 'update-loopback-test.json');
-const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-const UPDATE_CHECK_ERROR_BACKOFF_MS = 60 * 60 * 1000;
-const UPDATE_MANUAL_COOLDOWN_MS = 2000;
-const UPDATE_UPGRADE_COOLDOWN_MS = 10000;
-const UPDATE_UPGRADE_TIMEOUT_MS = 180000;
-const UPDATE_HOST_VERSION_TTL_MS = 10 * 60 * 1000;
-const UPDATE_LOCAL_REPO_TTL_MS = 4000;
-const UPDATE_INITIAL_DELAY_MS = 30 * 1000;
-
-let updateCheckInFlight = false;
-let updateUpgradeInFlight = false;
-let updateUpgradingSource = '';
-let lastManualUpdateCheckAt = 0;
-let lastUpgradeTriggerAt = 0;
-let lastUpdateErrorAt = 0;
-let lastUpgradeError = '';
-let updateUpgradeWatchdog = null;
-let cachedHostAppVersion = { version: null, probedAt: 0, promise: null };
-let cachedLocalRepoState = { checkedAt: 0, state: { available: false, changedFiles: [], repoVersion: null, sourceDir: null, sig: 'none' } };
-let lastKnownUpdateDiskSig = '';
-let updateCheckState = {
-  loaded: false,
-  checkedAt: null,
-  source: null,
-  latestVersion: null,
-  minAntigravityVersion: null,
-  minNodeVersion: null,
-  hostAppVersion: null,
-  dismissedVersion: null,
-  changelog: [],
-  bundleBytes: null,
-  releaseUrl: UPDATE_OFFICIAL_GH_LATEST_URL
-};
 
 function getProcessBaseVersion() {
   const cleaned = String(BASE_VERSION || '').replace(/-(?:stable|insiders|disabled)(?:-.*)?$/i, '');
   const m = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)/);
-  return m ? m[1] : '6.3.10-eric.1';
-}
-
-function getInstalledCurrentVersion() {
-  try {
-    const manifest = readJsonSafe(path.join(CORE_DIR, 'manifest.json'), null);
-    if (manifest && typeof manifest.version === 'string' && manifest.version.trim()) {
-      return manifest.version.trim().replace(/^v/i, '');
-    }
-  } catch {}
-  return getProcessBaseVersion();
+  return m ? m[1] : '6.3.17-eric.1';
 }
 
 function isDiskCoreVersionMismatched() {
@@ -432,74 +379,6 @@ function isDiskCoreVersionMismatched() {
   } catch {
     return false;
   }
-}
-
-function parseUpdateFullSemver(verStr) {
-  const s = String(verStr || '').trim().replace(/^v/i, '');
-  const m = s.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
-  if (!m) return null;
-  const prerelease = m[4]
-    ? m[4]
-        .split('.')
-        .filter(Boolean)
-        .map((id) => (/^\d+$/.test(id) ? { num: true, v: Number(id) } : { num: false, v: id.toLowerCase() }))
-    : [];
-  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), prerelease };
-}
-
-function prereleaseLabelRank(str) {
-  if (str === 'alpha') return 1;
-  if (str === 'beta') return 2;
-  if (str === 'rc') return 3;
-  if (str === 'eric') return 10;
-  return 20;
-}
-
-function compareUpdateFullSemver(aStr, bStr) {
-  const a = parseUpdateFullSemver(aStr);
-  const b = parseUpdateFullSemver(bStr);
-  if (!a || !b) return 0;
-  if (a.major !== b.major) return a.major - b.major;
-  if (a.minor !== b.minor) return a.minor - b.minor;
-  if (a.patch !== b.patch) return a.patch - b.patch;
-  const ap = a.prerelease;
-  const bp = b.prerelease;
-  if (ap.length === 0 && bp.length === 0) return 0;
-  if (ap.length === 0) return 1;
-  if (bp.length === 0) return -1;
-  const len = Math.max(ap.length, bp.length);
-  for (let i = 0; i < len; i++) {
-    if (i >= ap.length) return -1;
-    if (i >= bp.length) return 1;
-    const x = ap[i];
-    const y = bp[i];
-    if (x.num && y.num) {
-      if (x.v !== y.v) return x.v - y.v;
-    } else if (x.num !== y.num) {
-      return x.num ? -1 : 1;
-    } else if (x.v !== y.v) {
-      const rx = prereleaseLabelRank(x.v);
-      const ry = prereleaseLabelRank(y.v);
-      if (rx !== ry) return rx - ry;
-      return x.v < y.v ? -1 : 1;
-    }
-  }
-  return 0;
-}
-
-function isPatchUpdateNewer(currentVer, candidateVer) {
-  return compareUpdateFullSemver(candidateVer, currentVer) > 0;
-}
-
-function semverSatisfiesMin(actualVer, minVer) {
-  if (!minVer) return true;
-  if (!actualVer) return true;
-  const a = parseUpdateFullSemver(actualVer);
-  const b = parseUpdateFullSemver(minVer);
-  if (!a || !b) return true;
-  if (a.major !== b.major) return a.major > b.major;
-  if (a.minor !== b.minor) return a.minor > b.minor;
-  return a.patch >= b.patch;
 }
 
 function readActiveUpgradeLock() {
@@ -527,1130 +406,6 @@ function readActiveUpgradeLock() {
   }
 }
 
-function readActiveDaemonLoopbackUpdateConfig() {
-  const validateOrigin = (raw) => {
-    const s = String(raw || '').trim().replace(/\/+$/, '');
-    const m = s.match(/^http:\/\/127\.0\.0\.1:(\d{4,5})$/);
-    if (!m) return null;
-    const port = Number(m[1]);
-    if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
-    return `http://127.0.0.1:${port}`;
-  };
-  const envOrigin = validateOrigin(process.env.AG_LOOPBACK_UPDATE_ORIGIN);
-  if (envOrigin) {
-    return {
-      origin: envOrigin,
-      ghUrl: `${envOrigin}/gh/latest.json`,
-      ghLatestUrl: `${envOrigin}/gh/releases/latest`
-    };
-  }
-  try {
-    if (!fs.existsSync(UPDATE_LOOPBACK_TEST_FILE)) return null;
-    const parsed = JSON.parse(fs.readFileSync(UPDATE_LOOPBACK_TEST_FILE, 'utf8'));
-    const fileOrigin = validateOrigin(parsed?.origin);
-    if (!fileOrigin) return null;
-    const now = Date.now();
-    const exp = Number(parsed?.expiresAt || 0);
-    if (!Number.isFinite(exp) || exp <= now || exp - now > 3600 * 1000) return null;
-    const srvPid = Number(parsed?.serverPid || 0);
-    if (srvPid > 0) {
-      try {
-        process.kill(srvPid, 0);
-      } catch (e) {
-        if (!e || e.code !== 'EPERM') return null;
-      }
-    }
-    return {
-      origin: fileOrigin,
-      ghUrl: `${fileOrigin}/gh/latest.json`,
-      ghLatestUrl: `${fileOrigin}/gh/releases/latest`
-    };
-  } catch {
-    return null;
-  }
-}
-
-function isAllowedOfficialReleasePageUrl(urlStr, allowLoopbackOrigin = null) {
-  try {
-    const u = new URL(String(urlStr || '').trim());
-    if (allowLoopbackOrigin && u.origin === allowLoopbackOrigin) return true;
-    return (
-      u.protocol === 'https:' &&
-      u.hostname === 'github.com' &&
-      u.pathname.startsWith('/pumblus/antigravity-parchment-theme/releases')
-    );
-  } catch {
-    return false;
-  }
-}
-
-function isAllowedOfficialManifestUrl(urlStr, allowLoopbackOrigin = null) {
-  try {
-    const u = new URL(String(urlStr || '').trim());
-    if (allowLoopbackOrigin && u.origin === allowLoopbackOrigin) return true;
-    return (
-      u.protocol === 'https:' &&
-      (u.hostname === 'github.com' ||
-        u.hostname === 'objects.githubusercontent.com' ||
-        u.hostname === 'release-assets.githubusercontent.com') &&
-      (u.hostname !== 'github.com' || u.pathname.startsWith('/pumblus/antigravity-parchment-theme/'))
-    );
-  } catch {
-    return false;
-  }
-}
-
-function withDaemonManifestCacheBust(urlStr) {
-  try {
-    const u = new URL(String(urlStr || '').trim());
-    if (u.protocol !== 'https:') return urlStr;
-    u.searchParams.set('_cb', String(Math.floor(Date.now() / 60000)));
-    return u.toString();
-  } catch {
-    return urlStr;
-  }
-}
-
-function sha256FileSafe(filePath) {
-  try {
-    return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
-  } catch {
-    return '';
-  }
-}
-
-function resolveConfiguredLocalSourceDir() {
-  const userCfg = SAFE_MODE ? {} : readJsonSafe(path.join(USER_DIR, 'config.json'), {});
-  const fromCfg = typeof userCfg.updateSourceDir === 'string' && userCfg.updateSourceDir.trim() ? userCfg.updateSourceDir.trim() : '';
-  const recorded = readJsonSafe(UPDATE_SOURCE_REPO_FILE, null);
-  const fromCache = typeof recorded?.sourceDir === 'string' && recorded.sourceDir.trim() ? recorded.sourceDir.trim() : '';
-  const raw = fromCfg || fromCache;
-  if (!raw) return null;
-  const resolved = raw.startsWith('~/') ? path.join(os.homedir(), raw.slice(2)) : path.resolve(raw);
-  try {
-    const realSrc = fs.realpathSync(resolved);
-    const realRoot = fs.realpathSync(ROOT_DIR);
-    if (realSrc.toLowerCase() === realRoot.toLowerCase()) return null;
-    return realSrc;
-  } catch {
-    return null;
-  }
-}
-
-function inspectLocalSourceRepoState({ force = false } = {}) {
-  if (SAFE_MODE || RUN_ONCE) {
-    return { available: false, changedFiles: [], repoVersion: null, sourceDir: null, sig: 'disabled' };
-  }
-  const now = Date.now();
-  if (!force && now - cachedLocalRepoState.checkedAt < UPDATE_LOCAL_REPO_TTL_MS) {
-    return cachedLocalRepoState.state;
-  }
-  const empty = { available: false, changedFiles: [], repoVersion: null, sourceDir: null, sig: 'none' };
-  const sourceDir = resolveConfiguredLocalSourceDir();
-  if (!sourceDir) {
-    cachedLocalRepoState = { checkedAt: now, state: empty };
-    return empty;
-  }
-  const requiredFiles = [
-    'core/daemon.mjs',
-    'core/runtime.js',
-    'core/theme.css',
-    'core/i18n.json',
-    'install.mjs'
-  ];
-  const optionalMcpFiles = [
-    'mcp/token-analytics/app.html',
-    'mcp/token-analytics/engine.mjs',
-    'mcp/token-analytics/server.mjs'
-  ];
-  for (const rel of requiredFiles) {
-    const p = path.join(sourceDir, rel);
-    if (!fs.existsSync(p)) {
-      cachedLocalRepoState = { checkedAt: now, state: empty };
-      return empty;
-    }
-  }
-  const changedFiles = [];
-  for (const rel of requiredFiles) {
-    const srcSha = sha256FileSafe(path.join(sourceDir, rel));
-    const dstSha = sha256FileSafe(path.join(ROOT_DIR, rel));
-    if (srcSha && srcSha !== dstSha) {
-      changedFiles.push(rel);
-    }
-  }
-  if (optionalMcpFiles.every((rel) => fs.existsSync(path.join(sourceDir, rel)))) {
-    for (const rel of optionalMcpFiles) {
-      const srcSha = sha256FileSafe(path.join(sourceDir, rel));
-      const dstSha = sha256FileSafe(path.join(ROOT_DIR, rel));
-      if (srcSha && srcSha !== dstSha) {
-        changedFiles.push(rel);
-      }
-    }
-  }
-  const srcManifest = readJsonSafe(path.join(sourceDir, 'core', 'manifest.json'), null);
-  const repoVersion =
-    typeof srcManifest?.version === 'string' && srcManifest.version.trim()
-      ? srcManifest.version.trim().replace(/^v/i, '')
-      : null;
-  const currentVer = getInstalledCurrentVersion();
-  const verNewer = Boolean(repoVersion && isPatchUpdateNewer(currentVer, repoVersion));
-  const available = changedFiles.length > 0 || verNewer;
-  const sig = available ? `${sourceDir}|${repoVersion || ''}|${changedFiles.join(',')}` : `${sourceDir}|clean`;
-  const state = { available, changedFiles, repoVersion, sourceDir, sig };
-  cachedLocalRepoState = { checkedAt: now, state };
-  return state;
-}
-
-function readUpdateCacheFromDisk() {
-  updateCheckState.loaded = true;
-  const cached = readJsonSafe(UPDATE_CACHE_FILE, null);
-  if (cached && typeof cached === 'object') {
-    if (typeof cached.checkedAt === 'string') updateCheckState.checkedAt = cached.checkedAt;
-    if (typeof cached.source === 'string') updateCheckState.source = cached.source;
-    if (typeof cached.latestVersion === 'string') updateCheckState.latestVersion = cached.latestVersion.replace(/^v/i, '');
-    if (typeof cached.minAntigravityVersion === 'string') updateCheckState.minAntigravityVersion = cached.minAntigravityVersion;
-    if (typeof cached.minNodeVersion === 'string') updateCheckState.minNodeVersion = cached.minNodeVersion;
-    if (typeof cached.hostAppVersion === 'string') updateCheckState.hostAppVersion = cached.hostAppVersion;
-    if (typeof cached.dismissedVersion === 'string') updateCheckState.dismissedVersion = cached.dismissedVersion.replace(/^v/i, '');
-    if (Array.isArray(cached.changelog)) updateCheckState.changelog = cached.changelog.filter((s) => typeof s === 'string').slice(0, 6);
-    if (Number.isFinite(Number(cached.bundleBytes))) updateCheckState.bundleBytes = Number(cached.bundleBytes);
-    if (typeof cached.releaseUrl === 'string' && cached.releaseUrl) updateCheckState.releaseUrl = cached.releaseUrl;
-  }
-  const lastRes = readJsonSafe(UPDATE_LAST_RESULT_FILE, null);
-  if (lastRes && lastRes.ok === false && typeof lastRes.error === 'string' && lastRes.error.trim()) {
-    lastUpgradeError = lastRes.error.trim().slice(0, 180);
-  } else if (lastRes && lastRes.ok === true) {
-    lastUpgradeError = '';
-  }
-}
-
-function writeUpdateCacheAtomic(nextObj) {
-  try {
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
-    const tmpPath = `${UPDATE_CACHE_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(nextObj, null, 2) + '\n', 'utf8');
-    fs.renameSync(tmpPath, UPDATE_CACHE_FILE);
-  } catch {}
-}
-
-function computeUpdateDiskSig() {
-  return [UPDATE_CACHE_FILE, UPDATE_LAST_RESULT_FILE, UPDATE_UPGRADE_LOCK_FILE, UPDATE_SOURCE_REPO_FILE]
-    .map(getFileMtimeSig)
-    .join('|');
-}
-
-function syncUpdateDiskStateIfChanged() {
-  const sig = computeUpdateDiskSig();
-  if (sig !== lastKnownUpdateDiskSig) {
-    lastKnownUpdateDiskSig = sig;
-    readUpdateCacheFromDisk();
-    return true;
-  }
-  return false;
-}
-
-function resolveHostAppVersionSyncFast() {
-  const lsVer = String(process.env.ANTIGRAVITY_LS_VERSION || '').trim();
-  const m = lsVer.match(/(\d+\.\d+\.\d+)/);
-  if (m) return m[1];
-  return cachedHostAppVersion.version || updateCheckState.hostAppVersion || null;
-}
-
-function resolveHostAppVersionAsync() {
-  const fast = resolveHostAppVersionSyncFast();
-  if (fast) {
-    cachedHostAppVersion = { version: fast, probedAt: Date.now(), promise: null };
-    return Promise.resolve(fast);
-  }
-  const now = Date.now();
-  if (cachedHostAppVersion.version && now - cachedHostAppVersion.probedAt < UPDATE_HOST_VERSION_TTL_MS) {
-    return Promise.resolve(cachedHostAppVersion.version);
-  }
-  if (cachedHostAppVersion.promise) return cachedHostAppVersion.promise;
-  if (typeof execFile !== 'function') return Promise.resolve(null);
-  cachedHostAppVersion.promise = new Promise((resolve) => {
-    const plistPath = '/Applications/Antigravity.app/Contents/Info.plist';
-    execFile('/usr/bin/defaults', ['read', plistPath, 'CFBundleShortVersionString'], { encoding: 'utf8', timeout: 2000 }, (err, stdout) => {
-      const ver = !err ? String(stdout || '').trim().match(/(\d+\.\d+\.\d+)/)?.[1] || null : null;
-      cachedHostAppVersion = { version: ver, probedAt: Date.now(), promise: null };
-      resolve(ver);
-    });
-  });
-  return cachedHostAppVersion.promise;
-}
-
-function getPublicUpdateStatus() {
-  if (!updateCheckState.loaded && !SAFE_MODE) {
-    readUpdateCacheFromDisk();
-  }
-  const enabled = !SAFE_MODE && activeConfig?.modules?.updateCheck !== false;
-  const currentVersion = getInstalledCurrentVersion();
-  const latestVersion = updateCheckState.latestVersion || null;
-  const hostAppVersion = resolveHostAppVersionSyncFast();
-  const minAntigravityVersion = updateCheckState.minAntigravityVersion || null;
-  const minNodeVersion = updateCheckState.minNodeVersion || null;
-  const semverNewer = Boolean(latestVersion && isPatchUpdateNewer(currentVersion, latestVersion));
-  const incompatibleHost = Boolean(semverNewer && minAntigravityVersion && hostAppVersion && !semverSatisfiesMin(hostAppVersion, minAntigravityVersion));
-  const incompatibleNode = Boolean(semverNewer && minNodeVersion && !semverSatisfiesMin(process.versions?.node || '22.0.0', minNodeVersion));
-  const updateAvailable = Boolean(semverNewer && !incompatibleHost && !incompatibleNode);
-  const dismissed = Boolean(
-    updateAvailable && latestVersion && updateCheckState.dismissedVersion && updateCheckState.dismissedVersion === latestVersion
-  );
-  const lockInfo = readActiveUpgradeLock();
-  const localState = inspectLocalSourceRepoState();
-  return {
-    enabled,
-    currentVersion,
-    latestVersion,
-    updateAvailable,
-    incompatibleHost,
-    incompatibleNode,
-    minAntigravityVersion,
-    minNodeVersion,
-    hostAppVersion,
-    dismissed,
-    checking: updateCheckInFlight,
-    upgrading: Boolean(updateUpgradeInFlight || lockInfo.active),
-    upgradingSource: updateUpgradingSource || '',
-    upgradeError: lastUpgradeError || '',
-    checkedAt: updateCheckState.checkedAt,
-    source: updateCheckState.source,
-    changelog: Array.isArray(updateCheckState.changelog) ? updateCheckState.changelog : [],
-    bundleBytes: updateCheckState.bundleBytes,
-    releaseUrl: updateCheckState.releaseUrl || UPDATE_OFFICIAL_GH_LATEST_URL,
-    upgradeCommand: `node ${JSON.stringify(path.join(ROOT_DIR, 'install.mjs'))} upgrade`,
-    hostingMode: IS_SIDECAR_HOSTED ? 'sidecar-plugin' : 'launchd-legacy',
-    localSyncAvailable: Boolean(localState.available),
-    localChangedFiles: localState.changedFiles || [],
-    localRepoVersion: localState.repoVersion || null,
-    localRepoDir: localState.sourceDir || null
-  };
-}
-
-function getUpdateStatusPreloadSig() {
-  const st = getPublicUpdateStatus();
-  return JSON.stringify([
-    st.enabled,
-    st.currentVersion,
-    st.latestVersion,
-    st.updateAvailable,
-    st.dismissed,
-    st.upgrading,
-    st.upgradeError,
-    st.checkedAt,
-    st.localSyncAvailable,
-    st.localChangedFiles,
-    st.hostingMode
-  ]);
-}
-
-function broadcastUpdateStatusToTargets(statusPayload) {
-  if (!statusPayload || typeof attachedTargets === 'undefined') return;
-  const expr = `if (typeof window.__ag_on_update_status === 'function') { window.__ag_on_update_status(${JSON.stringify(statusPayload)}); }`;
-  for (const [, entry] of attachedTargets.entries()) {
-    if (entry?.hostConfirmed && entry.type !== 'iframe' && entry.ws?.readyState === WebSocket.OPEN && entry.send) {
-      entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {});
-    }
-  }
-}
-
-async function fetchUpdateTextAsync(urlStr, timeoutMs = 6000, signal = null, allowLoopbackOrigin = null) {
-  if (!isAllowedOfficialManifestUrl(urlStr, allowLoopbackOrigin)) return null;
-  if (typeof fetch === 'function') {
-    const ac = new AbortController();
-    const timer = typeof setTimeout === 'function' ? setTimeout(() => ac.abort(), timeoutMs) : null;
-    const onExtAbort = () => ac.abort();
-    if (signal) {
-      if (signal.aborted) ac.abort();
-      else signal.addEventListener('abort', onExtAbort, { once: true });
-    }
-    try {
-      const res = await fetch(urlStr, {
-        method: 'GET',
-        redirect: 'follow',
-        signal: ac.signal,
-        headers: { 'User-Agent': `antigravity-parchment-theme/${getInstalledCurrentVersion()}` }
-      });
-      if (res.ok && isAllowedOfficialManifestUrl(res.url || urlStr, allowLoopbackOrigin)) {
-        const txt = await res.text();
-        if (txt && txt.length <= 256 * 1024) return txt;
-      }
-    } catch {} finally {
-      if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
-      if (signal) signal.removeEventListener('abort', onExtAbort);
-    }
-  }
-  if (typeof execFile === 'function') {
-    return await new Promise((resolve) => {
-      execFile(
-        '/usr/bin/curl',
-        ['-fsSL', '--max-time', String(Math.max(2, Math.ceil(timeoutMs / 1000))), '--max-filesize', '262144', urlStr],
-        { encoding: 'utf8', timeout: timeoutMs + 1500, maxBuffer: 512 * 1024 },
-        (err, stdout) => {
-          resolve(!err && stdout ? stdout : null);
-        }
-      );
-    });
-  }
-  return null;
-}
-
-async function checkForPatchUpdateAsync({ force = false } = {}) {
-  if (SAFE_MODE || RUN_ONCE || daemonExiting) return false;
-  if (activeConfig?.modules?.updateCheck === false) return false;
-  if (updateCheckInFlight || updateUpgradeInFlight || readActiveUpgradeLock().active) return false;
-
-  const now = Date.now();
-  if (force) {
-    if (now - lastManualUpdateCheckAt < UPDATE_MANUAL_COOLDOWN_MS) return false;
-    lastManualUpdateCheckAt = now;
-    updateCheckState.dismissedVersion = null;
-  } else {
-    if (!updateCheckState.loaded) readUpdateCacheFromDisk();
-    if (lastUpdateErrorAt && now - lastUpdateErrorAt < UPDATE_CHECK_ERROR_BACKOFF_MS) return false;
-    const lastCheckedMs = updateCheckState.checkedAt ? Date.parse(updateCheckState.checkedAt) : 0;
-    if (Number.isFinite(lastCheckedMs) && lastCheckedMs > 0 && now - lastCheckedMs < UPDATE_CHECK_INTERVAL_MS) {
-      return false;
-    }
-  }
-
-  inspectLocalSourceRepoState({ force: true });
-  updateCheckInFlight = true;
-  if (force) {
-    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-  }
-  try {
-    const loopbackCfg = readActiveDaemonLoopbackUpdateConfig();
-    const allowLoopbackOrigin = loopbackCfg?.origin || null;
-    const ghUrl = loopbackCfg ? loopbackCfg.ghUrl : UPDATE_OFFICIAL_GH_URL;
-    const hostVersion = await resolveHostAppVersionAsync().catch(() => null);
-    const txt = await fetchUpdateTextAsync(withDaemonManifestCacheBust(ghUrl), 6000, null, allowLoopbackOrigin);
-    let resolved = null;
-    if (txt) {
-      try {
-        const parsed = JSON.parse(txt.replace(/^\uFEFF/, ''));
-        if (
-          parsed &&
-          typeof parsed === 'object' &&
-          (!parsed.name || String(parsed.name).trim() === UPDATE_MANIFEST_NAME) &&
-          typeof parsed.version === 'string' &&
-          parsed.version.trim()
-        ) {
-          const cleanVer = parsed.version.trim().replace(/^v/i, '');
-          const releaseUrl =
-            typeof parsed.fullReleaseUrl === 'string' && isAllowedOfficialReleasePageUrl(parsed.fullReleaseUrl, allowLoopbackOrigin)
-              ? parsed.fullReleaseUrl
-              : `${UPDATE_REPO_URL}/releases/tag/v${cleanVer}`;
-          resolved = {
-            source: 'github-release',
-            latestVersion: cleanVer,
-            minAntigravityVersion:
-              typeof parsed.minAntigravityVersion === 'string' && parsed.minAntigravityVersion.trim()
-                ? parsed.minAntigravityVersion.trim()
-                : null,
-            minNodeVersion:
-              typeof parsed.minNodeVersion === 'string' && parsed.minNodeVersion.trim()
-                ? parsed.minNodeVersion.trim()
-                : null,
-            changelog: Array.isArray(parsed.changelog) ? parsed.changelog.filter((s) => typeof s === 'string').slice(0, 6) : [],
-            bundleBytes: Number.isFinite(Number(parsed.coreUpdateBundle?.bytes)) ? Number(parsed.coreUpdateBundle.bytes) : null,
-            releaseUrl
-          };
-        }
-      } catch {}
-    }
-
-    const checkedAt = new Date().toISOString();
-    updateCheckState.checkedAt = checkedAt;
-    if (hostVersion) updateCheckState.hostAppVersion = hostVersion;
-    if (resolved) {
-      updateCheckState.source = resolved.source;
-      updateCheckState.latestVersion = resolved.latestVersion;
-      updateCheckState.minAntigravityVersion = resolved.minAntigravityVersion;
-      updateCheckState.minNodeVersion = resolved.minNodeVersion;
-      updateCheckState.changelog = resolved.changelog;
-      updateCheckState.bundleBytes = resolved.bundleBytes;
-      updateCheckState.releaseUrl = resolved.releaseUrl;
-      lastUpdateErrorAt = 0;
-    } else {
-      lastUpdateErrorAt = Date.now();
-    }
-
-    writeUpdateCacheAtomic({
-      checkedAt: updateCheckState.checkedAt,
-      source: updateCheckState.source,
-      latestVersion: updateCheckState.latestVersion,
-      minAntigravityVersion: updateCheckState.minAntigravityVersion,
-      minNodeVersion: updateCheckState.minNodeVersion,
-      hostAppVersion: updateCheckState.hostAppVersion,
-      dismissedVersion: updateCheckState.dismissedVersion,
-      changelog: updateCheckState.changelog,
-      bundleBytes: updateCheckState.bundleBytes,
-      releaseUrl: updateCheckState.releaseUrl
-    });
-    lastKnownUpdateDiskSig = computeUpdateDiskSig();
-    return Boolean(resolved);
-  } finally {
-    updateCheckInFlight = false;
-    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-  }
-}
-
-function readUpgradeLogTailSummary(logPath) {
-  try {
-    if (!fs.existsSync(logPath)) return '';
-    const raw = fs.readFileSync(logPath, 'utf8').trim();
-    if (!raw) return '';
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error.trim().slice(0, 180);
-    } catch {}
-    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    for (let i = lines.length - 1; i >= 0; i--) {
-      if (/error|fail|mismatch|rollback/i.test(lines[i])) return lines[i].slice(0, 180);
-    }
-    return (lines[lines.length - 1] || '').slice(0, 180);
-  } catch {
-    return '';
-  }
-}
-
-function isRunnableNodeBinary(filePath, platform = process.platform, fsApi = fs) {
-  if (typeof filePath !== 'string' || !filePath || /[\0\r\n]/.test(filePath)) return false;
-  try {
-    const st = fsApi.statSync(filePath, { throwIfNoEntry: false });
-    if (!st || !st.isFile()) return false;
-    if (typeof fsApi.accessSync === 'function') {
-      const xOk = fsApi.constants?.X_OK ?? fs.constants.X_OK;
-      fsApi.accessSync(filePath, xOk);
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function parseNvmVersionDirName(name) {
-  const m = String(name || '').match(/^v?(\d+)\.(\d+)\.(\d+)$/);
-  if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
-}
-
-function isSameHomebrewFormulaCandidate(candPath, brewPrefix, formula, platform = process.platform, fsApi = fs) {
-  if (!candPath || !brewPrefix || !formula || typeof fsApi?.realpathSync !== 'function') return false;
-  try {
-    const realCand = String(fsApi.realpathSync(candPath) || '');
-    if (!realCand) return false;
-    let realPrefix = String(brewPrefix || '');
-    try {
-      realPrefix = String(fsApi.realpathSync(brewPrefix) || brewPrefix);
-    } catch {}
-    const expectedPrefix = `${realPrefix.replace(/\/+$/, '')}/Cellar/${formula}/`;
-    if (platform === 'darwin') {
-      return realCand.slice(0, expectedPrefix.length).toLowerCase() === expectedPrefix.toLowerCase();
-    }
-    return realCand.startsWith(expectedPrefix);
-  } catch {
-    return false;
-  }
-}
-
-function resolveUpgradeNodeExecPath({
-  execPath = process.execPath,
-  platform = process.platform,
-  home = os.homedir(),
-  env = process.env,
-  fsApi = fs
-} = {}) {
-  if (env?.ANTIGRAVITY_NODE_PATH && isRunnableNodeBinary(env.ANTIGRAVITY_NODE_PATH, platform, fsApi)) {
-    return env.ANTIGRAVITY_NODE_PATH;
-  }
-
-  const pathMod = path.posix;
-  const envExtra = env?.AG_STABLE_NODE_CANDIDATES
-    ? String(env.AG_STABLE_NODE_CANDIDATES)
-        .split(':')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
-
-  let cellarBrewPrefix = '';
-  let cellarFormula = '';
-  const cellarCandidates = [];
-  const derivedManagerCandidates = [];
-  const normalizedExec = String(execPath || '');
-
-  const cellarMatch = normalizedExec.match(/^(.*)\/Cellar\/([^/]+)\/[^/]+\/bin\/(node)$/i);
-  if (cellarMatch) {
-    cellarBrewPrefix = cellarMatch[1];
-    cellarFormula = cellarMatch[2];
-    const binName = cellarMatch[3];
-    if (cellarFormula.toLowerCase() !== 'node') {
-      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'opt', cellarFormula, 'bin', binName));
-      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'bin', binName));
-    } else {
-      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'bin', binName));
-      cellarCandidates.push(pathMod.join(cellarBrewPrefix, 'opt', cellarFormula, 'bin', binName));
-    }
-  }
-
-  const fnmMatch = normalizedExec.match(/^(.*\/\.?fnm)\/node-versions\/[^/]+\/installation\/bin\/(node)$/i);
-  if (fnmMatch) {
-    derivedManagerCandidates.push(pathMod.join(fnmMatch[1], 'aliases', 'default', 'bin', fnmMatch[2]));
-  }
-
-  const nvmMatch = normalizedExec.match(/^(.*\/\.nvm)\/versions\/node\/[^/]+\/bin\/(node)$/i);
-  if (nvmMatch) {
-    const nvmDir = nvmMatch[1];
-    const binName = nvmMatch[2];
-    derivedManagerCandidates.push(pathMod.join(nvmDir, 'current', 'bin', binName));
-    try {
-      const versionsDir = pathMod.join(nvmDir, 'versions', 'node');
-      if (typeof fsApi.readdirSync === 'function') {
-        const versions = fsApi
-          .readdirSync(versionsDir)
-          .map((entry) => ({ entry, parsed: parseNvmVersionDirName(entry) }))
-          .filter((item) => item.parsed)
-          .sort((a, b) => {
-            for (let i = 0; i < 3; i++) {
-              if (b.parsed[i] !== a.parsed[i]) return b.parsed[i] - a.parsed[i];
-            }
-            return 0;
-          });
-        for (const item of versions) {
-          derivedManagerCandidates.push(pathMod.join(versionsDir, item.entry, 'bin', binName));
-        }
-      }
-    } catch {}
-  }
-
-  const miseMatch = normalizedExec.match(/^(.*\/mise)\/installs\/node\/[^/]+\/bin\/(node)$/i);
-  if (miseMatch) {
-    derivedManagerCandidates.push(pathMod.join(miseMatch[1], 'shims', miseMatch[2]));
-  }
-
-  const asdfMatch = normalizedExec.match(/^(.*\/\.asdf)\/installs\/nodejs\/[^/]+\/bin\/(node)$/i);
-  if (asdfMatch) {
-    derivedManagerCandidates.push(pathMod.join(asdfMatch[1], 'shims', asdfMatch[2]));
-  }
-
-  const voltaMatch = normalizedExec.match(/^(.*)\/tools\/image\/node\/[^/]+\/bin\/(node)$/i);
-  if (voltaMatch) {
-    derivedManagerCandidates.push(pathMod.join(voltaMatch[1], 'bin', voltaMatch[2]));
-  }
-
-  const verifiedCellarCandidates = [];
-  if (cellarCandidates.length > 0) {
-    for (const cand of envExtra) {
-      if (isRunnableNodeBinary(cand, platform, fsApi)) return cand;
-    }
-    for (const cand of cellarCandidates) {
-      if (
-        isRunnableNodeBinary(cand, platform, fsApi) &&
-        isSameHomebrewFormulaCandidate(cand, cellarBrewPrefix, cellarFormula, platform, fsApi)
-      ) {
-        verifiedCellarCandidates.push(cand);
-        return cand;
-      }
-    }
-  }
-
-  if (isRunnableNodeBinary(execPath, platform, fsApi)) {
-    return execPath;
-  }
-
-  const pathCandidates = String(env?.PATH || '')
-    .split(':')
-    .map((dir) => dir.trim().replace(/^"+|"+$/g, ''))
-    .filter(Boolean)
-    .map((dir) => pathMod.join(dir, 'node'));
-
-  const staticCandidates = [
-    '/opt/homebrew/bin/node',
-    '/usr/local/bin/node',
-    '/opt/homebrew/opt/node/bin/node',
-    '/usr/local/opt/node/bin/node',
-    '/opt/homebrew/opt/node@24/bin/node',
-    '/opt/homebrew/opt/node@22/bin/node',
-    pathMod.join(home, 'Library', 'Application Support', 'fnm', 'aliases', 'default', 'bin', 'node'),
-    pathMod.join(home, '.local', 'share', 'fnm', 'aliases', 'default', 'bin', 'node'),
-    pathMod.join(home, '.volta', 'bin', 'node')
-  ];
-
-  const seen = new Set();
-  for (const cand of [...envExtra, ...verifiedCellarCandidates, ...derivedManagerCandidates, ...pathCandidates, ...staticCandidates]) {
-    if (!cand || seen.has(cand)) continue;
-    seen.add(cand);
-    if (isRunnableNodeBinary(cand, platform, fsApi)) {
-      return cand;
-    }
-  }
-
-  return execPath;
-}
-
-function triggerInPlaceHotUpgradeAsync({ mode = 'remote' } = {}) {
-  if (SAFE_MODE || RUN_ONCE || daemonExiting) return false;
-  if (activeConfig?.modules?.updateCheck === false) return false;
-  if (updateUpgradeInFlight || readActiveUpgradeLock().active) return false;
-  if (typeof spawn !== 'function') return false;
-
-  const now = Date.now();
-  if (now - lastUpgradeTriggerAt < UPDATE_UPGRADE_COOLDOWN_MS) return false;
-
-  const statusNow = getPublicUpdateStatus();
-  let localSourceDir = null;
-  if (mode === 'local') {
-    const localState = inspectLocalSourceRepoState({ force: true });
-    if (!localState.available || !localState.sourceDir) {
-      lastUpgradeError = 'Local source repo has no pending changes';
-      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-      return false;
-    }
-    localSourceDir = localState.sourceDir;
-  } else {
-    if (statusNow.incompatibleHost && statusNow.minAntigravityVersion) {
-      lastUpgradeError = `Antigravity >= ${statusNow.minAntigravityVersion} required (current: ${statusNow.hostAppVersion || 'unknown'})`;
-      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-      return false;
-    }
-    if (statusNow.incompatibleNode && statusNow.minNodeVersion) {
-      lastUpgradeError = `Node.js >= ${statusNow.minNodeVersion} required (current: ${process.versions.node})`;
-      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-      return false;
-    }
-  }
-
-  const installScript = path.join(ROOT_DIR, 'install.mjs');
-  if (!fs.existsSync(installScript)) {
-    lastUpgradeError = 'Missing install.mjs';
-    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-    return false;
-  }
-
-  lastUpgradeTriggerAt = now;
-  updateUpgradeInFlight = true;
-  updateUpgradingSource = mode === 'local' ? 'local-repo' : 'github-release';
-  lastUpgradeError = '';
-  broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-
-  let logFd = null;
-  try {
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
-    logFd = fs.openSync(UPDATE_UPGRADE_LOG_FILE, 'w');
-  } catch {
-    logFd = null;
-  }
-
-  const nodeBin = resolveUpgradeNodeExecPath();
-  if (nodeBin !== process.execPath) {
-    try {
-      logDaemonEvent(`[Update] Resolved hot-upgrade Node runtime ${nodeBin} (process.execPath=${process.execPath})`);
-    } catch {}
-  }
-  const upgradeArgs = [installScript, 'upgrade', '--target-dir', ROOT_DIR];
-  if (mode === 'local' && localSourceDir) {
-    upgradeArgs.push('--from-local', localSourceDir);
-  }
-
-  let child = null;
-  try {
-    child = spawn(nodeBin, upgradeArgs, {
-      cwd: ROOT_DIR,
-      detached: true,
-      stdio: logFd !== null ? ['ignore', logFd, logFd] : 'ignore'
-    });
-    if (logFd !== null) {
-      try {
-        fs.closeSync(logFd);
-      } catch {}
-      logFd = null;
-    }
-    child.unref();
-  } catch (err) {
-    if (logFd !== null) {
-      try {
-        fs.closeSync(logFd);
-      } catch {}
-    }
-    updateUpgradeInFlight = false;
-    updateUpgradingSource = '';
-    lastUpgradeError = String(err?.message || err || 'Failed to spawn upgrader').slice(0, 140);
-    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-    return false;
-  }
-
-  let settled = false;
-  const finishUpgrade = (code, timedOut = false) => {
-    if (settled) return;
-    settled = true;
-    if (updateUpgradeWatchdog && typeof clearTimeout === 'function') {
-      clearTimeout(updateUpgradeWatchdog);
-      updateUpgradeWatchdog = null;
-    }
-    updateUpgradeInFlight = false;
-    updateUpgradingSource = '';
-    syncUpdateDiskStateIfChanged();
-    inspectLocalSourceRepoState({ force: true });
-    if (timedOut) {
-      lastUpgradeError = 'Hot upgrade timed out after 180s';
-    } else if (code !== 0) {
-      const lastRes = readJsonSafe(UPDATE_LAST_RESULT_FILE, null);
-      lastUpgradeError =
-        (lastRes && lastRes.ok === false && lastRes.error) ||
-        readUpgradeLogTailSummary(UPDATE_UPGRADE_LOG_FILE) ||
-        `Upgrade exited with code ${code}`;
-    } else {
-      lastUpgradeError = '';
-    }
-    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-  };
-
-  child.on('exit', (code) => finishUpgrade(code ?? 1, false));
-  child.on('error', () => finishUpgrade(1, false));
-  if (typeof setTimeout === 'function') {
-    updateUpgradeWatchdog = setTimeout(() => {
-      try {
-        if (child?.pid) process.kill(child.pid, 'SIGTERM');
-      } catch {}
-      finishUpgrade(1, true);
-    }, UPDATE_UPGRADE_TIMEOUT_MS);
-    updateUpgradeWatchdog.unref?.();
-  }
-  return true;
-}
-
-function handleUpdateActionFromUi(rawPayload) {
-  if (SAFE_MODE || RUN_ONCE || activeConfig?.modules?.updateCheck === false) return;
-  let req = {};
-  try {
-    req = JSON.parse(String(rawPayload || '{}'));
-  } catch {
-    return;
-  }
-  const action = String(req?.action || '').trim();
-  if (action === 'check') {
-    void checkForPatchUpdateAsync({ force: true });
-    return;
-  }
-  if (action === 'upgrade') {
-    triggerInPlaceHotUpgradeAsync({ mode: 'remote' });
-    return;
-  }
-  if (action === 'upgradeLocal') {
-    triggerInPlaceHotUpgradeAsync({ mode: 'local' });
-    return;
-  }
-  if (action === 'dismiss') {
-    if (updateCheckInFlight || updateUpgradeInFlight) return;
-    const ver = String(req?.version || updateCheckState.latestVersion || '').trim().replace(/^v/i, '');
-    if (ver) {
-      updateCheckState.dismissedVersion = ver;
-      writeUpdateCacheAtomic(Object.assign({}, readJsonSafe(UPDATE_CACHE_FILE, {}), { dismissedVersion: ver }));
-      lastKnownUpdateDiskSig = computeUpdateDiskSig();
-      broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-    }
-    return;
-  }
-  if (action === 'clearDismiss') {
-    updateCheckState.dismissedVersion = null;
-    writeUpdateCacheAtomic(Object.assign({}, readJsonSafe(UPDATE_CACHE_FILE, {}), { dismissedVersion: null }));
-    lastKnownUpdateDiskSig = computeUpdateDiskSig();
-    broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-    return;
-  }
-  if (action === 'openRelease') {
-    const loopbackCfg = readActiveDaemonLoopbackUpdateConfig();
-    const targetUrl = String(req?.url || updateCheckState.releaseUrl || UPDATE_OFFICIAL_GH_LATEST_URL).trim();
-    if (!isAllowedOfficialReleasePageUrl(targetUrl, loopbackCfg?.origin || null)) return;
-    if (typeof execFile === 'function') {
-      const cleanEnv = Object.assign({}, process.env);
-      delete cleanEnv.ELECTRON_RUN_AS_NODE;
-      execFile('/usr/bin/open', [targetUrl], { env: cleanEnv, timeout: 4000 }, () => {});
-    }
-  }
-}
-
-const BROWSER_PREVIEW_EXT_WHITELIST_RE = /^\.(html?|pdf|svg)$/i;
-const EXTERNAL_EDITOR_PROBE_TTL_MS = 300000;
-const EXTERNAL_EDITORS_CACHE_FILE = path.join(CACHE_DIR, 'external-editors.json');
-let lastOpenExternalActionAt = 0;
-let cachedExternalEditors = {
-  probedAt: 0,
-  sig: '',
-  publicList: [],
-  byId: new Map()
-};
-
-const EXTERNAL_EDITOR_SPECS = [
-  {
-    id: 'vscode',
-    label: 'VS Code',
-    scheme: 'vscode',
-    family: 'vscode',
-    macApps: ['/Applications/Visual Studio Code.app', '~/Applications/Visual Studio Code.app'],
-    macCliRel: 'Contents/Resources/app/bin/code'
-  },
-  {
-    id: 'vscode-insiders',
-    label: 'VS Code Insiders',
-    scheme: 'vscode-insiders',
-    family: 'vscode',
-    macApps: ['/Applications/Visual Studio Code - Insiders.app', '~/Applications/Visual Studio Code - Insiders.app'],
-    macCliRel: 'Contents/Resources/app/bin/code-insiders'
-  },
-  {
-    id: 'cursor',
-    label: 'Cursor',
-    scheme: 'cursor',
-    family: 'vscode',
-    macApps: ['/Applications/Cursor.app', '~/Applications/Cursor.app'],
-    macCliRel: 'Contents/Resources/app/bin/cursor'
-  },
-  {
-    id: 'windsurf',
-    label: 'Windsurf',
-    scheme: 'windsurf',
-    family: 'vscode',
-    macApps: ['/Applications/Windsurf.app', '~/Applications/Windsurf.app'],
-    macCliRel: 'Contents/Resources/app/bin/windsurf'
-  },
-  {
-    id: 'zed',
-    label: 'Zed',
-    scheme: 'zed',
-    family: 'zed',
-    macApps: ['/Applications/Zed.app', '~/Applications/Zed.app'],
-    macCliRel: 'Contents/MacOS/cli'
-  },
-  {
-    id: 'idea',
-    label: 'IntelliJ IDEA',
-    scheme: 'jetbrains',
-    family: 'jetbrains',
-    macApps: [
-      '/Applications/IntelliJ IDEA.app',
-      '/Applications/IntelliJ IDEA CE.app',
-      '~/Applications/IntelliJ IDEA.app',
-      '~/Applications/IntelliJ IDEA CE.app'
-    ],
-    macCliRel: 'Contents/MacOS/idea'
-  },
-  {
-    id: 'pycharm',
-    label: 'PyCharm',
-    scheme: 'jetbrains',
-    family: 'jetbrains',
-    macApps: [
-      '/Applications/PyCharm.app',
-      '/Applications/PyCharm CE.app',
-      '~/Applications/PyCharm.app',
-      '~/Applications/PyCharm CE.app'
-    ],
-    macCliRel: 'Contents/MacOS/pycharm'
-  },
-  {
-    id: 'webstorm',
-    label: 'WebStorm',
-    scheme: 'jetbrains',
-    family: 'jetbrains',
-    macApps: ['/Applications/WebStorm.app', '~/Applications/WebStorm.app'],
-    macCliRel: 'Contents/MacOS/webstorm'
-  },
-  {
-    id: 'goland',
-    label: 'GoLand',
-    scheme: 'jetbrains',
-    family: 'jetbrains',
-    macApps: ['/Applications/GoLand.app', '~/Applications/GoLand.app'],
-    macCliRel: 'Contents/MacOS/goland'
-  },
-  {
-    id: 'clion',
-    label: 'CLion',
-    scheme: 'jetbrains',
-    family: 'jetbrains',
-    macApps: ['/Applications/CLion.app', '~/Applications/CLion.app'],
-    macCliRel: 'Contents/MacOS/clion'
-  },
-  {
-    id: 'rustrover',
-    label: 'RustRover',
-    scheme: 'jetbrains',
-    family: 'jetbrains',
-    macApps: ['/Applications/RustRover.app', '~/Applications/RustRover.app'],
-    macCliRel: 'Contents/MacOS/rustrover'
-  },
-  {
-    id: 'sublimetext',
-    label: 'Sublime Text',
-    scheme: '',
-    family: 'sublime',
-    macApps: ['/Applications/Sublime Text.app', '~/Applications/Sublime Text.app'],
-    macCliRel: 'Contents/SharedSupport/bin/subl'
-  }
-];
-const EXTERNAL_EDITOR_SPEC_MAP = new Map(EXTERNAL_EDITOR_SPECS.map((s) => [s.id, s]));
-
-function isExistingRegularFile(filePath) {
-  try {
-    return Boolean(filePath && fs.statSync(filePath, { throwIfNoEntry: false })?.isFile());
-  } catch {
-    return false;
-  }
-}
-
-function isValidMacEditorEntryOnDisk(spec, execPath, isMacApp = false) {
-  if (!spec || typeof execPath !== 'string' || !execPath || /[\0\r\n]/.test(execPath) || !path.isAbsolute(execPath)) {
-    return false;
-  }
-  if (isMacApp) {
-    try {
-      return fs.existsSync(execPath);
-    } catch {
-      return false;
-    }
-  }
-  return isExistingRegularFile(execPath);
-}
-
-function applyExternalEditorsEntries(entries, probedAt = Date.now()) {
-  const byId = new Map();
-  const publicList = [];
-  for (const entry of entries) {
-    byId.set(entry.id, entry);
-    publicList.push({
-      id: entry.id,
-      label: entry.label,
-      scheme: entry.scheme
-    });
-  }
-  cachedExternalEditors = {
-    probedAt,
-    sig: entries.map((e) => `${e.id}:${e.execPath}`).join('|'),
-    publicList,
-    byId
-  };
-  return cachedExternalEditors;
-}
-
-function loadExternalEditorsDiskCache(now = Date.now()) {
-  if (SAFE_MODE) return null;
-  try {
-    const raw = readJsonSafe(EXTERNAL_EDITORS_CACHE_FILE, null);
-    if (!raw || typeof raw !== 'object' || raw.v !== 1 || raw.platform !== 'darwin') return null;
-    const probedAt = Number(raw.probedAt);
-    if (!Number.isFinite(probedAt) || probedAt <= 0 || now - probedAt >= EXTERNAL_EDITOR_PROBE_TTL_MS) {
-      return null;
-    }
-    if (!Array.isArray(raw.entries)) return null;
-    const validEntries = [];
-    for (const item of raw.entries) {
-      if (!item || typeof item !== 'object') continue;
-      const spec = EXTERNAL_EDITOR_SPEC_MAP.get(String(item.id || ''));
-      const execPath = typeof item.execPath === 'string' ? item.execPath : '';
-      const isMacApp = Boolean(item.isMacApp);
-      if (!spec || !isValidMacEditorEntryOnDisk(spec, execPath, isMacApp)) continue;
-      validEntries.push({
-        id: spec.id,
-        label: spec.label,
-        scheme: spec.scheme,
-        family: spec.family,
-        execPath,
-        isMacApp
-      });
-    }
-    return applyExternalEditorsEntries(validEntries, probedAt);
-  } catch {
-    return null;
-  }
-}
-
-function saveExternalEditorsDiskCache(state) {
-  if (SAFE_MODE || !state || !state.byId) return;
-  const tmpPath = `${EXTERNAL_EDITORS_CACHE_FILE}.tmp-${process.pid}-${Date.now()}`;
-  try {
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
-    const payload = {
-      v: 1,
-      platform: 'darwin',
-      probedAt: state.probedAt,
-      entries: Array.from(state.byId.values()).map((e) => ({
-        id: e.id,
-        execPath: e.execPath,
-        isMacApp: Boolean(e.isMacApp)
-      }))
-    };
-    fs.writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-    fs.renameSync(tmpPath, EXTERNAL_EDITORS_CACHE_FILE);
-  } catch {
-    try {
-      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-    } catch {}
-  }
-}
-
-function pruneMissingCachedExternalEditors() {
-  if (cachedExternalEditors.probedAt <= 0) return cachedExternalEditors;
-  let changed = false;
-  const kept = [];
-  for (const [id, entry] of cachedExternalEditors.byId.entries()) {
-    const spec = EXTERNAL_EDITOR_SPEC_MAP.get(id);
-    if (isValidMacEditorEntryOnDisk(spec, entry.execPath, entry.isMacApp)) {
-      kept.push(entry);
-    } else {
-      changed = true;
-    }
-  }
-  return changed ? applyExternalEditorsEntries(kept, cachedExternalEditors.probedAt) : cachedExternalEditors;
-}
-
-function detectInstalledExternalEditors(opts = {}) {
-  const force = Boolean(opts && opts.force);
-  const now = Date.now();
-  if (!force && cachedExternalEditors.probedAt > 0 && now - cachedExternalEditors.probedAt < EXTERNAL_EDITOR_PROBE_TTL_MS) {
-    return pruneMissingCachedExternalEditors();
-  }
-  if (!force) {
-    const diskHit = loadExternalEditorsDiskCache(now);
-    if (diskHit) return diskHit;
-  }
-  const home = os.homedir();
-  const entries = [];
-  for (const spec of EXTERNAL_EDITOR_SPECS) {
-    let resolvedPath = '';
-    let isMacApp = false;
-    for (const rawApp of spec.macApps || []) {
-      const appPath = rawApp.startsWith('~/') ? path.join(home, rawApp.slice(2)) : rawApp;
-      if (!fs.existsSync(appPath)) continue;
-      if (spec.macCliRel) {
-        const cliPath = path.join(appPath, spec.macCliRel);
-        if (isExistingRegularFile(cliPath)) {
-          resolvedPath = cliPath;
-          isMacApp = false;
-          break;
-        }
-      }
-      resolvedPath = appPath;
-      isMacApp = true;
-      break;
-    }
-    if (resolvedPath) {
-      entries.push({
-        id: spec.id,
-        label: spec.label,
-        scheme: spec.scheme,
-        family: spec.family,
-        execPath: resolvedPath,
-        isMacApp
-      });
-    }
-  }
-  const next = applyExternalEditorsEntries(entries, now);
-  saveExternalEditorsDiskCache(next);
-  return next;
-}
-
 function readHostThemeMode() {
   const fileSig = getFileMtimeSig(HOST_CONFIG_PATH);
   if (fileSig === cachedHostCfgFileSig) {
@@ -1672,578 +427,6 @@ function readHostThemeMode() {
     cachedHostThemeMode = null;
   }
   return cachedHostThemeMode;
-}
-
-// ============================================================================
-// 2.45 Amark 插件按需零耦合联动探针（未安装 Amark 时 0 监听、0 界面痕迹、0 性能开销）
-// ============================================================================
-let cachedAmarkPluginState = { sig: '', installed: false, pluginDataDirs: [] };
-const amarkFocusWatchers = new Map();
-const amarkThemeBridgeCapsDirs = new Set();
-let lastObservedAmarkHostThemeMode = null;
-let lastAmarkHostThemeStateSig = '';
-let lastDispatchedAmarkCid = '';
-let lastDispatchedAmarkAt = 0;
-let lastDispatchedCreateReqId = '';
-let lastDispatchedCreateReqAt = 0;
-
-function buildAmarkHostThemeStateSnapshot({ mode = null } = {}) {
-  const cfg = typeof activeConfig !== 'undefined' && activeConfig ? activeConfig : null;
-  const hostMode = typeof cachedHostThemeMode !== 'undefined' ? cachedHostThemeMode : null;
-  const themeEnabled = cfg ? cfg.enabled !== false && cfg.modules?.theme !== false : true;
-  const resolvedMode =
-    mode === 'dark' || mode === 'light'
-      ? mode
-      : lastObservedAmarkHostThemeMode === 'dark' || lastObservedAmarkHostThemeMode === 'light'
-        ? lastObservedAmarkHostThemeMode
-        : hostMode === 'dark' || hostMode === 'light'
-          ? hostMode
-          : null;
-  const lightPreset = themeEnabled ? 'parchment' : 'native';
-  const darkPreset = themeEnabled ? 'slate-dark' : 'native';
-  const activePreset = resolvedMode === 'dark' ? darkPreset : lightPreset;
-  return {
-    schema: 1,
-    bridge: 'antigravity-parchment-theme',
-    enabled: themeEnabled,
-    mode: resolvedMode,
-    lightPreset,
-    darkPreset,
-    activePreset,
-    pid: process.pid,
-    updatedAt: new Date().toISOString()
-  };
-}
-
-function writeAmarkHostThemeStateFile(focusDir, snap) {
-  const statePath = path.join(focusDir, '_host_theme_state.json');
-  const payload = JSON.stringify(snap, null, 2);
-  const tmpPath = `${statePath}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmpPath, payload, 'utf8');
-    try {
-      fs.renameSync(tmpPath, statePath);
-    } catch {
-      fs.writeFileSync(statePath, payload, 'utf8');
-      try {
-        fs.unlinkSync(tmpPath);
-      } catch {}
-    }
-  } catch {
-    try {
-      fs.unlinkSync(tmpPath);
-    } catch {}
-  }
-}
-
-function syncAmarkHostThemeState({ mode = null, force = false } = {}) {
-  if (mode === 'dark' || mode === 'light') {
-    lastObservedAmarkHostThemeMode = mode;
-  }
-  if (amarkThemeBridgeCapsDirs.size === 0) return;
-  const snap = buildAmarkHostThemeStateSnapshot({ mode });
-  const sig = `${snap.enabled ? 1 : 0}|${snap.mode || ''}|${snap.lightPreset}|${snap.darkPreset}|${snap.activePreset}`;
-  if (!force && sig === lastAmarkHostThemeStateSig) return;
-  lastAmarkHostThemeStateSig = sig;
-  for (const fDir of Array.from(amarkThemeBridgeCapsDirs)) {
-    writeAmarkHostThemeStateFile(fDir, snap);
-  }
-}
-
-function writeAmarkThemeBridgeCaps(focusDir) {
-  const capsPath = path.join(focusDir, '_theme_bridge_caps.json');
-  const payload = JSON.stringify(
-    {
-      bridge: 'chuanban-antigravity-theme',
-      version: 3,
-      createConversation: true,
-      navigateConversation: true,
-      openAuxPane: true,
-      themeSync: true,
-      pid: process.pid,
-      updatedAt: new Date().toISOString()
-    },
-    null,
-    2
-  );
-  const tmpPath = `${capsPath}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmpPath, payload, 'utf8');
-    try {
-      fs.renameSync(tmpPath, capsPath);
-    } catch {
-      fs.writeFileSync(capsPath, payload, 'utf8');
-      try {
-        fs.unlinkSync(tmpPath);
-      } catch {}
-    }
-    amarkThemeBridgeCapsDirs.add(focusDir);
-    writeAmarkHostThemeStateFile(focusDir, buildAmarkHostThemeStateSnapshot());
-  } catch {
-    try {
-      fs.unlinkSync(tmpPath);
-    } catch {}
-  }
-}
-
-function removeAmarkThemeBridgeCaps(focusDir) {
-  amarkThemeBridgeCapsDirs.delete(focusDir);
-  for (const fname of ['_theme_bridge_caps.json', '_host_theme_state.json']) {
-    const fp = path.join(focusDir, fname);
-    try {
-      if (fs.existsSync(fp)) {
-        fs.unlinkSync(fp);
-      }
-    } catch {}
-  }
-  if (amarkThemeBridgeCapsDirs.size === 0) {
-    lastAmarkHostThemeStateSig = '';
-  }
-}
-
-function getCandidateAmarkFocusDirs() {
-  const home = os.homedir();
-  return [
-    path.join(home, '.gemini', 'antigravity', 'plugin_data', 'amark', 'focus'),
-    path.join(home, '.gemini', 'antigravity-insiders', 'plugin_data', 'amark', 'focus')
-  ];
-}
-
-function clearAllAmarkThemeBridgeCaps() {
-  const dirs = new Set([...amarkThemeBridgeCapsDirs, ...getCandidateAmarkFocusDirs()]);
-  for (const fDir of dirs) {
-    removeAmarkThemeBridgeCaps(fDir);
-  }
-}
-
-function broadcastAmarkConversationNav(conversationId, workspaceRoot = '', openAuxPane = false) {
-  const cid = String(conversationId || '').trim();
-  if (!/^[A-Za-z0-9._-]{6,128}$/.test(cid)) return;
-  const now = Date.now();
-  if (cid === lastDispatchedAmarkCid && now - lastDispatchedAmarkAt < 2000) return;
-  lastDispatchedAmarkCid = cid;
-  lastDispatchedAmarkAt = now;
-  const wsName = workspaceRoot
-    ? path.basename(String(workspaceRoot).replace(/[\\/]+$/, ''))
-    : '';
-  const pageEntries = [];
-  for (const [, entry] of attachedTargets.entries()) {
-    if (entry?.hostConfirmed && entry.type === 'page' && entry.send) {
-      pageEntries.push(entry);
-    }
-  }
-  if (pageEntries.length === 0) return;
-  const navOpts = JSON.stringify({
-    workspaceName: wsName,
-    multiWindow: pageEntries.length > 1,
-    openAuxPane: Boolean(openAuxPane)
-  });
-  const expr = `if (typeof window.__ag_navigate_to_conversation === 'function') { window.__ag_navigate_to_conversation(${JSON.stringify(cid)}, ${navOpts}); }`;
-  const tasks = pageEntries.map((entry) =>
-    entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {})
-  );
-  void Promise.allSettled(tasks);
-}
-
-function broadcastAmarkCreateConversation(req) {
-  if (!req || typeof req !== 'object') return;
-  const requestId = String(req.requestId || '').trim() || `req-${Date.now()}`;
-  const now = Date.now();
-  if (requestId === lastDispatchedCreateReqId && now - lastDispatchedCreateReqAt < 3000) return;
-  lastDispatchedCreateReqId = requestId;
-  lastDispatchedCreateReqAt = now;
-
-  const workspaceRoot = String(req.workspaceRoot || '').trim();
-  const wsName =
-    String(req.workspaceName || '').trim() ||
-    (workspaceRoot ? path.basename(workspaceRoot.replace(/[\\/]+$/, '')) : '');
-  const prompt = typeof req.prompt === 'string' ? req.prompt.slice(0, 32000) : '';
-  const autoSubmit = req.autoSubmit !== false;
-  const openAuxPane = req.openAuxPane !== false;
-
-  const pageEntries = [];
-  for (const [, entry] of attachedTargets.entries()) {
-    if (entry?.hostConfirmed && entry.type === 'page' && entry.send) {
-      pageEntries.push(entry);
-    }
-  }
-  if (pageEntries.length === 0) return;
-
-  const payloadJson = JSON.stringify({
-    requestId,
-    workspaceName: wsName,
-    prompt,
-    autoSubmit,
-    openAuxPane
-  });
-  const optsJson = JSON.stringify({
-    workspaceName: wsName,
-    multiWindow: pageEntries.length > 1
-  });
-  const expr = `if (typeof window.__ag_amark_create_conversation === 'function') { window.__ag_amark_create_conversation(${payloadJson}, ${optsJson}); }`;
-  const tasks = pageEntries.map((entry) =>
-    entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {})
-  );
-  void Promise.allSettled(tasks);
-}
-
-function consumeAmarkActivatedChatSignal(focusDir) {
-  const sigPath = path.join(focusDir, '_activated_chat.json');
-  try {
-    if (!fs.existsSync(sigPath)) return;
-    const raw = fs.readFileSync(sigPath, 'utf8');
-    try {
-      fs.unlinkSync(sigPath);
-    } catch {}
-    const rec = raw ? JSON.parse(raw) : null;
-    if (!rec || typeof rec !== 'object') return;
-    const ageMs = rec.createdAt ? Date.now() - Date.parse(rec.createdAt) : Infinity;
-    if (ageMs >= -2000 && ageMs <= 12000 && rec.conversationId) {
-      broadcastAmarkConversationNav(
-        rec.conversationId,
-        rec.workspaceRoot || '',
-        Boolean(rec.openAuxPane)
-      );
-    }
-  } catch {}
-}
-
-function consumeAmarkCreateChatSignal(focusDir) {
-  const sigPath = path.join(focusDir, '_create_chat_request.json');
-  try {
-    if (!fs.existsSync(sigPath)) return;
-    const raw = fs.readFileSync(sigPath, 'utf8');
-    try {
-      fs.unlinkSync(sigPath);
-    } catch {}
-    const rec = raw ? JSON.parse(raw) : null;
-    if (!rec || typeof rec !== 'object') return;
-    const ageMs = rec.createdAt ? Date.now() - Date.parse(rec.createdAt) : Infinity;
-    if (ageMs >= -2000 && ageMs <= 15000) {
-      broadcastAmarkCreateConversation(rec);
-    }
-  } catch {}
-}
-
-function syncAmarkFocusWatchers(pluginDataDirs) {
-  const desiredFocusDirs = new Set();
-  for (const baseDir of pluginDataDirs) {
-    const fDir = path.join(baseDir, 'focus');
-    try {
-      if (fs.existsSync(fDir) && fs.statSync(fDir).isDirectory()) {
-        desiredFocusDirs.add(fDir);
-      }
-    } catch {}
-  }
-  for (const [fDir, watcher] of amarkFocusWatchers.entries()) {
-    if (!desiredFocusDirs.has(fDir)) {
-      try {
-        watcher.close();
-      } catch {}
-      amarkFocusWatchers.delete(fDir);
-      removeAmarkThemeBridgeCaps(fDir);
-    }
-  }
-  for (const fDir of Array.from(amarkThemeBridgeCapsDirs)) {
-    if (!desiredFocusDirs.has(fDir)) {
-      removeAmarkThemeBridgeCaps(fDir);
-    }
-  }
-  for (const fDir of desiredFocusDirs) {
-    if (!amarkThemeBridgeCapsDirs.has(fDir)) {
-      writeAmarkThemeBridgeCaps(fDir);
-    }
-    consumeAmarkActivatedChatSignal(fDir);
-    consumeAmarkCreateChatSignal(fDir);
-    if (amarkFocusWatchers.has(fDir)) continue;
-    try {
-      const w = fs.watch(fDir, (_evt, fname) => {
-        if (!fname || fname === '_activated_chat.json') {
-          consumeAmarkActivatedChatSignal(fDir);
-        }
-        if (!fname || fname === '_create_chat_request.json') {
-          consumeAmarkCreateChatSignal(fDir);
-        }
-      });
-      w.on?.('error', () => {
-        try {
-          w.close();
-        } catch {}
-        amarkFocusWatchers.delete(fDir);
-      });
-      w.unref?.();
-      amarkFocusWatchers.set(fDir, w);
-    } catch {}
-  }
-}
-
-function getAmarkPluginBundleState() {
-  const home = os.homedir();
-  const pluginManifest = path.join(home, '.gemini', 'config', 'plugins', 'amark', 'plugin.json');
-  const userCfgPath = path.join(USER_DIR, 'config.json');
-  const mSig = getFileMtimeSig(pluginManifest);
-  const cSig = getFileMtimeSig(HOST_CONFIG_PATH);
-  const uSig = getFileMtimeSig(userCfgPath);
-  const cleanupFlag = typeof FORCE_CLEANUP !== 'undefined' && FORCE_CLEANUP ? '1' : '0';
-  const sig = `${mSig}|${cSig}|${uSig}|${cleanupFlag}`;
-  if (sig === cachedAmarkPluginState.sig) {
-    if (!RUN_ONCE && !SAFE_MODE && cachedAmarkPluginState.installed) {
-      syncAmarkFocusWatchers(cachedAmarkPluginState.pluginDataDirs);
-    }
-    return cachedAmarkPluginState;
-  }
-  if (cleanupFlag === '1' || mSig === '0:0') {
-    cachedAmarkPluginState = { sig, installed: false, pluginDataDirs: [] };
-    syncAmarkFocusWatchers([]);
-    if (!SAFE_MODE) {
-      clearAllAmarkThemeBridgeCaps();
-    }
-    return cachedAmarkPluginState;
-  }
-  let enabled = true;
-  try {
-    const hostCfg = readJsonSafe(HOST_CONFIG_PATH, {});
-    if (hostCfg?.plugins?.amark?.enabled === false) {
-      enabled = false;
-    }
-    const userCfg = readJsonSafe(userCfgPath, {});
-    if (userCfg?.enabled === false) {
-      enabled = false;
-    }
-  } catch {}
-  const pluginDataDirs = enabled
-    ? [
-        path.join(home, '.gemini', 'antigravity', 'plugin_data', 'amark'),
-        path.join(home, '.gemini', 'antigravity-insiders', 'plugin_data', 'amark')
-      ]
-    : [];
-  cachedAmarkPluginState = { sig, installed: enabled, pluginDataDirs };
-  if (!enabled && !SAFE_MODE) {
-    syncAmarkFocusWatchers([]);
-    clearAllAmarkThemeBridgeCaps();
-  } else if (!RUN_ONCE && !SAFE_MODE) {
-    syncAmarkFocusWatchers(pluginDataDirs);
-  }
-  return cachedAmarkPluginState;
-}
-
-function preloadSafeFileInAmark(rawPayload) {
-  if (typeof rawPayload !== 'string' || rawPayload.length > 4608) {
-    return { ok: false, reason: 'invalid_payload' };
-  }
-  let req;
-  try {
-    req = JSON.parse(rawPayload);
-  } catch {
-    return { ok: false, reason: 'invalid_json' };
-  }
-  const amarkState = getAmarkPluginBundleState();
-  if (!amarkState.installed) {
-    return { ok: false, reason: 'amark_not_installed' };
-  }
-  const fileRes = resolveSafeLocalFileFromUrl(req?.fileUrl);
-  if (!fileRes.ok) return fileRes;
-  if (!/\.(?:md|markdown|mdown|mkd|mdx|txt)$/i.test(fileRes.realPath)) {
-    return { ok: false, reason: 'unsupported_extension' };
-  }
-  const rawCid = String(req?.conversationId || '').trim();
-  const validCid = /^[A-Za-z0-9._-]{1,128}$/.test(rawCid) ? rawCid : '';
-  const targetSids = validCid && validCid !== 'default' ? [validCid, 'default'] : ['default'];
-  const payloadStr = JSON.stringify({
-    filePath: fileRes.realPath,
-    forceReplace: true
-  });
-  let wroteAny = false;
-  for (const pDir of amarkState.pluginDataDirs) {
-    const sessionsDir = path.join(pDir, 'sessions');
-    try {
-      if (!fs.existsSync(sessionsDir)) continue;
-      for (const sid of targetSids) {
-        const tmp = path.join(
-          sessionsDir,
-          `${sid}.preload.json.tmp.${process.pid}.${Date.now().toString(36)}`
-        );
-        const dst = path.join(sessionsDir, `${sid}.preload.json`);
-        fs.writeFileSync(tmp, payloadStr, 'utf8');
-        try {
-          fs.renameSync(tmp, dst);
-        } catch (err) {
-          try {
-            fs.unlinkSync(tmp);
-          } catch {}
-          throw err;
-        }
-        wroteAny = true;
-      }
-    } catch {}
-  }
-  return wroteAny ? { ok: true } : { ok: false, reason: 'write_failed' };
-}
-
-// ============================================================================
-// 2.46 model-dispatch 外部 CLI（Codex / Claude Code）只读状态探针（零耦合、空闲零开销）
-// ============================================================================
-const EXT_CLI_RECENT_WINDOW_MS = 5 * 60 * 1000;
-const EXT_CLI_STALE_RUNNING_MS = 10 * 60 * 1000;
-let cachedExtCliFileSig = '';
-let cachedExtCliRaw = null;
-let lastBroadcastExtCliSig = '';
-let extCliWatcher = null;
-let extCliWatchedDir = '';
-let extCliWatchDebounce = null;
-
-function resolveExtCliStateFile() {
-  const customDir = String(process.env.MODEL_DISPATCH_DATA_DIR || '').trim();
-  if (customDir) return path.join(path.resolve(customDir), 'state.json');
-  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'model-dispatch', 'state.json');
-}
-
-function isLocalPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return err?.code === 'EPERM';
-  }
-}
-
-function readExternalCliStateSnapshot() {
-  const stateFile = resolveExtCliStateFile();
-  const fileSig = getFileMtimeSig(stateFile);
-  if (fileSig === '0:0') {
-    cachedExtCliFileSig = '0:0';
-    cachedExtCliRaw = null;
-    return { activeCount: 0, workers: [], sig: 'empty' };
-  }
-  if (fileSig !== cachedExtCliFileSig) {
-    cachedExtCliFileSig = fileSig;
-    cachedExtCliRaw = readJsonSafe(stateFile, null);
-  }
-  const raw = cachedExtCliRaw;
-  if (!raw || !Array.isArray(raw.workers) || raw.workers.length === 0) {
-    return { activeCount: 0, workers: [], sig: 'empty' };
-  }
-  const now = Date.now();
-  const visible = [];
-  for (const w of raw.workers) {
-    if (!w || typeof w !== 'object' || typeof w.sessionId !== 'string') continue;
-    const engine = w.engine === 'codex' || w.engine === 'claude' ? w.engine : '';
-    if (!engine) continue;
-    let status = String(w.status || '');
-    const updatedAt = Number(w.updatedAt || w.startedAt || 0);
-    const startedAt = Number(w.startedAt || updatedAt || now);
-    if (status === 'running') {
-      const pidDead = Number.isInteger(w.pid) && w.pid > 0 && !isLocalPidAlive(w.pid);
-      const stale = updatedAt > 0 && now - updatedAt > EXT_CLI_STALE_RUNNING_MS;
-      if (pidDead || stale) status = 'failed';
-    }
-    const finishedAt = Number(w.finishedAt || 0) || null;
-    if (status !== 'running') {
-      const refTime = finishedAt || updatedAt;
-      if (!refTime || now - refTime > EXT_CLI_RECENT_WINDOW_MS) continue;
-    }
-    const durationMs =
-      status === 'running'
-        ? Math.max(0, now - startedAt)
-        : Math.max(0, Number(w.durationMs) || (finishedAt ? finishedAt - startedAt : 0));
-    visible.push({
-      sessionId: w.sessionId,
-      engine,
-      model: String(w.model || 'default').slice(0, 64),
-      role: String(w.role || '').slice(0, 48),
-      mode: String(w.mode || 'read-only').slice(0, 20),
-      status,
-      phase: String(w.phase || '').slice(0, 20),
-      lastActivity: String(w.lastActivity || '').slice(0, 120),
-      startedAt,
-      updatedAt,
-      finishedAt,
-      durationMs,
-      toolCalls: Math.max(0, Number(w.toolCalls) || 0),
-      filesChangedCount: Array.isArray(w.filesChanged) ? w.filesChanged.length : 0,
-      inputTokens: Math.max(0, Number(w.usage?.inputTokens) || 0),
-      cacheReadTokens: Math.max(0, Number(w.usage?.cacheReadTokens) || 0),
-      outputTokens: Math.max(0, Number(w.usage?.outputTokens) || 0),
-      costUsd: typeof w.usage?.costUsd === 'number' && Number.isFinite(w.usage.costUsd) ? w.usage.costUsd : null,
-      error: String(w.error || '').slice(0, 140)
-    });
-    if (visible.length >= 4) break;
-  }
-  if (visible.length === 0) {
-    return { activeCount: 0, workers: [], sig: 'empty' };
-  }
-  const activeCount = visible.filter((w) => w.status === 'running').length;
-  const sig = visible
-    .map(
-      (w) =>
-        `${w.sessionId}:${w.status}:${w.phase}:${w.toolCalls}:${w.filesChangedCount}:${Math.floor(w.durationMs / 1000)}:${w.lastActivity}:${w.error}`
-    )
-    .join('|');
-  return { activeCount, workers: visible, sig };
-}
-
-function broadcastExternalCliState(force = false) {
-  if (RUN_ONCE || SAFE_MODE) return;
-  const enabled = activeConfig.enabled && activeConfig.modules?.externalCliStatus !== false;
-  const snap = enabled ? readExternalCliStateSnapshot() : { activeCount: 0, workers: [], sig: 'disabled' };
-  if (!force && snap.sig === lastBroadcastExtCliSig) return;
-  lastBroadcastExtCliSig = snap.sig;
-  const payloadJson = JSON.stringify(snap);
-  const expr = `if (typeof window.__ag_render_ext_cli === 'function') { window.__ag_render_ext_cli(${payloadJson}); }`;
-  const tasks = [];
-  for (const [, entry] of attachedTargets.entries()) {
-    if (entry?.hostConfirmed && entry.type === 'page' && entry.send) {
-      tasks.push(entry.send('Runtime.evaluate', { expression: expr, returnByValue: false }).catch(() => {}));
-    }
-  }
-  if (tasks.length > 0) void Promise.allSettled(tasks);
-}
-
-function syncExternalCliWatcher() {
-  if (RUN_ONCE || SAFE_MODE || !activeConfig.enabled || activeConfig.modules?.externalCliStatus === false) {
-    if (extCliWatcher) {
-      try {
-        extCliWatcher.close();
-      } catch {}
-      extCliWatcher = null;
-      extCliWatchedDir = '';
-    }
-    return;
-  }
-  const stateDir = path.dirname(resolveExtCliStateFile());
-  if (extCliWatcher && extCliWatchedDir === stateDir) return;
-  if (extCliWatcher) {
-    try {
-      extCliWatcher.close();
-    } catch {}
-    extCliWatcher = null;
-    extCliWatchedDir = '';
-  }
-  try {
-    if (!fs.existsSync(stateDir) || !fs.statSync(stateDir).isDirectory()) return;
-    const w = fs.watch(stateDir, (_evt, fname) => {
-      if (fname && fname !== 'state.json') return;
-      if (extCliWatchDebounce) clearTimeout(extCliWatchDebounce);
-      extCliWatchDebounce = setTimeout(() => {
-        extCliWatchDebounce = null;
-        broadcastExternalCliState(false);
-      }, 200);
-      extCliWatchDebounce.unref?.();
-    });
-    w.on?.('error', () => {
-      try {
-        w.close();
-      } catch {}
-      if (extCliWatcher === w) {
-        extCliWatcher = null;
-        extCliWatchedDir = '';
-      }
-    });
-    w.unref?.();
-    extCliWatcher = w;
-    extCliWatchedDir = stateDir;
-  } catch {}
 }
 
 // ============================================================================
@@ -2795,7 +978,6 @@ function optimizeCssForBlinkBuckets(src) {
 function rebuildBundleIfNeeded(opts = {}) {
   const fromUiPersist = !!(opts && opts.fromUiPersist);
   const upgradeYieldActive =
-    (typeof updateUpgradeInFlight !== 'undefined' && updateUpgradeInFlight) ||
     (typeof readActiveUpgradeLock === 'function' && readActiveUpgradeLock().active) ||
     (typeof isDiskCoreVersionMismatched === 'function' && isDiskCoreVersionMismatched());
   if (!RUN_ONCE && cachedInjectScript && upgradeYieldActive) {
@@ -2816,12 +998,9 @@ function rebuildBundleIfNeeded(opts = {}) {
       ];
 
   const hostThemeMode = readHostThemeMode();
-  const externalEditorsState = detectInstalledExternalEditors();
-  const amarkState = getAmarkPluginBundleState();
-  const updPreloadSig = SAFE_MODE ? '' : getUpdateStatusPreloadSig();
   const sig =
     [...coreFiles, ...userFiles].map(getFileMtimeSig).join('|') +
-    `|hostTheme:${hostThemeMode || ''}|editors:${externalEditorsState.sig}|amark:${amarkState.installed ? 1 : 0}|safe:${SAFE_MODE}|cleanup:${FORCE_CLEANUP ? 1 : 0}|cli:${CLI_CHANNEL || ''}|upd:${updPreloadSig}`;
+    `|hostTheme:${hostThemeMode || ''}|safe:${SAFE_MODE}|cleanup:${FORCE_CLEANUP ? 1 : 0}|cli:${CLI_CHANNEL || ''}`;
   if (sig === cachedBundleSig && cachedInjectScript) {
     return false;
   }
@@ -2838,13 +1017,10 @@ function rebuildBundleIfNeeded(opts = {}) {
   const contextLimit = Number.isFinite(rawCtxLimit) && rawCtxLimit > 0 ? rawCtxLimit : 256000;
   const rawCtxOverride = Number(userCfg.contextLimitOverride);
   const contextLimitOverride = Number.isFinite(rawCtxOverride) && rawCtxOverride > 0 ? rawCtxOverride : 0;
-  const rawMetricsMode = String(userCfg.metricsMode || 'compact').trim().toLowerCase();
-  const metricsMode = rawMetricsMode === 'full' || rawMetricsMode === 'legacy' ? 'full' : 'compact';
   if (
     activeConfig &&
     (contextLimit !== activeConfig.contextLimit ||
-      contextLimitOverride !== activeConfig.contextLimitOverride ||
-      metricsMode !== activeConfig.metricsMode)
+      contextLimitOverride !== activeConfig.contextLimitOverride)
   ) {
     metricsCache.clear();
     lastBestEffortPayloadCache.clear();
@@ -2862,14 +1038,10 @@ function rebuildBundleIfNeeded(opts = {}) {
       editorialCss: true,
       i18n: true,
       metrics: true,
-      quota: false,
-      externalCliStatus: true,
-      contextMenu: true,
       composerWaxSeal: true,
       perfShield: true,
       perfShieldContain: false,
       cdpAutoRelaunch: true,
-      updateCheck: true,
       deadlockHealer: true,
       zoomShortcuts: true,
       cdpEventDiscovery: true,
@@ -2878,13 +1050,18 @@ function rebuildBundleIfNeeded(opts = {}) {
     },
     rawModules
   );
+  // Silently drop deprecated module flags while remaining backward-compatible with existing user configs
+  delete modules.quota;
+  delete modules.externalCliStatus;
+  delete modules.contextMenu;
+  delete modules.updateCheck;
+  delete modules.metricsCapsule;
   if (SAFE_MODE && activeConfig?.modules && typeof activeConfig.modules.i18n === 'boolean') {
     modules.i18n = activeConfig.modules.i18n;
   }
   if (!DatabaseSync) {
     modules.metrics = false;
   }
-  modules.metricsCapsule = modules.metrics;
 
   const themeVars = !SAFE_MODE && userCfg.themeVars && typeof userCfg.themeVars === 'object' ? userCfg.themeVars : {};
   const endpoints = resolveActiveChannelEndpoints(channel, userCfg);
@@ -2899,10 +1076,6 @@ function rebuildBundleIfNeeded(opts = {}) {
   if (normalizedSelectors.homeGreeting && !String(normalizedSelectors.homeGreeting).includes('home-splash-content')) {
     delete normalizedSelectors.homeGreeting;
   }
-  // Preserve the provenance of user exclusions. Runtime always merges its own
-  // immutable/default protections; appending them here would falsely make them
-  // explicit user exclusions and prevent the narrow Markdown UI-attribute exception.
-
 
   const DEFAULT_ALLOWED_ORIGINS = [
     'http://127.0.0.1',
@@ -2918,7 +1091,6 @@ function rebuildBundleIfNeeded(opts = {}) {
     channel,
     preset,
     installedLocale,
-    metricsMode,
     contextLimit,
     contextLimitOverride,
     modules,
@@ -2929,9 +1101,6 @@ function rebuildBundleIfNeeded(opts = {}) {
       : DEFAULT_ALLOWED_ORIGINS,
     endpoints
   };
-  if (typeof syncAmarkHostThemeState === 'function') {
-    syncAmarkHostThemeState();
-  }
 
   const baseCss = readTextSafe(path.join(CORE_DIR, 'theme.css'), '');
   const customCss = !SAFE_MODE && modules.customCss ? readTextSafe(path.join(USER_DIR, 'custom.css'), '') : '';
@@ -2962,13 +1131,10 @@ function rebuildBundleIfNeeded(opts = {}) {
     !themeColorsEnabled &&
     !editorialCssEnabled &&
     modules.i18n === false &&
-    modules.metrics === false &&
-    modules.contextMenu === false &&
-    modules.externalCliStatus === false;
+    modules.metrics === false;
   activeConfig.hasCustomAssets = hasCustomAssets;
   activeConfig.zeroCdpIdle = !FORCE_CLEANUP && enabled && allInjectionModulesOff && !hasCustomAssets;
   const runtimeTemplate = readTextSafe(path.join(CORE_DIR, 'runtime.js'), '');
-  const installedEditors = modules.contextMenu !== false ? externalEditorsState.publicList : [];
 
   const { i18n: _omitI18nFromHash, ...hashModules } = modules;
   const hash = crypto
@@ -2984,10 +1150,7 @@ function rebuildBundleIfNeeded(opts = {}) {
         preset,
         installedLocale,
         i18nOverrideKeys,
-        metricsMode,
         modules: hashModules,
-        installedEditors,
-        amarkInstalled: amarkState.installed,
         themeVars,
         selectors: activeConfig.selectors,
         hostThemeMode
@@ -3005,8 +1168,7 @@ function rebuildBundleIfNeeded(opts = {}) {
   const channelTag = channel === 'insiders' ? 'insiders' : 'stable';
   cachedPatchVersion = `${BASE_VERSION}-${channelTag}-${hash}`;
 
-  const RE_STRIP_CM_CSS = /\/\* __AG_CONTEXT_MENU_CSS_START__ \*\/[\s\S]*?\/\* __AG_CONTEXT_MENU_CSS_END__ \*\//g;
-  const RE_STRIP_CM_JS = /\/\* __AG_CONTEXT_MENU_JS_START__ \*\/[\s\S]*?\/\* __AG_CONTEXT_MENU_JS_END__ \*\//g;
+
   const RE_STRIP_PERF_SHIELD_CSS = /\/\* __AG_PERF_SHIELD_CSS_START__ \*\/[\s\S]*?\/\* __AG_PERF_SHIELD_CSS_END__ \*\//g;
   const RE_STRIP_PERF_SHIELD_CONTAIN_CSS =
     /\/\* __AG_PERF_SHIELD_CONTAIN_START__ \*\/[\s\S]*?\/\* __AG_PERF_SHIELD_CONTAIN_END__ \*\//g;
@@ -3045,16 +1207,6 @@ function rebuildBundleIfNeeded(opts = {}) {
   }
   const optimizedBaseCss = cssPreOpt && cssPreOpt.trim() ? optimizeCssForBlinkBuckets(cssPreOpt) : '';
 
-  let pageCss = optimizedBaseCss;
-  let pageRuntime = runtimeTemplate;
-  if (modules.contextMenu === false) {
-    pageCss = pageCss.replace(RE_STRIP_CM_CSS, '');
-    pageRuntime = pageRuntime.replace(RE_STRIP_CM_JS, '  cleanupContextMenuDom();');
-  }
-
-  const updateStatus = SAFE_MODE || modules.updateCheck === false ? null : getPublicUpdateStatus();
-  const externalCliState =
-    SAFE_MODE || !enabled || modules.externalCliStatus === false ? { activeCount: 0, workers: [], sig: 'disabled' } : readExternalCliStateSnapshot();
   const bootPayload = {
     version: cachedPatchVersion,
     platform: 'darwin',
@@ -3062,23 +1214,18 @@ function rebuildBundleIfNeeded(opts = {}) {
     enabled,
     preset,
     installedLocale,
-    cssText: pageCss,
+    cssText: optimizedBaseCss,
     customCss,
     themeVars,
     i18nDict: mergedDict,
     i18nOverrideKeys,
     modules,
-    installedEditors,
-    amarkInstalled: amarkState.installed,
-    updateStatus,
-    externalCliState,
     selectors: activeConfig.selectors,
     config: {
       enabled,
       channel,
       preset,
       installedLocale,
-      metricsMode,
       contextLimit,
       contextLimitOverride,
       modules,
@@ -3087,22 +1234,14 @@ function rebuildBundleIfNeeded(opts = {}) {
     customJs
   };
 
-  cachedInjectScript = pageRuntime.replace('})(__AG_BOOT_PAYLOAD__);', () => `})(${JSON.stringify(bootPayload)});`);
+  cachedInjectScript = runtimeTemplate.replace('})(__AG_BOOT_PAYLOAD__);', () => `})(${JSON.stringify(bootPayload)});`);
 
-  // Swarm 子 iframe 不承载设置弹窗与自定义右键浮窗，固定裁剪对应 CSS+JS 且保持同一 version 哈希
-  const iframeModules = Object.assign({}, modules, { quota: false, externalCliStatus: false, contextMenu: false, updateCheck: false });
   const iframePayload = Object.assign({}, bootPayload, {
-    cssText: optimizedBaseCss ? optimizedBaseCss.replace(RE_STRIP_CM_CSS, '') : '',
-    modules: iframeModules,
-    installedEditors: [],
-    amarkInstalled: false,
-    updateStatus: null,
-    externalCliState: { activeCount: 0, workers: [], sig: 'disabled' },
-    config: Object.assign({}, bootPayload.config, { modules: iframeModules })
+    cssText: optimizedBaseCss,
+    modules,
+    config: Object.assign({}, bootPayload.config, { modules })
   });
-  cachedIframeInjectScript = runtimeTemplate
-    .replace(RE_STRIP_CM_JS, '')
-    .replace('})(__AG_BOOT_PAYLOAD__);', () => `})(${JSON.stringify(iframePayload)});`);
+  cachedIframeInjectScript = runtimeTemplate.replace('})(__AG_BOOT_PAYLOAD__);', () => `})(${JSON.stringify(iframePayload)});`);
   cachedBundleSig = sig;
   return true;
 }
@@ -3141,9 +1280,6 @@ if (!RUN_ONCE) {
     fs.writeFileSync(PID_FILE, String(process.pid), 'utf8');
     const cleanPid = () => {
       try {
-        clearAllAmarkThemeBridgeCaps();
-      } catch {}
-      try {
         if (fs.existsSync(PID_FILE) && fs.readFileSync(PID_FILE, 'utf8').trim() === String(process.pid)) {
           fs.unlinkSync(PID_FILE);
         }
@@ -3152,16 +1288,12 @@ if (!RUN_ONCE) {
     process.on('exit', cleanPid);
     process.on('SIGINT', () => {
       daemonExiting = true;
-      clearAllAmarkThemeBridgeCaps();
-      syncAmarkFocusWatchers([]);
       closeAllBrowserWatchers();
       cleanPid();
       process.exit(0);
     });
     process.on('SIGTERM', () => {
       daemonExiting = true;
-      clearAllAmarkThemeBridgeCaps();
-      syncAmarkFocusWatchers([]);
       closeAllBrowserWatchers();
       cleanPid();
       process.exit(0);
@@ -3294,46 +1426,11 @@ function parseProto(buf) {
   return out;
 }
 
-function fmtTok(n) {
-  if (!n || n <= 0) return '0';
-  if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M';
-  if (n >= 10000) return Math.round(n / 1000) + 'k';
-  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
-  return String(n);
-}
-
-function fmtNum(n) {
-  return (n || 0).toLocaleString('en-US');
-}
-
 const resolvedCascadeDbCache = new Map();
 const lastKnownDbStateCache = new Map(); // dbPath -> { dbPath, rawSig, sig }
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 const DB_FILE_RE = /^([0-9a-f-]{36})\.db$/i;
 const textDecoder = new TextDecoder('utf-8', { fatal: false });
-const MAX_CHILD_METRICS_CACHE_SIZE = 4096;
-const MAX_NO_META_PENDING_IDS = 64;
-const LINEAGE_TICK_MAX_OPENS = 45;
-const LINEAGE_TICK_MAX_MS = 60;
-const NO_META_RESCAN_LOCAL_MS = 2500;
-const childMetricsCache = new Map(); // dbPath -> { sig, hasData, calls, totalIn, totalCache, totalOut, totalThink, totalResp }
-const lineageStateByDir = new Map(); // conversationsDir -> dirState
-function createMetricsPassBudget() {
-  return { startedAt: performance.now(), opens: 0, directories: new Map() };
-}
-function metricsBudgetAvailable(budget) {
-  return !budget || (budget.opens < LINEAGE_TICK_MAX_OPENS && performance.now() - budget.startedAt < LINEAGE_TICK_MAX_MS);
-}
-function consumeMetricsOpen(budget) {
-  if (!metricsBudgetAvailable(budget)) return false;
-  if (budget) budget.opens += 1;
-  return true;
-}
-
-function setChildMetricsCache(dbPath, entry) {
-  setBoundedMap(childMetricsCache, dbPath, entry, MAX_CHILD_METRICS_CACHE_SIZE);
-}
-
 function setBoundedMap(map, key, val, maxEntries = 64) {
   if (map.has(key)) map.delete(key);
   map.set(key, val);
@@ -3426,447 +1523,6 @@ function getDbState(cascadeId, endpointOrDir) {
   }
 }
 
-function readTrajectoryLineage(dbPath) {
-  let db;
-  try {
-    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 20 });
-    const row = db.prepare('SELECT data FROM trajectory_metadata_blob LIMIT 1').get();
-    if (!row || !row.data) {
-      return { ok: true, hasMeta: false, parentId: '', rootId: '' };
-    }
-    const meta = parseProto(row.data);
-    const rawParentId = readUtf8(meta.get(5)).trim();
-    const parentId = UUID_RE.test(rawParentId) ? rawParentId : '';
-    const rawRootId = readUtf8(meta.get(6)).trim();
-    const rootId = UUID_RE.test(rawRootId) ? rawRootId : '';
-    // An initially empty blob may gain lineage after creation; keep it eligible for rescan.
-    return { ok: true, hasMeta: Boolean(parentId || rootId), parentId, rootId };
-  } catch (err) {
-    const msg = String(err?.message || '');
-    if (/no such table/i.test(msg)) {
-      return { ok: true, hasMeta: false, parentId: '', rootId: '' };
-    }
-    if (!/locked|busy/i.test(msg)) {
-      return { ok: true, hasMeta: false, permanentInvalid: true, parentId: '', rootId: '' };
-    }
-    return { ok: false, error: err };
-  } finally {
-    try {
-      db?.close();
-    } catch {}
-  }
-}
-
-function addAdjacencyEdge(map, key, childId) {
-  if (!key || !childId || key === childId) return;
-  let set = map.get(key);
-  if (!set) {
-    set = new Set();
-    map.set(key, set);
-  }
-  set.add(childId);
-}
-
-function removeAdjacencyEdge(map, key, childId) {
-  if (!key) return;
-  const set = map.get(key);
-  if (!set) return;
-  set.delete(childId);
-  if (set.size === 0) map.delete(key);
-}
-
-function setNodeLineage(dirState, uuid, node) {
-  const prev = dirState.nodes.get(uuid);
-  if (prev) {
-    if (prev.parentId && prev.parentId !== node.parentId) {
-      removeAdjacencyEdge(dirState.byParent, prev.parentId, uuid);
-    }
-    if (prev.rootId && prev.rootId !== node.rootId) {
-      removeAdjacencyEdge(dirState.byRoot, prev.rootId, uuid);
-    }
-  }
-  dirState.nodes.set(uuid, node);
-  if (node.parentId) addAdjacencyEdge(dirState.byParent, node.parentId, uuid);
-  if (node.rootId) addAdjacencyEdge(dirState.byRoot, node.rootId, uuid);
-}
-
-function deleteNodeLineage(dirState, uuid) {
-  const prev = dirState.nodes.get(uuid);
-  if (prev) {
-    removeAdjacencyEdge(dirState.byParent, prev.parentId, uuid);
-    removeAdjacencyEdge(dirState.byRoot, prev.rootId, uuid);
-    dirState.nodes.delete(uuid);
-  }
-  dirState.noMetaPending.delete(uuid);
-}
-
-function rememberNoMetaPending(dirState, uuid, statSig) {
-  if (dirState.noMetaPending.has(uuid)) dirState.noMetaPending.delete(uuid);
-  dirState.noMetaPending.set(uuid, statSig);
-  while (dirState.noMetaPending.size > MAX_NO_META_PENDING_IDS) {
-    const oldest = dirState.noMetaPending.keys().next().value;
-    if (oldest === undefined) break;
-    dirState.noMetaPending.delete(oldest);
-  }
-}
-
-function refreshLineageIndex(conversationsDir, budget = null) {
-  if (!conversationsDir || !DatabaseSync) {
-    return { dirState: null, isDraining: false, backoffSkipped: false };
-  }
-  let dirState = lineageStateByDir.get(conversationsDir);
-  if (!dirState) {
-    dirState = {
-      dirMtimeMs: -1,
-      scanningDirMtimeMs: -1,
-      lastPendingScanAt: 0,
-      recheckCursor: 0,
-      unindexedQueue: [],
-      unindexedSet: new Set(),
-      noMetaPending: new Map(),
-      nodes: new Map(),
-      byParent: new Map(),
-      byRoot: new Map()
-    };
-    lineageStateByDir.set(conversationsDir, dirState);
-  }
-
-  const nowMs = Date.now();
-
-  let dirSt;
-  try { dirSt = fs.statSync(conversationsDir, { throwIfNoEntry: false }); }
-  catch { return { dirState, isDraining: dirState.unindexedQueue.length > 0 }; }
-  if (!dirSt || !dirSt.isDirectory()) {
-    return { dirState, isDraining: false };
-  }
-
-  const dirChanged = dirSt.mtimeMs !== dirState.dirMtimeMs && dirSt.mtimeMs !== dirState.scanningDirMtimeMs;
-
-  if (dirChanged) {
-    let entries;
-    try {
-      entries = fs.readdirSync(conversationsDir);
-    } catch {
-      return { dirState, isDraining: dirState.unindexedQueue.length > 0 };
-    }
-
-    const seenIds = new Set();
-    let enqueued = false;
-    for (let i = 0; i < entries.length; i++) {
-      const m = entries[i].match(DB_FILE_RE);
-      if (!m) continue;
-      const uuid = m[1];
-      seenIds.add(uuid);
-      const existingNode = dirState.nodes.get(uuid);
-      if (dirState.unindexedSet.has(uuid)) continue;
-
-      const dbPath = path.join(conversationsDir, entries[i]);
-      const statInfo = getDbStatByPath(dbPath);
-      if (!statInfo) continue;
-
-      if (existingNode && existingNode.statSig === statInfo.sig) continue;
-      if (dirState.noMetaPending.has(uuid) && dirState.noMetaPending.get(uuid) === statInfo.sig) {
-        continue;
-      }
-      dirState.unindexedQueue.push({ uuid, dbPath, mtimeMs: statInfo.mtimeMs, statSig: statInfo.sig });
-      dirState.unindexedSet.add(uuid);
-      enqueued = true;
-    }
-
-    for (const existingId of Array.from(dirState.nodes.keys())) {
-      if (!seenIds.has(existingId)) {
-        deleteNodeLineage(dirState, existingId);
-      }
-    }
-    if (dirState.unindexedQueue.length > 0) {
-      const nextQueue = [];
-      for (let i = 0; i < dirState.unindexedQueue.length; i++) {
-        const item = dirState.unindexedQueue[i];
-        if (seenIds.has(item.uuid)) {
-          nextQueue.push(item);
-        } else {
-          dirState.unindexedSet.delete(item.uuid);
-        }
-      }
-      if (enqueued || nextQueue.length !== dirState.unindexedQueue.length) {
-        nextQueue.sort((a, b) => b.mtimeMs - a.mtimeMs);
-      }
-      dirState.unindexedQueue = nextQueue;
-    }
-    dirState.scanningDirMtimeMs = dirSt.mtimeMs;
-  } else if (dirState.unindexedQueue.length === 0) {
-    if (dirState.nodes.size > 0 && nowMs - dirState.lastPendingScanAt >= NO_META_RESCAN_LOCAL_MS) {
-      dirState.lastPendingScanAt = nowMs;
-      const newlyChanged = [];
-      const LINEAGE_COLD_AGE_MS = 7 * 86400 * 1000;
-      // Rotate over active/unconfirmed nodes so unlimited history (>7d confirmed DBs)
-      // does not burn stat() syscalls every scan tick; dirChanged still catches additions/deletions.
-      const known = Array.from(dirState.nodes.entries()).filter(
-        ([, node]) => !node.hasMeta || !node.mtimeMs || nowMs - node.mtimeMs < LINEAGE_COLD_AGE_MS
-      );
-      const count = Math.min(MAX_NO_META_PENDING_IDS, known.length);
-      for (let scan = 0; scan < count; scan++) {
-        const [uuid, node] = known[dirState.recheckCursor++ % known.length];
-        const prevSig = node.statSig;
-        const dbPath = path.join(conversationsDir, `${uuid}.db`);
-        const statInfo = getDbStatByPath(dbPath);
-        if (!statInfo) {
-          // A failed stat can be transient (permissions/lock). Keep the node
-          // eligible for rotation; only a complete directory scan proves deletion.
-          continue;
-        }
-        if (statInfo.sig !== prevSig && !dirState.unindexedSet.has(uuid)) {
-          newlyChanged.push({ uuid, dbPath, mtimeMs: statInfo.mtimeMs, statSig: statInfo.sig });
-          dirState.unindexedSet.add(uuid);
-        } else if (statInfo.sig === prevSig && nowMs - statInfo.mtimeMs >= 300000) {
-          dirState.noMetaPending.delete(uuid);
-        }
-      }
-      if (newlyChanged.length > 0) {
-        newlyChanged.sort((a, b) => b.mtimeMs - a.mtimeMs);
-        dirState.unindexedQueue.push(...newlyChanged);
-      }
-    }
-  }
-
-  if (dirState.unindexedQueue.length === 0) {
-    if (dirState.scanningDirMtimeMs >= 0) {
-      dirState.dirMtimeMs = dirState.scanningDirMtimeMs;
-    }
-    return { dirState, isDraining: false };
-  }
-
-  const tPerfStart = performance.now();
-  let opens = 0;
-  let qIdx = 0;
-  const busyRetry = [];
-
-  while (qIdx < dirState.unindexedQueue.length) {
-    if (!metricsBudgetAvailable(budget)) break;
-    if (opens > 0 && (opens >= LINEAGE_TICK_MAX_OPENS || performance.now() - tPerfStart >= LINEAGE_TICK_MAX_MS)) {
-      break;
-    }
-    const item = dirState.unindexedQueue[qIdx++];
-    dirState.unindexedSet.delete(item.uuid);
-    opens += 1;
-    if (budget) budget.opens += 1;
-    const res = readTrajectoryLineage(item.dbPath);
-    if (res.ok) {
-      if (res.hasMeta) {
-        dirState.noMetaPending.delete(item.uuid);
-        setNodeLineage(dirState, item.uuid, {
-          hasMeta: true,
-          parentId: res.parentId,
-          rootId: res.rootId,
-          statSig: item.statSig,
-          mtimeMs: item.mtimeMs || 0
-        });
-      } else {
-        setNodeLineage(dirState, item.uuid, {
-          hasMeta: false,
-          parentId: '',
-          rootId: '',
-          statSig: item.statSig,
-          mtimeMs: item.mtimeMs || 0
-        });
-        if (!res.permanentInvalid && Date.now() - item.mtimeMs < 300000) {
-          rememberNoMetaPending(dirState, item.uuid, item.statSig);
-          dirState.lastPendingScanAt = Date.now();
-        } else {
-          dirState.noMetaPending.delete(item.uuid);
-        }
-      }
-    } else {
-      busyRetry.push(item);
-      dirState.unindexedSet.add(item.uuid);
-    }
-  }
-
-  if (qIdx > 0 || busyRetry.length > 0) {
-    const remaining = dirState.unindexedQueue.slice(qIdx);
-    if (busyRetry.length > 0) {
-      remaining.push(...busyRetry);
-    }
-    dirState.unindexedQueue = remaining;
-  }
-
-  if (dirState.unindexedQueue.length === 0 && dirState.scanningDirMtimeMs >= 0) {
-    dirState.dirMtimeMs = dirState.scanningDirMtimeMs;
-  }
-
-  return {
-    dirState,
-    isDraining: dirState.unindexedQueue.length > 0
-  };
-}
-
-function findDescendantIds(cascadeId, dirState) {
-  if (!dirState) return [];
-  const visited = new Set([cascadeId]);
-  const queue = [];
-
-  const selfNode = dirState.nodes.get(cascadeId);
-  if (!selfNode || !selfNode.parentId) {
-    const rootSet = dirState.byRoot.get(cascadeId);
-    if (rootSet) {
-      for (const id of rootSet) {
-        if (id === cascadeId || visited.has(id)) continue;
-        visited.add(id);
-        queue.push(id);
-      }
-    }
-  }
-
-  const directSet = dirState.byParent.get(cascadeId);
-  if (directSet) {
-    for (const id of directSet) {
-      if (id === cascadeId || visited.has(id)) continue;
-      visited.add(id);
-      queue.push(id);
-    }
-  }
-
-  let qi = 0;
-  while (qi < queue.length) {
-    const curId = queue[qi++];
-    const nextSet = dirState.byParent.get(curId);
-    if (!nextSet) continue;
-    for (const id of nextSet) {
-      if (id === cascadeId || visited.has(id)) continue;
-      visited.add(id);
-      queue.push(id);
-    }
-  }
-
-  queue.sort();
-  return queue;
-}
-
-function getCompositeChildSnapshot(cascadeId, conversationsDir, parentSig = '', budget = null) {
-  if (!cascadeId || !UUID_RE.test(cascadeId) || !conversationsDir) {
-    return {
-      conversationsDir: '',
-      descendantIds: [],
-      childSigs: new Map(),
-      isDraining: false,
-      partialStale: false,
-      sig: parentSig
-    };
-  }
-
-  let directorySnapshot = budget?.directories.get(conversationsDir);
-  if (!directorySnapshot) {
-    directorySnapshot = refreshLineageIndex(conversationsDir, budget);
-    budget?.directories.set(conversationsDir, directorySnapshot);
-  }
-  const { dirState, isDraining } = directorySnapshot;
-  const descendantIds = findDescendantIds(cascadeId, dirState);
-  const childSigs = new Map();
-  const childSigParts = [];
-  let partialStale = false;
-
-  for (let i = 0; i < descendantIds.length; i++) {
-    const cid = descendantIds[i];
-    if (!metricsBudgetAvailable(budget)) {
-      partialStale = true;
-      childSigs.set(cid, 'budget_deferred');
-      childSigParts.push(`${cid}=budget_deferred`);
-      continue;
-    }
-    const statInfo = getDbStatByPath(path.join(conversationsDir, `${cid}.db`));
-    childSigs.set(cid, statInfo ? statInfo.sig : 'missing');
-    childSigParts.push(`${cid}=${statInfo ? statInfo.sig : '0:0|0:0'}`);
-  }
-
-  return {
-    conversationsDir,
-    descendantIds,
-    childSigs,
-    isDraining: Boolean(isDraining),
-    partialStale,
-    sig: `${parentSig}|children:${childSigParts.join(',')}${isDraining ? '|draining' : ''}${partialStale ? '|stale' : ''}`
-  };
-}
-
-function loadChildScalarMetrics(childId, conversationsDir, knownStatSig = null, allowUncachedOpen = true, budget = null) {
-  if (!UUID_RE.test(childId) || !conversationsDir || knownStatSig === 'missing') return { exists: false };
-  const dbPath = path.join(conversationsDir, `${childId}.db`);
-  const cached = childMetricsCache.get(dbPath);
-  if (knownStatSig === 'budget_deferred') {
-    return { exists: true, deferred: true, staleMetrics: cached || null };
-  }
-  if (!knownStatSig && !allowUncachedOpen) {
-    return cached ? { exists: true, deferred: true, staleMetrics: cached } : { exists: true, deferred: true, staleMetrics: null };
-  }
-  const sig = knownStatSig || getDbStatByPath(dbPath)?.sig || '';
-  if (!sig) return { exists: false };
-
-  if (cached && cached.sig === sig) {
-    setChildMetricsCache(dbPath, cached);
-    return { exists: true, fromCache: true, metrics: cached };
-  }
-  if (!allowUncachedOpen || !consumeMetricsOpen(budget)) {
-    return { exists: true, deferred: true, staleMetrics: cached || null };
-  }
-
-  let db;
-  try {
-    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 20 });
-    const rows = db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx ASC').all();
-    let calls = 0;
-    let totalIn = 0;
-    let totalCache = 0;
-    let totalOut = 0;
-    let totalThink = 0;
-    let totalResp = 0;
-    for (let i = 0; i < rows.length; i++) {
-      const p = parseGenMetadataRow(rows[i]);
-      if (p.rowCascadeId && childId && p.rowCascadeId !== childId) continue;
-      if (p.ctx > 0 || p.outTok > 0) {
-        calls += 1;
-        totalIn += p.inTok;
-        totalCache += p.cacheRead;
-        totalOut += p.outTok;
-        totalThink += p.thinkTok;
-        totalResp += p.respTok;
-      }
-    }
-    const entry = {
-      sig,
-      hasData: calls > 0,
-      calls,
-      totalIn,
-      totalCache,
-      totalOut,
-      totalThink,
-      totalResp
-    };
-    setChildMetricsCache(dbPath, entry);
-    return { exists: true, fromCache: false, metrics: entry };
-  } catch (err) {
-    const msg = String(err?.message || '');
-    if (/locked|busy/i.test(msg)) {
-      return { exists: true, fromCache: false, transientError: true, staleMetrics: cached || null };
-    }
-    const emptyEntry = {
-      sig,
-      hasData: false,
-      calls: 0,
-      totalIn: 0,
-      totalCache: 0,
-      totalOut: 0,
-      totalThink: 0,
-      totalResp: 0
-    };
-    setChildMetricsCache(dbPath, emptyEntry);
-    return { exists: true, fromCache: false, metrics: emptyEntry };
-  } finally {
-    try {
-      db?.close();
-    } catch {}
-  }
-}
-
 function parseGenMetadataRow(r) {
   const top = parseProto(r.data);
   const chatRaw = top.get(1);
@@ -3934,33 +1590,18 @@ function parseGenMetadataRow(r) {
   };
 }
 
-function formatContextCeiling(tokens) {
-  if (tokens >= 1000000) {
-    return `${Number((tokens / 1000000).toFixed(1))}M`;
-  }
-  return `${Math.round(tokens / 1000)}k`;
-}
-
-function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = null, precomputedChildSnap = null, budget = null) {
+function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = null) {
   if (!DatabaseSync) return null;
   if (!cascadeId || !UUID_RE.test(cascadeId)) return null;
   const state = precomputedState || getDbState(cascadeId, endpointOrDir);
   if (!state || !state.dbPath || !state.sig) return { cascadeId, hasData: false, dbFound: false };
   const { dbPath, sig } = state;
-  const conversationsDir = path.dirname(dbPath);
-  const childSnap =
-    precomputedChildSnap || getCompositeChildSnapshot(cascadeId, conversationsDir, state.rawSig || sig, budget);
-  const isEnMetrics = activeConfig.modules?.i18n === false || activeConfig.installedLocale === 'none';
-  const compositeSig = `${childSnap?.sig || sig}|${isEnMetrics ? 'en' : 'zh'}|${activeConfig.metricsMode === 'full' ? 'full' : 'compact'}`;
 
   const cached = metricsCache.get(dbPath);
-  if (cached && cached.sig === compositeSig && !childSnap?.isDraining && !childSnap?.partialStale) {
+  if (cached && cached.sig === sig) {
     return cached.payload;
   }
 
-  if (!consumeMetricsOpen(budget)) {
-    return { cascadeId, transientError: true, budgetDeferred: true, cachedPayload: cached?.payload || lastBestEffortPayloadCache.get(dbPath) || null };
-  }
   let db;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true, timeout: 200 });
@@ -3971,72 +1612,13 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
       db.close();
       db = null;
       incrementalMetricsMap.delete(dbPath);
-      const emptyPayload = {
-        cascadeId,
-        hasData: false,
-        dbFound: true,
-        sig: compositeSig,
-        isDraining: Boolean(childSnap?.isDraining),
-        partialStale: Boolean(childSnap?.partialStale)
-      };
-      if (!childSnap?.isDraining && !childSnap?.partialStale) {
-        setMetricsCache(dbPath, { sig: compositeSig, payload: emptyPayload });
-      }
+      const emptyPayload = { cascadeId, hasData: false, dbFound: true, sig };
+      setMetricsCache(dbPath, { sig, payload: emptyPayload });
       return emptyPayload;
     }
 
-    // 利用 idx_steps_step_type 覆盖索引直接在 SQLite C 引擎内完成聚合计数，0 数组分配
-    // 注意：gen_metadata.idx 与 steps.idx 属于两套独立递增坐标系，绝不可混用！
-    const userStat = db
-      .prepare('SELECT COUNT(*) AS cnt, COALESCE(MAX(idx), -1) AS lastIdx FROM steps WHERE step_type = 14')
-      .get();
-    const rawUserLastIdx = userStat?.lastIdx ?? -1;
-    const rawUserStepsCount = userStat?.cnt ?? 0;
-    let lastTurnStepIdx = rawUserLastIdx;
-    let effectiveTurnsCount = rawUserStepsCount;
-    let isSubagentWakeTurns = false;
-    if (rawUserStepsCount === 0) {
-      // 子 Agent 与 Swarm Worker 会话不含 step_type=14，改按外部消息唤醒边界切分轮次（合并连发 [Message] 并排除后台 /task- 与系统广播）
-      isSubagentWakeTurns = true;
-      try {
-        const wakeStat = db
-          .prepare(
-            `SELECT COUNT(*) AS cnt, COALESCE(MAX(s.idx), -1) AS lastIdx
-             FROM steps s
-             WHERE s.step_type = 101
-               AND instr(substr(s.step_payload, 1, 1024), CAST('[Message]' AS BLOB)) > 0
-               AND instr(substr(s.step_payload, 1, 1024), CAST('/task-' AS BLOB)) = 0
-               AND instr(substr(s.step_payload, 1, 1024), CAST('sender=system' AS BLOB)) = 0
-               AND NOT EXISTS (
-                 SELECT 1 FROM steps p
-                 WHERE p.idx = s.idx - 1
-                   AND p.step_type = 101
-                   AND instr(substr(p.step_payload, 1, 1024), CAST('[Message]' AS BLOB)) > 0
-               )`
-          )
-          .get();
-        const wakeCnt = wakeStat?.cnt ?? 0;
-        lastTurnStepIdx = wakeStat?.lastIdx ?? -1;
-        effectiveTurnsCount = wakeCnt > 0 ? wakeCnt : 1;
-      } catch {
-        isSubagentWakeTurns = false;
-      }
-    }
-    const turnStat = db
-      .prepare('SELECT COUNT(*) AS cnt FROM steps WHERE step_type = 15 AND idx > ?')
-      .get(lastTurnStepIdx);
-    const rawTurnSteps = turnStat?.cnt ?? 0;
-
     let inc = incrementalMetricsMap.get(dbPath);
-    if (
-      inc &&
-      (rowCount < inc.rowCount ||
-        maxIdx < inc.maxIdx ||
-        effectiveTurnsCount < inc.userStepsCount ||
-        lastTurnStepIdx < inc.lastUserStepIdx ||
-        isSubagentWakeTurns !== Boolean(inc.isSubagentWakeTurns) ||
-        (lastTurnStepIdx !== inc.lastUserStepIdx && effectiveTurnsCount <= inc.userStepsCount))
-    ) {
+    if (inc && (rowCount < inc.rowCount || maxIdx < inc.maxIdx)) {
       inc = null;
     }
 
@@ -4048,9 +1630,6 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
         if (!popped.foreign) {
           inc.totalIn -= popped.inTok;
           inc.totalCache -= popped.cacheRead;
-          inc.totalOut -= popped.outTok;
-          inc.totalThink -= popped.thinkTok;
-          inc.totalResp -= popped.respTok;
         }
       }
       while (inc.validItems.length > 0 && inc.validItems[inc.validItems.length - 1].idx >= startIdx) {
@@ -4064,19 +1643,11 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
           if (!p.foreign) {
             inc.totalIn += p.inTok;
             inc.totalCache += p.cacheRead;
-            inc.totalOut += p.outTok;
-            inc.totalThink += p.thinkTok;
-            inc.totalResp += p.respTok;
-            if (p.ctx > 0 || p.outTok > 0) {
-              inc.validItems.push(p);
-            }
+            if (p.ctx > 0 || p.outTok > 0) inc.validItems.push(p);
           }
         }
         inc.rowCount = rowCount;
         inc.maxIdx = maxIdx;
-        inc.userStepsCount = effectiveTurnsCount;
-        inc.lastUserStepIdx = lastTurnStepIdx;
-        inc.isSubagentWakeTurns = isSubagentWakeTurns;
       } else {
         inc = null;
       }
@@ -4088,9 +1659,6 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
       const validItems = [];
       let totalIn = 0;
       let totalCache = 0;
-      let totalOut = 0;
-      let totalThink = 0;
-      let totalResp = 0;
       for (let i = 0; i < rows.length; i++) {
         const p = parseGenMetadataRow(rows[i]);
         p.foreign = Boolean(p.rowCascadeId && cascadeId && p.rowCascadeId !== cascadeId);
@@ -4098,27 +1666,16 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
         if (!p.foreign) {
           totalIn += p.inTok;
           totalCache += p.cacheRead;
-          totalOut += p.outTok;
-          totalThink += p.thinkTok;
-          totalResp += p.respTok;
-          if (p.ctx > 0 || p.outTok > 0) {
-            validItems.push(p);
-          }
+          if (p.ctx > 0 || p.outTok > 0) validItems.push(p);
         }
       }
       inc = {
         rowCount: rows.length,
         maxIdx: rows.length > 0 ? rows[rows.length - 1].idx : -1,
-        userStepsCount: effectiveTurnsCount,
-        lastUserStepIdx: lastTurnStepIdx,
-        isSubagentWakeTurns,
         items,
         validItems,
         totalIn,
-        totalCache,
-        totalOut,
-        totalThink,
-        totalResp
+        totalCache
       };
     }
 
@@ -4126,117 +1683,14 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
     db = null;
     setIncrementalMetrics(dbPath, inc);
 
-    const userStepsCount = effectiveTurnsCount;
-    const { validItems: valid, totalIn, totalCache, totalOut, totalThink, totalResp } = inc;
+    const { validItems: valid, totalIn, totalCache } = inc;
     if (valid.length === 0) {
-      const emptyPayload = {
-        cascadeId,
-        hasData: false,
-        dbFound: true,
-        sig: compositeSig,
-        isDraining: Boolean(childSnap?.isDraining),
-        partialStale: Boolean(childSnap?.partialStale)
-      };
-      if (!childSnap?.isDraining && !childSnap?.partialStale) {
-        setMetricsCache(dbPath, { sig: compositeSig, payload: emptyPayload });
-      }
+      const emptyPayload = { cascadeId, hasData: false, dbFound: true, sig };
+      setMetricsCache(dbPath, { sig, payload: emptyPayload });
       return emptyPayload;
     }
 
-    const descendantIds = childSnap?.descendantIds || [];
-    const isDraining = Boolean(childSnap?.isDraining);
-    let partialStale = Boolean(childSnap?.partialStale);
-    let childCount = 0;
-    let childCalls = 0;
-    let childIn = 0;
-    let childCache = 0;
-    let childOut = 0;
-    let childThink = 0;
-    let childResp = 0;
-    let childSqlOpens = 0;
-    const tChildPerfStart = performance.now();
-
-    for (let i = 0; i < descendantIds.length; i++) {
-      const childId = descendantIds[i];
-      if (childId === cascadeId) continue;
-
-      const knownChildSig = childSnap.childSigs?.get(childId) || null;
-      const allowUncachedOpen =
-        childSqlOpens === 0 ||
-        (childSqlOpens < LINEAGE_TICK_MAX_OPENS && performance.now() - tChildPerfStart < LINEAGE_TICK_MAX_MS);
-      const childRes = loadChildScalarMetrics(
-        childId,
-        conversationsDir,
-        knownChildSig,
-        allowUncachedOpen,
-        budget
-      );
-      if (!childRes.exists) continue;
-      if (!childRes.fromCache && !childRes.deferred) {
-        childSqlOpens += 1;
-      }
-
-      let cm = null;
-      if (childRes.deferred || childRes.transientError) {
-        partialStale = true;
-        if (childRes.staleMetrics && childRes.staleMetrics.hasData) {
-          cm = childRes.staleMetrics;
-        } else {
-          continue;
-        }
-      } else {
-        cm = childRes.metrics;
-      }
-
-      if (!cm || !cm.hasData) continue;
-      childCount += 1;
-      childCalls += cm.calls;
-      childIn += cm.totalIn;
-      childCache += cm.totalCache;
-      childOut += cm.totalOut;
-      childThink += cm.totalThink;
-      childResp += cm.totalResp;
-    }
-
-    // 统计最后一条用户提问之后的模型规划步数，并从有效调用末尾切片汇总，消除按位置对齐的错位风险
-    const turnSlice = rawTurnSteps > 0 ? valid.slice(-rawTurnSteps) : [];
-    const turnSteps = turnSlice.length;
-    let turnIn = 0;
-    let turnOut = 0;
-    let turnThink = 0;
-    let turnResp = 0;
-    let turnDur = 0;
-    let turnAllThinkUnreported = turnSlice.length > 0;
-    for (let i = 0; i < turnSlice.length; i++) {
-      turnIn += turnSlice[i].inTok;
-      turnOut += turnSlice[i].outTok;
-      turnThink += turnSlice[i].thinkTok;
-      turnResp += turnSlice[i].respTok;
-      turnDur += turnSlice[i].totDur;
-      if (!turnSlice[i].thinkUnreported || turnSlice[i].thinkTok > 0) {
-        turnAllThinkUnreported = false;
-      }
-    }
-    let sessionAllThinkUnreported = totalThink === 0 && valid.length > 0;
-    if (sessionAllThinkUnreported) {
-      for (let i = 0; i < valid.length; i++) {
-        if (!valid[i].thinkUnreported) {
-          sessionAllThinkUnreported = false;
-          break;
-        }
-      }
-    }
-
     const last = valid[valid.length - 1];
-    const fallbackContextLimit = activeConfig.contextLimit || 256000;
-    const contextLimitTokens =
-      activeConfig.contextLimitOverride > 0
-        ? activeConfig.contextLimitOverride
-        : last.maxCtx > 0
-          ? last.maxCtx
-          : fallbackContextLimit;
-    const limitStr = formatContextCeiling(contextLimitTokens);
-
     const rawStreamTps = last.stream >= 0.5 ? last.outTok / last.stream : 0;
     const e2eTps = last.totDur > 0 ? last.outTok / last.totDur : 0;
     const streamRatio = last.totDur > 0 ? last.stream / last.totDur : 0;
@@ -4245,226 +1699,35 @@ function parseConversationMetrics(cascadeId, endpointOrDir, precomputedState = n
       rawStreamTps <= 600 &&
       (streamRatio >= 0.15 || (last.stream >= 2.0 && rawStreamTps <= 250));
     const displayTps = useStream ? rawStreamTps : e2eTps;
-    const ctxPct = Math.round((last.ctx / contextLimitTokens) * 100);
-    const ctxClass = ctxPct >= 90 ? 'ag-ctx-crit' : ctxPct >= 75 ? 'ag-ctx-warn' : 'ag-ctx-ok';
-    const lastCacheRate = last.ctx > 0 ? ((last.cacheRead / last.ctx) * 100).toFixed(1) : '0.0';
-    const sessionCacheRate = totalIn + totalCache > 0 ? ((totalCache / (totalIn + totalCache)) * 100).toFixed(1) : '0.0';
-    const remainCtx = Math.max(0, contextLimitTokens - last.ctx);
 
-    const subSyncing = isDraining || partialStale;
-    const isFullMetrics = activeConfig.metricsMode === 'full';
-    const turnsUnitEn = isSubagentWakeTurns
-      ? userStepsCount === 1
-        ? 'wake'
-        : 'wakes'
-      : userStepsCount === 1
-        ? 'turn'
-        : 'turns';
-    const turnsUnitZh = isSubagentWakeTurns ? '次唤醒' : '轮提问';
-    const combinedOut = totalOut + childOut;
-    let inlineHtml = '';
-    let tooltipHtml = '';
-
-    if (isFullMetrics) {
-      const subInlineHtml =
-        childCount > 0 ? `<span class="ag-sep">·</span><span class="ag-sub-badge">+${childCount} sub</span>` : '';
-      inlineHtml = [
-        `<span>${Math.round(displayTps)} tok/s</span>`,
-        `<span class="ag-sep">·</span>`,
-        `<span>${useStream ? 'TTFT' : 'Hold'} ${last.ttft.toFixed(1)}s</span>`,
-        `<span class="ag-sep">·</span>`,
-        `<span>Ctx ${fmtTok(last.ctx)}/${limitStr} <span class="${ctxClass}">(${ctxPct}%)</span></span>`,
-        `<span class="ag-sep">·</span>`,
-        `<span>Out ${fmtTok(last.outTok)}</span>`,
-        subInlineHtml
-      ].join('');
-
-      const turnOutDetailEn = turnAllThinkUnreported
-        ? `Out ${fmtNum(turnOut)} (Think+Resp merged)`
-        : `Out ${fmtNum(turnOut)} (Think ${fmtNum(turnThink)} + Resp ${fmtNum(turnResp)})`;
-      const turnOutDetailZh = turnAllThinkUnreported
-        ? `输出 ${fmtNum(turnOut)} (含思考链)`
-        : `输出 ${fmtNum(turnOut)} (思考 ${fmtNum(turnThink)} + 响应 ${fmtNum(turnResp)})`;
-      const turnRowHtml =
-        turnSteps > 1
-          ? isEnMetrics
-            ? `<div class="ag-tt-row"><span class="ag-tt-lbl">Turn Total (${turnSteps} steps)</span><span class="ag-tt-val">${turnOutDetailEn} | ${turnDur.toFixed(1)}s</span></div>`
-            : `<div class="ag-tt-row"><span class="ag-tt-lbl">本轮合计 (${turnSteps}步)</span><span class="ag-tt-val">${turnOutDetailZh} | 耗时 ${turnDur.toFixed(1)}s</span></div>`
-          : '';
-      const subRowHtml =
-        childCount > 0
-          ? isEnMetrics
-            ? `<div class="ag-tt-row"><span class="ag-tt-lbl">Subagents (${childCount}${subSyncing ? ' · syncing' : ''})</span><span class="ag-tt-val">${childCalls} calls · New ${fmtTok(childIn)} + Cache ${fmtTok(childCache)} · Out ${fmtTok(childOut)}</span></div>`
-            : `<div class="ag-tt-row"><span class="ag-tt-lbl">子 Agent (${childCount}${subSyncing ? ' · 同步中' : ''})</span><span class="ag-tt-val">${childCalls} 次 · 新增 ${fmtTok(childIn)} + 缓存 ${fmtTok(childCache)} · 输出 ${fmtTok(childOut)}</span></div>`
-          : descendantIds.length > 0 && subSyncing
-            ? isEnMetrics
-              ? `<div class="ag-tt-row"><span class="ag-tt-lbl">Subagents (syncing)</span><span class="ag-tt-val">Indexing ${descendantIds.length} sub-sessions…</span></div>`
-              : `<div class="ag-tt-row"><span class="ag-tt-lbl">子 Agent (同步中)</span><span class="ag-tt-val">正在索引 ${descendantIds.length} 个子会话…</span></div>`
-            : '';
-      const outputRowHtml =
-        childCount > 0
-          ? isEnMetrics
-            ? `<div class="ag-tt-row"><span class="ag-tt-lbl">Total Output</span><span class="ag-tt-val">Total ${fmtTok(combinedOut)} (Main ${fmtTok(totalOut)} + Sub ${fmtTok(childOut)})</span></div>`
-            : `<div class="ag-tt-row"><span class="ag-tt-lbl">累计输出量</span><span class="ag-tt-val">总计 ${fmtTok(combinedOut)} (主 ${fmtTok(totalOut)} + 子 ${fmtTok(childOut)})</span></div>`
-          : sessionAllThinkUnreported
-            ? isEnMetrics
-              ? `<div class="ag-tt-row"><span class="ag-tt-lbl">Total Output</span><span class="ag-tt-val">Total ${fmtTok(totalOut)} (Think+Resp merged)</span></div>`
-              : `<div class="ag-tt-row"><span class="ag-tt-lbl">累计输出量</span><span class="ag-tt-val">总计 ${fmtTok(totalOut)} (接口合并计入思考链)</span></div>`
-            : isEnMetrics
-              ? `<div class="ag-tt-row"><span class="ag-tt-lbl">Total Output</span><span class="ag-tt-val">Total ${fmtTok(totalOut)} (Think ${fmtTok(totalThink)} + Resp ${fmtTok(totalResp)})</span></div>`
-              : `<div class="ag-tt-row"><span class="ag-tt-lbl">累计输出量</span><span class="ag-tt-val">总计 ${fmtTok(totalOut)} (思考链 ${fmtTok(totalThink)} + 正文/工具 ${fmtTok(totalResp)})</span></div>`;
-      const stepOutValEn = last.thinkUnreported
-        ? `${fmtNum(last.outTok)} (Think+Resp merged)`
-        : `${fmtNum(last.outTok)} (Think ${fmtNum(last.thinkTok)} + Resp ${fmtNum(last.respTok)})`;
-      const stepOutValZh = last.thinkUnreported
-        ? `${fmtNum(last.outTok)} (接口合并计入思考链)`
-        : `${fmtNum(last.outTok)} (思考链 ${fmtNum(last.thinkTok)} + 正文/工具 ${fmtNum(last.respTok)})`;
-
-      tooltipHtml = isEnMetrics
-        ? [
-            `<div class="ag-tt-hdr">Latest Call (Gen #${last.idx + 1})</div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Throughput</span><span class="ag-tt-val">${useStream ? `Stream ${rawStreamTps.toFixed(1)} tok/s | ` : ''}E2E ${e2eTps.toFixed(1)} tok/s</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Latency</span><span class="ag-tt-val">${useStream ? `TTFT ${last.ttft.toFixed(2)}s | Stream ${last.stream.toFixed(2)}s | Total ${last.totDur.toFixed(2)}s` : `Wait ${last.ttft.toFixed(2)}s | Flush ${last.stream.toFixed(2)}s | Total ${last.totDur.toFixed(2)}s`}</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Context</span><span class="ag-tt-val">${fmtNum(last.ctx)} (New ${fmtNum(last.inTok)} + Cache ${fmtNum(last.cacheRead)}, ${lastCacheRate}%)</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Step Output</span><span class="ag-tt-val">${stepOutValEn}</span></div>`,
-            turnRowHtml,
-            `<div class="ag-tt-hdr ag-tt-sec">Main Session Total (${userStepsCount} ${turnsUnitEn} / ${valid.length} calls)</div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Context Window</span><span class="ag-tt-val">${fmtTok(last.ctx)} / ${limitStr} (${ctxPct}%) · ${fmtTok(remainCtx)} left</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Main Input</span><span class="ag-tt-val">New ${fmtTok(totalIn)} + Cache ${fmtTok(totalCache)} (${sessionCacheRate}% hit)</span></div>`,
-            subRowHtml,
-            outputRowHtml
-          ].join('')
-        : [
-            `<div class="ag-tt-hdr">本轮最新调用 (Gen #${last.idx + 1})</div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">生成速度</span><span class="ag-tt-val">${useStream ? `流式 ${rawStreamTps.toFixed(1)} tok/s | ` : ''}端到端（含等待） ${e2eTps.toFixed(1)} tok/s</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">响应耗时</span><span class="ag-tt-val">${useStream ? `TTFT ${last.ttft.toFixed(2)}s | 流式 ${last.stream.toFixed(2)}s | 总计 ${last.totDur.toFixed(2)}s` : `等待 ${last.ttft.toFixed(2)}s | 刷出 ${last.stream.toFixed(2)}s | 总计 ${last.totDur.toFixed(2)}s`}</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">当前上下文</span><span class="ag-tt-val">${fmtNum(last.ctx)} (新增 ${fmtNum(last.inTok)} + 缓存 ${fmtNum(last.cacheRead)}, ${lastCacheRate}%)</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">本步输出量</span><span class="ag-tt-val">${stepOutValZh}</span></div>`,
-            turnRowHtml,
-            `<div class="ag-tt-hdr ag-tt-sec">主会话累计 (${userStepsCount} ${turnsUnitZh} / ${valid.length} 次有效调用)</div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">上下文窗口用量</span><span class="ag-tt-val">${fmtTok(last.ctx)} / ${limitStr} (${ctxPct}%) · 剩余容量 ${fmtTok(remainCtx)}</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">主会话累计输入</span><span class="ag-tt-val">新增 ${fmtTok(totalIn)} + 缓存读取 ${fmtTok(totalCache)} (命中率 ${sessionCacheRate}%)</span></div>`,
-            subRowHtml,
-            outputRowHtml
-          ].join('');
-    } else {
-      const clampedPct = Math.max(0, Math.min(100, ctxPct));
-      const ringVisualPct = last.ctx > 0 && clampedPct < 5 ? 5 : clampedPct;
-      const ringCircum = 36.44;
-      const ringOffset = (ringCircum * (1 - ringVisualPct / 100)).toFixed(2);
-      const ringSvg = `<svg class="ag-ctx-ring ${ctxClass}" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle class="ag-ctx-ring-track" cx="8" cy="8" r="5.8" fill="none" stroke-width="2.1"/><circle class="ag-ctx-ring-fill" cx="8" cy="8" r="5.8" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="${ringCircum}" stroke-dashoffset="${ringOffset}" transform="rotate(-90 8 8)"/></svg>`;
-      const subInlineHtml =
-        childCount > 0 ? `<span class="ag-sep">·</span><span class="ag-sub-badge">+${childCount} sub</span>` : '';
-
-      inlineHtml = [
-        ringSvg,
-        `<span class="ag-ring-after">${Math.round(displayTps)} tok/s</span>`,
-        `<span class="ag-sep">·</span>`,
-        `<span>${useStream ? 'TTFT' : 'Hold'} ${last.ttft.toFixed(1)}s</span>`,
-        subInlineHtml
-      ].join('');
-
-      const turnDisplayNum = userStepsCount > 0 ? userStepsCount : last.idx + 1;
-      const effectiveTurnSteps = turnSteps > 0 ? turnSteps : 1;
-      const effectiveTurnDur = turnSteps > 0 ? turnDur : last.totDur;
-      const turnDurStr = effectiveTurnDur >= 10 ? `${Math.round(effectiveTurnDur)}s` : `${effectiveTurnDur.toFixed(1)}s`;
-
-      const effectiveTurnIn = turnSteps > 0 ? turnIn : last.inTok;
-      const effectiveTurnOut = turnSteps > 0 ? turnOut : last.outTok;
-      const effectiveTurnThink = turnSteps > 0 ? turnThink : last.thinkTok;
-      const effectiveTurnResp = turnSteps > 0 ? turnResp : last.respTok;
-      const effectiveThinkUnreported = turnSteps > 0 ? turnAllThinkUnreported : Boolean(last.thinkUnreported);
-      const splitSum = (effectiveTurnThink || 0) + (effectiveTurnResp || 0);
-      const thinkRatioPct = splitSum > 0 ? Math.round(((effectiveTurnThink || 0) / splitSum) * 100) : 0;
-      const respRatioPct = 100 - thinkRatioPct;
-
-      const resolveCacheTier = (rateVal) =>
-        rateVal >= 95 ? 'good' : rateVal >= 90 ? 'fair' : rateVal >= 50 ? 'low' : 'bad';
-      const lastCacheTier = resolveCacheTier(Number(lastCacheRate) || 0);
-      const sessionCacheTier = resolveCacheTier(Number(sessionCacheRate) || 0);
-      const ctxVolTier = last.ctx > 400000 ? 'bad' : last.ctx >= 200000 ? 'fair' : 'good';
-
-      const compactSplitRowEn = effectiveThinkUnreported
-        ? `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-lbl">Output</span><span class="ag-tt-val">${fmtTok(effectiveTurnOut)} <span class="ag-tt-lbl">(Think+Resp merged)</span></span></div>`
-        : `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-lbl">Output Split</span><span class="ag-tt-split-group"><span class="ag-tt-split-ratio ag-tt-think-lbl">Think ${thinkRatioPct}%</span><span class="ag-tt-split-track"><span class="ag-tt-split-think" style="width:${thinkRatioPct}%"></span><span class="ag-tt-split-resp" style="width:${respRatioPct}%"></span></span><span class="ag-tt-split-ratio ag-tt-resp-lbl">Resp ${respRatioPct}%</span></span></div>`;
-      const compactSplitRowZh = effectiveThinkUnreported
-        ? `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-lbl">本轮输出</span><span class="ag-tt-val">${fmtTok(effectiveTurnOut)} <span class="ag-tt-lbl">(接口合并计入思考链)</span></span></div>`
-        : `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-lbl">输出比例</span><span class="ag-tt-split-group"><span class="ag-tt-split-ratio ag-tt-think-lbl">思考链 ${thinkRatioPct}%</span><span class="ag-tt-split-track"><span class="ag-tt-split-think" style="width:${thinkRatioPct}%"></span><span class="ag-tt-split-resp" style="width:${respRatioPct}%"></span></span><span class="ag-tt-split-ratio ag-tt-resp-lbl">正文/工具 ${respRatioPct}%</span></span></div>`;
-      const turnHdrLabelEn = isSubagentWakeTurns ? `Wake #${turnDisplayNum}` : `Turn #${turnDisplayNum}`;
-      const turnHdrLabelZh = isSubagentWakeTurns ? `第${turnDisplayNum}次唤醒` : `第${turnDisplayNum}轮`;
-      const subCompactRowHtml =
-        childCount > 0
-          ? isEnMetrics
-            ? `<div class="ag-tt-row"><span class="ag-tt-lbl">Subagents (${childCount}${subSyncing ? ' · syncing' : ''})</span><span class="ag-tt-val">${childCalls} calls · Out ${fmtTok(childOut)} (Total ${fmtTok(combinedOut)})</span></div>`
-            : `<div class="ag-tt-row"><span class="ag-tt-lbl">子 Agent (${childCount}${subSyncing ? ' · 同步中' : ''})</span><span class="ag-tt-val">${childCalls} 次 · 输出 ${fmtTok(childOut)}（总计 ${fmtTok(combinedOut)}）</span></div>`
-          : '';
-
-      tooltipHtml = isEnMetrics
-        ? [
-            `<div class="ag-tt-hdr"><span>Current Turn</span><span class="ag-tt-hdr-meta">${turnHdrLabelEn} · ${effectiveTurnSteps} ${effectiveTurnSteps === 1 ? 'step' : 'steps'} · ${turnDurStr}</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Throughput</span><span class="ag-tt-val">${useStream ? `Stream ${rawStreamTps.toFixed(1)} tok/s | ` : ''}E2E ${e2eTps.toFixed(1)} tok/s</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">Latency</span><span class="ag-tt-val">${useStream ? `TTFT ${last.ttft.toFixed(2)}s | Stream ${last.stream.toFixed(2)}s | Total ${last.totDur.toFixed(2)}s` : `Wait ${last.ttft.toFixed(2)}s | Flush ${last.stream.toFixed(2)}s | Total ${last.totDur.toFixed(2)}s`}</span></div>`,
-            `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-lbl">Net Input</span><span class="ag-tt-compact-right"><span class="ag-tt-val">+${fmtTok(effectiveTurnIn)}</span><span class="ag-tt-cache-tag ag-cache-${lastCacheTier}">Cache ${lastCacheRate}%</span></span></div>`,
-            compactSplitRowEn,
-            `<div class="ag-tt-hdr ag-tt-sec"><span>Session Total</span><span class="ag-tt-hdr-meta">${userStepsCount} ${turnsUnitEn} / ${valid.length} calls</span></div>`,
-            `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-bar-group"><span class="ag-tt-ctx-bar"><span class="ag-tt-ctx-fill ${ctxClass}" style="width:${clampedPct}%"></span></span><span class="ag-tt-bar-lbl ag-tt-num-${ctxVolTier}">${fmtTok(last.ctx)}/${limitStr} (${ctxPct}%)</span></span><span class="ag-tt-nowrap"><span class="ag-tt-lbl">Avg Cache </span><span class="ag-tt-val ag-tt-num-${sessionCacheTier}">${sessionCacheRate}%</span></span></div>`,
-            subCompactRowHtml
-          ].join('')
-        : [
-            `<div class="ag-tt-hdr"><span>当前轮次</span><span class="ag-tt-hdr-meta">${turnHdrLabelZh} 总${effectiveTurnSteps}步 共耗时${turnDurStr}</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">生成速度</span><span class="ag-tt-val">${useStream ? `流式 ${rawStreamTps.toFixed(1)} tok/s | ` : ''}端到端 ${e2eTps.toFixed(1)} tok/s</span></div>`,
-            `<div class="ag-tt-row"><span class="ag-tt-lbl">响应耗时</span><span class="ag-tt-val">${useStream ? `TTFT ${last.ttft.toFixed(2)}s | 流式 ${last.stream.toFixed(2)}s | 总计 ${last.totDur.toFixed(2)}s` : `等待 ${last.ttft.toFixed(2)}s | 刷出 ${last.stream.toFixed(2)}s | 总计 ${last.totDur.toFixed(2)}s`}</span></div>`,
-            `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-lbl">本轮净增</span><span class="ag-tt-compact-right"><span class="ag-tt-val">+${fmtTok(effectiveTurnIn)}</span><span class="ag-tt-cache-tag ag-cache-${lastCacheTier}">缓存率 ${lastCacheRate}%</span></span></div>`,
-            compactSplitRowZh,
-            `<div class="ag-tt-hdr ag-tt-sec"><span>会话总计</span><span class="ag-tt-hdr-meta">${userStepsCount} ${turnsUnitZh} / ${valid.length} 次调用</span></div>`,
-            `<div class="ag-tt-row ag-tt-row-merged"><span class="ag-tt-bar-group"><span class="ag-tt-ctx-bar"><span class="ag-tt-ctx-fill ${ctxClass}" style="width:${clampedPct}%"></span></span><span class="ag-tt-bar-lbl ag-tt-num-${ctxVolTier}">${fmtTok(last.ctx)}/${limitStr} (${ctxPct}%)</span></span><span class="ag-tt-nowrap"><span class="ag-tt-lbl">全轮次平均缓存 </span><span class="ag-tt-val ag-tt-num-${sessionCacheTier}">${sessionCacheRate}%</span></span></div>`,
-            subCompactRowHtml
-          ].join('');
-    }
-
-    const perfTps = Number.isFinite(displayTps) && displayTps > 0 ? Number(displayTps.toFixed(1)) : 0;
-    const perfTtftSec = Number.isFinite(last.ttft) && last.ttft >= 0 ? Number(last.ttft.toFixed(1)) : null;
-    const perfTotalSec = Number.isFinite(last.totDur) && last.totDur > 0 ? Number(last.totDur.toFixed(1)) : null;
-    const perfCachePct =
-      last.ctx > 0 ? Math.max(0, Math.min(100, Math.round((last.cacheRead / last.ctx) * 100))) : null;
-    const perfSessionCachePct =
-      totalIn + totalCache > 0
-        ? Math.max(0, Math.min(100, Math.round((totalCache / (totalIn + totalCache)) * 100)))
-        : null;
     const perf = {
-      tps: perfTps,
+      tps: Number.isFinite(displayTps) && displayTps > 0 ? Number(displayTps.toFixed(1)) : 0,
       useStream: Boolean(useStream),
-      ttftSec: perfTtftSec,
-      totalSec: perfTotalSec,
-      cachePct: perfCachePct,
-      sessionCachePct: perfSessionCachePct,
-      turns: userStepsCount,
-      calls: valid.length,
-      childCount
+      ttftSec: Number.isFinite(last.ttft) && last.ttft >= 0 ? Number(last.ttft.toFixed(1)) : null,
+      totalSec: Number.isFinite(last.totDur) && last.totDur > 0 ? Number(last.totDur.toFixed(1)) : null,
+      cachePct: last.ctx > 0 ? Math.max(0, Math.min(100, Math.round((last.cacheRead / last.ctx) * 100))) : null,
+      sessionCachePct:
+        totalIn + totalCache > 0
+          ? Math.max(0, Math.min(100, Math.round((totalCache / (totalIn + totalCache)) * 100)))
+          : null,
+      calls: valid.length
     };
 
     const payload = {
       cascadeId,
       hasData: true,
       dbFound: true,
-      sig: compositeSig,
-      isDraining,
-      partialStale,
-      perf,
-      inlineHtml,
-      tooltipHtml
+      sig,
+      perf
     };
     setBoundedMap(lastBestEffortPayloadCache, dbPath, payload, 64);
-    if (!isDraining && !partialStale) {
-      setMetricsCache(dbPath, { sig: compositeSig, payload });
-    }
+    setMetricsCache(dbPath, { sig, payload });
     return payload;
   } catch {
-    // 若遇 SQLITE_BUSY 等瞬态锁竞争，标记 transientError 使得上层不锁死 lastPushedHash，下一轮自动重试
     return {
       cascadeId,
       transientError: true,
-      cachedPayload: cached?.payload || null
+      cachedPayload: cached?.payload || lastBestEffortPayloadCache.get(dbPath) || null
     };
   } finally {
     try {
@@ -5034,127 +2297,6 @@ function parseMetricsSubscriptionPayload(rawPayload) {
   }
   const ids = normalizeCascadeIdList(raw);
   return { valid: ids.length > 0, ids };
-}
-
-function resolveSafeLocalFileFromUrl(rawUrl) {
-  if (typeof rawUrl !== 'string') return { ok: false, reason: 'invalid_type' };
-  const raw = rawUrl.trim();
-  if (!raw || raw.length > 4096 || /[\0\r\n]/.test(raw)) {
-    return { ok: false, reason: 'invalid_url' };
-  }
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    return { ok: false, reason: 'malformed_url' };
-  }
-  const proto = parsed.protocol.toLowerCase();
-  if (proto !== 'file:' && proto !== 'vscode-file:') {
-    return { ok: false, reason: 'disallowed_protocol' };
-  }
-  const hostLow = (parsed.hostname || '').toLowerCase();
-  if (hostLow && hostLow !== 'localhost') {
-    return { ok: false, reason: 'disallowed_file_host' };
-  }
-  let pathname = parsed.pathname || '';
-  if (proto === 'vscode-file:') {
-    pathname = pathname.replace(/^\/vscode-app(?=\/)/i, '');
-  }
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return { ok: false, reason: 'invalid_uri_encoding' };
-  }
-  if (!decoded || !decoded.startsWith('/') || /[\0\r\n]/.test(decoded)) {
-    return { ok: false, reason: 'invalid_posix_path' };
-  }
-  let realPath = '';
-  try {
-    realPath = fs.realpathSync(decoded);
-  } catch {
-    return { ok: false, reason: 'realpath_failed' };
-  }
-  if (!realPath || !realPath.startsWith('/') || /[\0\r\n]/.test(realPath)) {
-    return { ok: false, reason: 'invalid_resolved_path' };
-  }
-  let st;
-  try {
-    st = fs.statSync(realPath);
-  } catch {
-    return { ok: false, reason: 'stat_failed' };
-  }
-  if (!st.isFile()) {
-    return { ok: false, reason: 'not_regular_file' };
-  }
-  return { ok: true, realPath };
-}
-
-function resolveSafeBrowserPreviewFileUrl(rawPayload) {
-  const fileRes = resolveSafeLocalFileFromUrl(rawPayload);
-  if (!fileRes.ok) return fileRes;
-  const { realPath } = fileRes;
-  const ext = path.extname(realPath);
-  if (!BROWSER_PREVIEW_EXT_WHITELIST_RE.test(ext)) {
-    return { ok: false, reason: 'extension_not_allowed', ext };
-  }
-  const safeFileUrl = pathToFileURL(realPath).href;
-  if (!safeFileUrl.startsWith('file://') || /[\0\r\n]/.test(safeFileUrl)) {
-    return { ok: false, reason: 'invalid_safe_file_url' };
-  }
-  return { ok: true, realPath, safeFileUrl };
-}
-
-function launchSafeFileUrlInDefaultBrowser(safeFileUrl) {
-  if (!safeFileUrl || typeof safeFileUrl !== 'string') return;
-  execFile('/usr/bin/open', [safeFileUrl], () => {});
-}
-
-function launchSafeFileInDetectedEditor(rawPayload) {
-  if (typeof rawPayload !== 'string' || rawPayload.length > 4608) {
-    return { ok: false, reason: 'invalid_payload' };
-  }
-  let req;
-  try {
-    req = JSON.parse(rawPayload);
-  } catch {
-    return { ok: false, reason: 'invalid_json' };
-  }
-  const editorId = typeof req?.id === 'string' ? req.id.trim().toLowerCase() : '';
-  const editors = detectInstalledExternalEditors();
-  const editor = editors.byId.get(editorId);
-  if (!editor || !editor.execPath) {
-    return { ok: false, reason: 'editor_not_installed' };
-  }
-  if (!fs.existsSync(editor.execPath)) {
-    return { ok: false, reason: 'editor_missing_on_disk' };
-  }
-  const fileRes = resolveSafeLocalFileFromUrl(req?.fileUrl);
-  if (!fileRes.ok) return fileRes;
-  const { realPath } = fileRes;
-  const rawLine = Number(req?.line);
-  const line = Number.isInteger(rawLine) && rawLine > 0 && rawLine <= 10000000 ? rawLine : 0;
-
-  let editorArgs;
-  if (editor.family === 'jetbrains') {
-    editorArgs = line > 0 ? ['--line', String(line), realPath] : [realPath];
-  } else if (editor.family === 'zed') {
-    editorArgs = [line > 0 ? `${realPath}:${line}:1` : realPath];
-  } else if (editor.family === 'sublime') {
-    editorArgs = [line > 0 ? `${realPath}:${line}` : realPath];
-  } else {
-    editorArgs = ['--goto', line > 0 ? `${realPath}:${line}:1` : realPath];
-  }
-
-  const cleanEnv = { ...process.env };
-  delete cleanEnv.ELECTRON_RUN_AS_NODE;
-
-  if (editor.isMacApp) {
-    execFile('/usr/bin/open', ['-a', editor.execPath, '--args', ...editorArgs], { env: cleanEnv }, () => {});
-  } else {
-    execFile(editor.execPath, editorArgs, { env: cleanEnv }, () => {});
-  }
-  return { ok: true, editorId, realPath, line };
 }
 
 const PRELOAD_CM_HOOK_REV = 3;
@@ -5789,33 +2931,29 @@ function attachTarget(target, endpoint) {
         const ids = [...watchedCascadeIds];
         const subscriptionSig = ids.join(',');
         const currentEndpoint = attachedTargets.get(target.id)?.endpoint || endpoint;
-        // One shared budget for the entire cascade batch, not one budget per pane.
-        // This is a soft CPU/open budget: a single blocking filesystem/SQLite call is not interruptible.
-        const budget = createMetricsPassBudget();
         const pendingUpdates = [];
         const start = metricsCursor % ids.length;
         for (let i = 0; i < ids.length; i++) {
-          if (!metricsBudgetAvailable(budget)) break;
           const index = (start + i) % ids.length;
           const cid = ids[index];
           metricsCursor = (index + 1) % ids.length;
           let state = perCascadeState.get(cid);
           if (!state) { state = { lastPushedHash: '', lastRenderedSig: '' }; perCascadeState.set(cid, state); }
           const dbState = getDbState(cid, currentEndpoint);
-          const dir = dbState?.dbPath ? path.dirname(dbState.dbPath) : '';
-          const childSnap = dir ? getCompositeChildSnapshot(cid, dir, dbState.rawSig || dbState.sig, budget) : null;
-          const sig = childSnap?.sig || dbState?.sig || 'empty';
+          const sig = dbState?.sig || 'empty';
           const sessionKey = `${cid}@${sig}|${metricsConfigEpoch}`;
-          if (!force && !childSnap?.isDraining && !childSnap?.partialStale && sessionKey === state.lastPushedHash) continue;
-          const payload = parseConversationMetrics(cid, currentEndpoint, dbState, childSnap, budget);
+          if (!force && sessionKey === state.lastPushedHash) continue;
+          const payload = parseConversationMetrics(cid, currentEndpoint, dbState);
           if (!payload || payload.transientError) {
             if (force && payload?.cachedPayload) pendingUpdates.push({ cid, payload: payload.cachedPayload });
             continue;
           }
-          const renderedSig = `${payload.hasData ? '1' : '0'}:${payload.dbFound ? '1' : '0'}\n${JSON.stringify(payload.perf || null)}\n${payload.inlineHtml || ''}\n${payload.tooltipHtml || ''}`;
+          const renderedSig = `${payload.hasData ? '1' : '0'}:${payload.dbFound ? '1' : '0'}\n${JSON.stringify(payload.perf || null)}`;
           if (force || renderedSig !== state.lastRenderedSig) {
-            pendingUpdates.push({ cid, payload, state, renderedSig, sessionKey, canCommitHash: !payload.isDraining && !payload.partialStale });
-          } else state.lastPushedHash = !payload.isDraining && !payload.partialStale ? sessionKey : '';
+            pendingUpdates.push({ cid, payload, state, renderedSig, sessionKey, canCommitHash: true });
+          } else {
+            state.lastPushedHash = sessionKey;
+          }
         }
         if (!valid() || !pendingUpdates.length) return;
         const payloads = pendingUpdates.map(u => u.payload);
@@ -5909,7 +3047,6 @@ function attachTarget(target, endpoint) {
               if (checkVal.mode === 'dark' || checkVal.mode === 'light') {
                 const prevMode = targetThemeModes.get(target.id);
                 targetThemeModes.set(target.id, checkVal.mode);
-                syncAmarkHostThemeState({ mode: checkVal.mode });
                 if (prevMode !== checkVal.mode) {
                   syncThemeToChildIframes(target.id, checkVal.mode);
                 }
@@ -5958,7 +3095,6 @@ function attachTarget(target, endpoint) {
             if (state.mode === 'dark' || state.mode === 'light') {
               const prevMode = targetThemeModes.get(target.id);
               targetThemeModes.set(target.id, state.mode);
-              syncAmarkHostThemeState({ mode: state.mode });
               if (prevMode !== state.mode) {
                 syncThemeToChildIframes(target.id, state.mode);
               }
@@ -6079,11 +3215,6 @@ function attachTarget(target, endpoint) {
           if (target.type === 'page') {
             await send('Runtime.addBinding', { name: '__agRequestMetrics' });
             await send('Runtime.addBinding', { name: '__agSetUiLang' });
-            await send('Runtime.addBinding', { name: '__agSyncHostThemeMode' });
-            await send('Runtime.addBinding', { name: '__agOpenInBrowser' });
-            await send('Runtime.addBinding', { name: '__agOpenInEditor' });
-            await send('Runtime.addBinding', { name: '__agOpenInAmark' });
-            await send('Runtime.addBinding', { name: '__agUpdateAction' });
           }
         }
         if (ws.readyState !== WebSocket.OPEN || nonHostSettled || !hostConfirmed || generation !== navigationGeneration) {
@@ -6256,41 +3387,6 @@ function attachTarget(target, endpoint) {
             }
             return;
           }
-          if (
-            msg.method === 'Runtime.bindingCalled' &&
-            (msg.params?.name === '__agOpenInBrowser' ||
-              msg.params?.name === '__agOpenInEditor' ||
-              msg.params?.name === '__agOpenInAmark')
-          ) {
-            if (
-              !hostConfirmed ||
-              nonHostSettled ||
-              target.type !== 'page' ||
-              !activeConfig.enabled ||
-              activeConfig.modules?.contextMenu === false
-            ) {
-              return;
-            }
-            const nowAction = Date.now();
-            if (nowAction - lastOpenExternalActionAt < 350) return;
-            lastOpenExternalActionAt = nowAction;
-            if (msg.params.name === '__agOpenInBrowser') {
-              const checked = resolveSafeBrowserPreviewFileUrl(msg.params.payload);
-              if (checked.ok && checked.safeFileUrl) {
-                launchSafeFileUrlInDefaultBrowser(checked.safeFileUrl);
-              }
-            } else if (msg.params.name === '__agOpenInAmark') {
-              preloadSafeFileInAmark(msg.params.payload);
-            } else {
-              launchSafeFileInDetectedEditor(msg.params.payload);
-            }
-            return;
-          }
-          if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agUpdateAction') {
-            if (!hostConfirmed || nonHostSettled || target.type !== 'page' || !activeConfig.enabled) return;
-            handleUpdateActionFromUi(msg.params.payload);
-            return;
-          }
           if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agRequestMetrics') {
             if (!hostConfirmed || nonHostSettled || target.type !== 'page' || !activeConfig.enabled) return;
             const parsed = parseMetricsSubscriptionPayload(msg.params.payload);
@@ -6308,26 +3404,6 @@ function attachTarget(target, endpoint) {
             const persistedOk = SAFE_MODE ? true : persistUiLangToUserConfig(normLang, true);
             if (persistedOk) {
               broadcastUiLangToTargets(normLang, target.id);
-            }
-            return;
-          }
-          if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agSyncHostThemeMode') {
-            const mode = String(msg.params.payload || '').trim();
-            const contextId = msg.params.executionContextId;
-            if (hostConfirmed && target.type === 'page' && activeConfig.enabled &&
-                (mode === 'dark' || mode === 'light') && Number.isInteger(contextId) && contextId > 0) {
-              const generation = navigationGeneration;
-              send('Runtime.evaluate', {
-                contextId,
-                expression: `window.top === window && window.__ag_resolved_theme_mode === ${JSON.stringify(mode)} && (${HOST_PROBE_EXPRESSION}) === 'host'`,
-                returnByValue: true
-              }).then(res => {
-                if (res?.result?.result?.value !== true || !hostConfirmed || nonHostSettled ||
-                    !activeConfig.enabled || generation !== navigationGeneration) return;
-                targetThemeModes.set(target.id, mode);
-                syncAmarkHostThemeState({ mode });
-                syncThemeToChildIframes();
-              }).catch(() => {});
             }
             return;
           }
@@ -6449,7 +3525,6 @@ async function sync() {
   syncTickCount = (syncTickCount + 1) % 6000;
   try {
     const upgradeYieldActive =
-      (typeof updateUpgradeInFlight !== 'undefined' && updateUpgradeInFlight) ||
       (typeof readActiveUpgradeLock === 'function' && readActiveUpgradeLock().active) ||
       (typeof isDiskCoreVersionMismatched === 'function' && isDiskCoreVersionMismatched());
     if (!RUN_ONCE && upgradeYieldActive) {
@@ -6459,8 +3534,6 @@ async function sync() {
     if (!activeConfig.enabled) {
       targetThemeModes.clear();
     }
-    if (typeof syncExternalCliWatcher === 'function') syncExternalCliWatcher();
-    if (typeof broadcastExternalCliState === 'function') broadcastExternalCliState(bundleChanged);
     if (!isEventDiscoveryEnabled()) {
       closeAllBrowserWatchers();
     }
@@ -6663,26 +3736,6 @@ async function sync() {
     }
     syncThemeToChildIframes();
     if (!RUN_ONCE && !SAFE_MODE) {
-      if (typeof syncUpdateDiskStateIfChanged === 'function' && syncUpdateDiskStateIfChanged()) {
-        if (typeof broadcastUpdateStatusToTargets === 'function' && typeof getPublicUpdateStatus === 'function') {
-          broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-        }
-      } else if (
-        syncTickCount % 4 === 0 &&
-        activeConfig.modules?.updateCheck !== false &&
-        typeof cachedLocalRepoState !== 'undefined' &&
-        typeof inspectLocalSourceRepoState === 'function'
-      ) {
-        const prevLocalSig = cachedLocalRepoState.state.sig;
-        const nextLocal = inspectLocalSourceRepoState({ force: true });
-        if (
-          nextLocal.sig !== prevLocalSig &&
-          typeof broadcastUpdateStatusToTargets === 'function' &&
-          typeof getPublicUpdateStatus === 'function'
-        ) {
-          broadcastUpdateStatusToTargets(getPublicUpdateStatus());
-        }
-      }
       if (
         reachableChannels.size === 0 &&
         attachedTargets.size === 0 &&
@@ -6952,9 +4005,7 @@ function isZeroCdpIdleGateActive(cfg = activeConfig) {
     themeColorsOff &&
     editorialCssOff &&
     m.i18n === false &&
-    m.metrics === false &&
-    m.contextMenu === false &&
-    m.externalCliStatus === false;
+    m.metrics === false;
   if (!allInjectionModulesOff) return false;
   return cfg.hasCustomAssets !== true;
 }
@@ -7071,11 +4122,9 @@ async function maybeAutoRelaunchColdStartWithoutCdpAsync(reachableChannels = nul
       const relaunchArgs = [...splitMacArgvPreservingSimpleFlags(proc.argv), '--remote-debugging-port=0'];
       const argsB64 = Buffer.from(JSON.stringify(relaunchArgs), 'utf8').toString('base64');
       const nodeBin =
-        typeof resolveUpgradeNodeExecPath === 'function'
-          ? resolveUpgradeNodeExecPath()
-          : process.env.ANTIGRAVITY_NODE_PATH && fs.existsSync(process.env.ANTIGRAVITY_NODE_PATH)
-            ? process.env.ANTIGRAVITY_NODE_PATH
-            : process.execPath;
+        process.env.ANTIGRAVITY_NODE_PATH && fs.existsSync(process.env.ANTIGRAVITY_NODE_PATH)
+          ? process.env.ANTIGRAVITY_NODE_PATH
+          : process.execPath;
 
       // 通过 detached 子进程执行接力重启，确保 Sidecar 随宿主退出时仍能完成等待与重新拉起
       const helper = spawn(
@@ -7121,14 +4170,4 @@ if (RUN_ONCE) {
   process.exit(0);
 } else {
   setInterval(sync, 2500);
-  if (!SAFE_MODE && typeof setTimeout === 'function') {
-    const initUpdTimer = setTimeout(() => {
-      void checkForPatchUpdateAsync({ force: false });
-    }, UPDATE_INITIAL_DELAY_MS);
-    initUpdTimer.unref?.();
-    const periodicUpdTimer = setInterval(() => {
-      void checkForPatchUpdateAsync({ force: false });
-    }, 6 * 60 * 60 * 1000);
-    periodicUpdTimer.unref?.();
-  }
 }

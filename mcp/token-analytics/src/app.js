@@ -80,7 +80,6 @@ const dataState = {
   fetchedAt: 0,
   payload: null,
   summary: null,
-  extCli: { activeCount: 0, workers: [], sig: 'empty' },
   userPricingEntries: [],
   pricingMemo: new Map()
 };
@@ -88,7 +87,6 @@ const dataState = {
 const hmDayByDate = new Map();
 let cachedBaseVm = { key: '', payloadRef: null, vm: null };
 let searchDebounceTimer = null;
-let extCliPollTimer = null;
 let initialFetchStarted = false;
 let lastFetchedChannel = '';
 
@@ -733,14 +731,6 @@ function fmtLastActive(tsSec) {
   return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`;
 }
 
-function formatExtCliDur(ms) {
-  const sec = Math.max(0, Math.round((Number(ms) || 0) / 1000));
-  if (sec < 60) return `${sec}s`;
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return s > 0 ? `${m}m${s}s` : `${m}m`;
-}
-
 // ============================================================================
 // Tooltips (Heatmap & Cursor Cost / Metric Formula)
 // ============================================================================
@@ -999,17 +989,6 @@ function ensurePanelSkeleton(panel) {
         </div>
       </div>
 
-      <section id="ag-ta-extcli-card" class="ag-ta-card" hidden>
-        <div class="ag-ta-card-head">
-          <div>
-            <h2 class="ag-ta-card-h2">${en ? 'External CLI Workers (model-dispatch)' : '外部 CLI 任务状态（model-dispatch）'}</h2>
-            <p id="ag-ta-extcli-desc" class="ag-ta-card-desc">${en ? 'Live read-only worker monitor' : '只读实时监测 Codex / Claude Code 外部任务'}</p>
-          </div>
-          <button type="button" id="ag-ta-extcli-refresh" class="ag-ta-extcli-refresh">${en ? 'Check' : '检测'}</button>
-        </div>
-        <div id="ag-ta-extcli-list" class="ag-ta-extcli-list"></div>
-      </section>
-
       <div id="ag-ta-filters-bar" class="ag-ta-filters-bar" data-active="0">
         <span class="ag-ta-filters-lbl">${en ? 'Active Filters:' : '当前联动筛选：'}</span>
         <div id="ag-ta-filter-pills" class="ag-ta-filter-pills">
@@ -1193,16 +1172,11 @@ function bindPanelEventsOnce(panel) {
     const el = e.target instanceof Element ? e.target : null;
     if (!el) return;
     const btn = el.closest(
-      '[data-lang], [data-scope], [data-metric], [data-range], [data-dmode], [data-mg], [data-emode], [data-hm-date], [data-bar-date], [data-model-key], [data-scen-key], [data-proj-key], [data-proj-card], [data-toggle-sub], [data-clear-filter], #ag-ta-refresh-btn, #ag-ta-clear-filters, #ag-ta-extcli-refresh'
+      '[data-lang], [data-scope], [data-metric], [data-range], [data-dmode], [data-mg], [data-emode], [data-hm-date], [data-bar-date], [data-model-key], [data-scen-key], [data-proj-key], [data-proj-card], [data-toggle-sub], [data-clear-filter], #ag-ta-refresh-btn, #ag-ta-clear-filters'
     );
     if (!btn) return;
     if (btn.id === 'ag-ta-refresh-btn') {
       void fetchAnalytics(e.shiftKey ? 'hard' : true);
-      void fetchExtCliStatus();
-      return;
-    }
-    if (btn.id === 'ag-ta-extcli-refresh') {
-      void fetchExtCliStatus();
       return;
     }
     if (btn.id === 'ag-ta-clear-filters') {
@@ -1415,65 +1389,6 @@ function syncPanelSwitchers(panel) {
   if (cb && cb.checked !== uiState.onlyLowCache) cb.checked = uiState.onlyLowCache;
 }
 
-function renderExternalCliSection(panel) {
-  const card = panel.querySelector('#ag-ta-extcli-card');
-  const list = panel.querySelector('#ag-ta-extcli-list');
-  const desc = panel.querySelector('#ag-ta-extcli-desc');
-  if (!card || !list) return;
-  const snap = dataState.extCli;
-  const workers = Array.isArray(snap?.workers) ? snap.workers : [];
-  if (workers.length === 0) {
-    card.hidden = true;
-    return;
-  }
-  card.hidden = false;
-  const en = isEn();
-  const runningN = Number(snap.activeCount) || 0;
-  if (desc) {
-    desc.textContent =
-      runningN > 0
-        ? en
-          ? `${runningN} running external CLI worker${runningN > 1 ? 's' : ''}`
-          : `${runningN} 个外部 CLI 任务正在运行`
-        : en
-          ? 'Recent external CLI tasks (last 5 minutes)'
-          : '近期外部 CLI 任务记录（最近 5 分钟）';
-  }
-  const phaseLabel = (w) => {
-    if (w.status === 'completed') return en ? 'Done' : '已完成';
-    if (w.status === 'canceled') return en ? 'Canceled' : '已中止';
-    if (w.status === 'failed') return en ? 'Failed' : '失败';
-    const mapEn = { starting: 'Starting', thinking: 'Thinking', tool: 'Tool', responding: 'Writing' };
-    const mapZh = { starting: '启动中', thinking: '思考中', tool: '执行工具', responding: '输出中' };
-    return (en ? mapEn : mapZh)[w.phase] || (en ? 'Running' : '运行中');
-  };
-  list.innerHTML = workers
-    .slice(0, 4)
-    .map((w) => {
-      const eng = w.engine === 'codex' ? 'Codex' : 'Claude';
-      const tone = w.status === 'running' ? 'running' : w.status === 'completed' ? 'done' : 'err';
-      const title =
-        w.role && w.role.toLowerCase() !== `${w.engine} ${w.mode}` ? `${eng} · ${w.role}` : `${eng} (${w.mode})`;
-      const metaParts = [phaseLabel(w), formatExtCliDur(w.durationMs)];
-      if (w.toolCalls > 0) metaParts.push(en ? `${w.toolCalls} tools` : `${w.toolCalls}工具`);
-      if (w.filesChangedCount > 0) metaParts.push(en ? `${w.filesChangedCount} files` : `${w.filesChangedCount}文件`);
-      const totTok = (w.inputTokens || 0) + (w.cacheReadTokens || 0) + (w.outputTokens || 0);
-      if (totTok > 0) metaParts.push(taFormatCompact(totTok));
-      if (typeof w.costUsd === 'number' && w.costUsd > 0) metaParts.push(taFormatUsd(w.costUsd, { mode: 'cell' }));
-      const subText = w.error || w.lastActivity || '';
-      return (
-        `<div class="ag-ta-extcli-row">` +
-        `<div class="ag-ta-extcli-top">` +
-        `<span class="ag-ta-extcli-title"><span class="ag-ta-dot" data-tone="${tone}" aria-hidden="true"></span>${esc(title)}<span class="ag-ta-badge ag-ta-mono">${esc(w.model || 'default')}</span></span>` +
-        `<span class="ag-ta-extcli-meta ag-ta-num-font">${esc(metaParts.join(' · '))}</span>` +
-        `</div>` +
-        (subText ? `<div class="ag-ta-extcli-sub" data-err="${w.error ? '1' : '0'}" title="${esc(subText)}">${esc(subText)}</div>` : '') +
-        `</div>`
-      );
-    })
-    .join('');
-}
-
 function renderExplorerSections(panel, vm) {
   const en = isEn();
   const chipsEl = panel.querySelector('#ag-ta-project-chips');
@@ -1600,7 +1515,6 @@ function renderPanel() {
   ensurePanelSkeleton(panel);
   bindPanelEventsOnce(panel);
   syncPanelSwitchers(panel);
-  renderExternalCliSection(panel);
 
   const refreshBtn = panel.querySelector('#ag-ta-refresh-btn');
   if (refreshBtn) {
@@ -1917,36 +1831,6 @@ function applyToolInputArgs(args) {
   return channelChanged;
 }
 
-function syncExtCliPollTimer() {
-  if (extCliPollTimer) {
-    clearInterval(extCliPollTimer);
-    extCliPollTimer = null;
-  }
-  if ((dataState.extCli?.activeCount || 0) > 0) {
-    extCliPollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void fetchExtCliStatus();
-      }
-    }, 10000);
-  }
-}
-
-async function fetchExtCliStatus() {
-  if (!dataState.connected) return;
-  try {
-    const res = await app.callServerTool({ name: 'cli_status', arguments: {} });
-    const snap = res?.structuredContent;
-    if (snap && typeof snap === 'object' && Array.isArray(snap.workers)) {
-      dataState.extCli = snap;
-      const panel = getPanel();
-      if (panel) renderExternalCliSection(panel);
-      syncExtCliPollTimer();
-    }
-  } catch {
-    // Graceful no-op if external CLI probe is unavailable
-  }
-}
-
 async function fetchAnalytics(force = false) {
   if (!dataState.connected) return;
   if (dataState.loading && !force) return;
@@ -2009,7 +1893,6 @@ app.ontoolresult = (result) => {
   if (dataState.connected && (!initialFetchStarted || lastFetchedChannel !== uiState.channel)) {
     initialFetchStarted = true;
     void fetchAnalytics(false);
-    void fetchExtCliStatus();
   }
 };
 
@@ -2031,7 +1914,6 @@ async function boot() {
     if (!initialFetchStarted) {
       initialFetchStarted = true;
       void fetchAnalytics(false);
-      void fetchExtCliStatus();
     }
   } catch (err) {
     dataState.error = String(err?.message || err || 'Failed to connect MCP App host');

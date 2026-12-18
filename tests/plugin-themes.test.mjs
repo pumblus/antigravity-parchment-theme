@@ -310,7 +310,7 @@ test('plugin-themes: sandboxed Sidecar registration stages themes/*.json without
     const toolNames = [...serverSrc.matchAll(/name:\s*'(open_usage|query_usage|cli_status|[a-z0-9_]+)'/g)]
       .map((m) => m[1])
       .filter((n) => n === 'open_usage' || n === 'query_usage' || n === 'cli_status');
-    assert.deepEqual(new Set(toolNames), new Set(['open_usage', 'query_usage', 'cli_status']));
+    assert.deepEqual(new Set(toolNames), new Set(['open_usage', 'query_usage']));
     for (const toolName of toolNames) {
       const fullToolName = `mcp_antigravity-parchment-theme_ta_${toolName}`;
       assert.ok(fullToolName.length <= 64, `prefixed MCP tool name exceeds 64 chars: ${fullToolName} (${fullToolName.length})`);
@@ -373,22 +373,18 @@ test('plugin-themes: stripped CSS (modules.theme=false) has ZERO orphan --ag-* r
   const orphans = [...refsAfter].filter((v) => !defsAfter.has(v)).sort();
   assert.deepEqual(orphans, [], `Found orphan --ag-* CSS variables in stripped widgets CSS: ${orphans.join(', ')}`);
 
-  // Radius defaults must reside inside always-active CORE widgets section so tooltips/settings/ctxmenu all inherit them
+  // Radius defaults must reside inside always-active CORE widgets section so tooltips/settings inherit them
   const coreWidgetsCss = strippedWidgetsCss.slice(strippedWidgetsCss.indexOf(coreWidgetsMarker));
   for (const radiusVar of [
-    '--ag-radius-menu',
-    '--ag-radius-menu-inset',
-    '--ag-radius-menu-item',
     '--ag-radius-control'
   ]) {
     assert.match(coreWidgetsCss, new RegExp(`${radiusVar}\\s*:\\s*\\d+px`), `missing ${radiusVar} inside core widgets :root`);
   }
 
-  // Native host bindings for widget dividers & sub-badges (no leak of theme-only vars)
+  // Native host bindings for sub-badges (no leak of theme-only vars)
   assert.ok(!strippedWidgetsCss.includes('--ag-composer-tray-divider'), 'widgets CSS must not reference theme-only --ag-composer-tray-divider');
   assert.ok(!strippedWidgetsCss.includes('--ag-theme-sub-bg'), 'widgets CSS must not reference theme-only --ag-theme-sub-bg');
   assert.ok(!strippedWidgetsCss.includes('--ag-theme-sub-fg'), 'widgets CSS must not reference theme-only --ag-theme-sub-fg');
-  assert.match(strippedWidgetsCss, /--ag-ctx-sep:\s*var\(--border,\s*#CCCBC8\);/);
 
   // Hard visual invariants across entire theme.css
   const uncommented = themeCss.replace(/\/\*[\s\S]*?\*\//g, '');

@@ -183,23 +183,20 @@ test('v603 daemon supports compact SVG ring, Claude merged-thinking, wake-turn S
   const compactRes = api.parseConversationMetrics(claudeId, convDir);
   assert.equal(compactRes.hasData, true);
   assert.equal(compactRes.dbFound, true);
-  assert.match(compactRes.inlineHtml, /<svg class="ag-ctx-ring/);
-  assert.match(compactRes.inlineHtml, /stroke-dashoffset="27\.33"/);
-  assert.match(compactRes.inlineHtml, /250 tok\/s/);
+  assert.equal(compactRes.inlineHtml, undefined, 'lean v6.3.17 perf payload must not emit dead inlineHtml');
+  assert.equal(compactRes.tooltipHtml, undefined, 'lean v6.3.17 perf payload must not emit dead tooltipHtml');
   assert.equal(compactRes.perf.tps, 250);
   assert.equal(compactRes.perf.ttftSec, 1);
   assert.equal(compactRes.perf.totalSec, 3);
   assert.equal(compactRes.perf.cachePct, 80);
   assert.equal(compactRes.perf.sessionCachePct, 80);
-  assert.match(compactRes.tooltipHtml, /25%/);
-  assert.match(compactRes.tooltipHtml, /已含思考|合并计入/);
-  assert.match(compactRes.tooltipHtml, /1 次唤醒/);
+  assert.equal(compactRes.perf.calls, 1);
 
-  // 3) English metrics mode when modules.i18n is false
+  // 3) English metrics toggle still returns clean perf scalars
   api.activeConfig.modules.i18n = false;
-  const enRes = api.parseConversationMetrics(claudeId, convDir, { dbPath: claudeDbPath, sig: 'en-check' }, { sig: 'c-en', descendantIds: [] });
-  assert.match(enRes.tooltipHtml, /Session Total|Current Turn/);
-  assert.match(enRes.tooltipHtml, /merged/i);
+  const enRes = api.parseConversationMetrics(claudeId, convDir, { dbPath: claudeDbPath, sig: 'en-check' });
+  assert.equal(enRes.hasData, true);
+  assert.equal(enRes.perf.tps, 250);
   api.activeConfig.modules.i18n = true;
 
   // 4) persistUiLangToUserConfig updates only modules.i18n and preserves other keys & does not bump cachedPatchVersion

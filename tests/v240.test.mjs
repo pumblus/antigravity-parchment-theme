@@ -145,7 +145,7 @@ test('v240 O(1) PDF subtree isolation: static/dynamic WeakMap split, pdfSentinel
   const pdfSection = sliceBetween(
     runtimeSrc,
     '// 0.9 统一 O(1) 分层缓存 PDF 预览子树识别',
-    '// 1. 六段式生命周期冷热分片样式注入'
+    '// 1. 五段式生命周期冷热分片样式注入'
   );
   assert.match(pdfSection, /pdfSentinelObs/);
   assert.match(pdfSection, /staticPdfCache/);
@@ -272,130 +272,7 @@ test('v240 modules.themeColors & modules.editorialCss split matrix in daemon.mjs
   }
 });
 
-test('v240 daemon resolveUpgradeNodeExecPath resolves same-formula Homebrew symlinks, rejects cross-formula hijack, and handles deleted execPaths', () => {
-  const nodeFnSrc = sliceBetween(daemonSrc, 'function isRunnableNodeBinary(', '\nfunction triggerInPlaceHotUpgradeAsync(');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v240-node-'));
-  try {
-    const brewRoot = path.join(tmp, 'homebrew');
-    const cellarNode = path.join(brewRoot, 'Cellar/node/24.0.0/bin/node');
-    const cellarOldDeleted = path.join(brewRoot, 'Cellar/node/23.9.0/bin/node');
-    const stableBinNode = path.join(brewRoot, 'bin/node');
-    const hijackedCellarNode20 = path.join(brewRoot, 'Cellar/node@20/20.11.0/bin/node');
-    const kegOptNode22 = path.join(brewRoot, 'opt/node@22/bin/node');
-    const cellarNode22 = path.join(brewRoot, 'Cellar/node@22/22.14.0/bin/node');
-    const fnmDefault = path.join(tmp, '.fnm/aliases/default/bin/node');
-    const fnmOldExec = path.join(tmp, '.fnm/node-versions/v22.0.0/installation/bin/node');
-    const nvmV22 = path.join(tmp, '.nvm/versions/node/v22.15.0/bin/node');
-    const nvmV24 = path.join(tmp, '.nvm/versions/node/v24.1.0/bin/node');
-    const nvmOldDeleted = path.join(tmp, '.nvm/versions/node/v20.0.0/bin/node');
-
-    for (const f of [cellarNode, hijackedCellarNode20, cellarNode22, fnmDefault, nvmV22, nvmV24]) {
-      fs.mkdirSync(path.dirname(f), { recursive: true });
-      fs.writeFileSync(f, '#!/bin/sh\n', { mode: 0o755 });
-    }
-    fs.mkdirSync(path.dirname(stableBinNode), { recursive: true });
-    fs.symlinkSync(cellarNode, stableBinNode);
-    fs.mkdirSync(path.dirname(kegOptNode22), { recursive: true });
-    fs.symlinkSync(cellarNode22, kegOptNode22);
-
-    const c = vm.createContext({ fs, os, path, process: { execPath: cellarNode, platform: 'darwin' } });
-    vm.runInContext(nodeFnSrc, c);
-
-    // 1. Homebrew Cellar -> stable symlink inside same formula
-    assert.equal(c.resolveUpgradeNodeExecPath({ execPath: cellarOldDeleted, env: {} }), stableBinNode);
-    // 2. Keg-only node@22 prefers opt/node@22/bin/node
-    assert.equal(c.resolveUpgradeNodeExecPath({ execPath: cellarNode22, env: {} }), kegOptNode22);
-    // 3. Cross-formula hijack rejected (brew/bin/node pointing to node@20 while running Cellar/node)
-    fs.unlinkSync(stableBinNode);
-    fs.symlinkSync(hijackedCellarNode20, stableBinNode);
-    const hijackedFs = {
-      statSync: (p, opts) => (String(p).startsWith(tmp) ? fs.statSync(p, opts) : null),
-      accessSync: (p, m) => fs.accessSync(p, m),
-      realpathSync: (p) => fs.realpathSync(p),
-      readdirSync: (p) => fs.readdirSync(p)
-    };
-    assert.equal(
-      c.resolveUpgradeNodeExecPath({ execPath: cellarOldDeleted, env: { PATH: '/nonexistent' }, home: tmp, fsApi: hijackedFs }),
-      cellarOldDeleted
-    );
-    // 4. fnm & nvm deleted version fallback
-    assert.equal(c.resolveUpgradeNodeExecPath({ execPath: fnmOldExec, env: {}, home: tmp }), fnmDefault);
-    assert.equal(c.resolveUpgradeNodeExecPath({ execPath: nvmOldDeleted, env: {}, home: tmp }), nvmV24);
-    // 5. ANTIGRAVITY_NODE_PATH override
-    assert.equal(c.resolveUpgradeNodeExecPath({ execPath: cellarOldDeleted, env: { ANTIGRAVITY_NODE_PATH: nvmV22 } }), nvmV22);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test('v240 onContextMenu yields Shift+Right-Click and PASS_THROUGH_SEL without preventDefault or stopImmediatePropagation', () => {
-  const onCtxSrc = sliceBetween(runtimeSrc, 'function onContextMenu(e)', 'function onPointerDown(e)');
-  const passSelSrc = sliceBetween(runtimeSrc, 'const PASS_THROUGH_SEL =', 'const EDITABLE_SEL =');
-
-  const runDispatch = ({ shiftKey = false, passSel = null, menuOpen = false } = {}) => {
-    let closed = 0;
-    let prevented = false;
-    let stopped = false;
-    let opened = 0;
-    const target = {
-      closest: (sel) => {
-        if (passSel && sel.includes(passSel)) return {};
-        return null;
-      }
-    };
-    const c = vm.createContext({
-      Element: function Element() {},
-      MENU_ID: 'ag-custom-context-menu',
-      SUBMENU_ID: 'ag-custom-context-submenu',
-      EDITABLE_SEL: '[data-lexical-editor="true"]',
-      COMPOSER_SEL: '#antigravity\\.agentSidePanelInputBox',
-      CHAT_ZONE_SEL: '[data-testid="conversation-view"]',
-      menuEl: menuOpen ? {} : null,
-      closeMenu: () => {
-        closed += 1;
-      },
-      openMenu: () => {
-        opened += 1;
-      },
-      contextStrings: () => ({}),
-      resolveFileTarget: () => null,
-      captureEditableSnapshot: () => ({ selectedText: '' }),
-      window: {},
-      document: { getSelection: () => null },
-      isPdfSubtree: () => false
-    });
-    c.Element.prototype = Object.getPrototypeOf(target);
-    Object.setPrototypeOf(target, c.Element.prototype);
-    vm.runInContext(`${passSelSrc}\n${onCtxSrc}`, c);
-    c.onContextMenu({
-      shiftKey,
-      target,
-      clientX: 10,
-      clientY: 10,
-      preventDefault: () => {
-        prevented = true;
-      },
-      stopImmediatePropagation: () => {
-        stopped = true;
-      }
-    });
-    return { closed, prevented, stopped, opened };
-  };
-
-  for (const sel of ['[data-testid="conversation-list-sidebar"]', '[data-testid="conversation-row-sidebar"]', '.monaco-editor', '.xterm', '.agy-titlebar']) {
-    for (const shiftKey of [false, true]) {
-      for (const menuOpen of [false, true]) {
-        const res = runDispatch({ shiftKey, passSel: sel, menuOpen });
-        assert.equal(res.prevented, false);
-        assert.equal(res.stopped, false);
-        assert.equal(res.opened, 0);
-        assert.equal(res.closed, menuOpen ? 1 : 0);
-      }
-    }
-  }
-  const shiftPlain = runDispatch({ shiftKey: true, passSel: null, menuOpen: true });
-  assert.deepEqual(shiftPlain, { closed: 1, prevented: false, stopped: false, opened: 0 });
-});
+// (v6.3.17-eric.1: removed in-app resolveUpgradeNodeExecPath OTA helper & custom onContextMenu in favor of CLI upgrade + native Electron context menu)
 
 test('v240 Issue #89/#94 i18n: zero collisions, 2.40.0 entries, 3-segment inline permission buttons, CONTROL_SCOPED_SHORT_WORDS & provisioning-status exclusion', () => {
   const rawKeys = [...i18nRaw.matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map((m) => JSON.parse(m[1]));
@@ -534,7 +411,7 @@ test('v240 real Chrome DOM: 3-segment inline permission button toggles ZH <-> EN
   await page.goto('http://fixture.invalid/');
 
   const bootPayload = {
-    version: '20261214-v6.3.16-eric.2',
+    version: '20261218-v6.3.17-eric.1',
     platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',
@@ -554,7 +431,6 @@ test('v240 real Chrome DOM: 3-segment inline permission button toggles ZH <-> EN
       metrics: false,
       quota: false,
       tokenAnalytics: false,
-      contextMenu: true,
       deadlockHealer: false,
       zoomShortcuts: false
     },
@@ -573,16 +449,6 @@ test('v240 real Chrome DOM: 3-segment inline permission button toggles ZH <-> EN
     window.__ag_set_ui_lang_fn('target', false);
     const zhAgain = btn.innerText;
 
-    // Verify Shift+Right-Click closes open menu and does NOT preventDefault
-    const chat = document.getElementById('chat-zone');
-    const normalEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
-    chat.dispatchEvent(normalEv);
-    const openedMenu = Boolean(document.getElementById('ag-custom-context-menu'));
-
-    const shiftEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, shiftKey: true, clientX: 60, clientY: 60 });
-    const notCanceled = chat.dispatchEvent(shiftEv);
-    const closedAfterShift = !document.getElementById('ag-custom-context-menu');
-
     return {
       zhText,
       enText,
@@ -591,10 +457,7 @@ test('v240 real Chrome DOM: 3-segment inline permission button toggles ZH <-> EN
       sameStrong: btn.querySelector('strong') === strongRef,
       provText: document.querySelector('[data-testid="sidebar-agent-row-provisioning-status"]').textContent,
       scrollTopText: document.getElementById('scroll-top-btn').textContent,
-      scrollTopShadow: getComputedStyle(document.getElementById('scroll-top-btn')).boxShadow,
-      openedMenu,
-      shiftNotCanceled: notCanceled,
-      closedAfterShift
+      scrollTopShadow: getComputedStyle(document.getElementById('scroll-top-btn')).boxShadow
     };
   });
 
@@ -606,7 +469,4 @@ test('v240 real Chrome DOM: 3-segment inline permission button toggles ZH <-> EN
   assert.equal(res.provText, 'Trust', '2.40.0 provisioning status must stay excluded from i18n');
   assert.equal(res.scrollTopText, '回到顶部');
   assert.equal(res.scrollTopShadow, 'none');
-  assert.equal(res.openedMenu, true);
-  assert.equal(res.shiftNotCanceled, true, 'Shift+Right-Click must not call preventDefault()');
-  assert.equal(res.closedAfterShift, true, 'Shift+Right-Click must close open custom menu');
 });

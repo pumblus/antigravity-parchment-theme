@@ -106,7 +106,7 @@
     }
   }
 
-  const PATCH_VERSION = boot.version || '20261214-v6.3.16-eric.2';
+  const PATCH_VERSION = boot.version || '20261218-v6.3.17-eric.1';
   const DETECTED_OS = 'darwin';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
@@ -119,14 +119,10 @@
       editorialCss: true,
       i18n: true,
       metrics: true,
-      quota: false,
-      externalCliStatus: true,
-      contextMenu: true,
       composerWaxSeal: true,
       perfShield: true,
       perfShieldContain: false,
       cdpAutoRelaunch: true,
-      updateCheck: true,
       deadlockHealer: true,
       zoomShortcuts: true,
       customCss: true,
@@ -134,12 +130,6 @@
     },
     boot.modules || {}
   );
-  let currentUpdateStatus =
-    !IS_SWARM_PLUGIN_FRAME && boot.updateStatus && typeof boot.updateStatus === 'object' ? boot.updateStatus : null;
-  let updateChangelogOpen = false;
-  let updateCopyTimer = null;
-  let updateCopyDone = false;
-
   const DEFAULT_PRESET = boot.preset || 'high-contrast';
   const RAW_INSTALLED_LOCALE = String(boot.installedLocale || 'zh-CN').trim() || 'zh-CN';
   const INSTALLED_LOCALE = RAW_INSTALLED_LOCALE === 'none' || RAW_INSTALLED_LOCALE === 'zh-CN' ? RAW_INSTALLED_LOCALE : 'zh-CN';
@@ -155,35 +145,7 @@
       enTooltip: '英文原版',
       extHeading: '本地扩展',
       tokenTab: 'Token 统计',
-      claudePoolTitle: 'Claude 与 GPT-OSS 共享配额池',
-      updateRowLabel: '主题补丁版本',
-      updateUpToDate: '已是最新',
-      updatePrereleaseBadge: 'RC 测试版',
-      updateDismissedSuffix: '（已忽略）',
-      updateNeedHostSuffix: '（需升级客户端）',
-      updateNeedNodeSuffix: '（需升级 Node）',
-      updateIncompatHostDesc: '新版 v{lat} 需 Antigravity >= {min}（当前 {cur}），请先升级客户端',
-      updateIncompatHostNoCurDesc: '新版 v{lat} 需 Antigravity >= {min}，请先升级客户端',
-      updateIncompatNodeDesc: '新版 v{lat} 需 Node.js >= {min}，请先升级 Node 运行时',
-      updateNoRestartNote: '支持原地热升级，无需重启客户端',
-      updateLocalReadyBadge: '本地仓库有更新',
-      updateLocalDesc: '检测到本地仓库有 {count} 个核心文件变更，可直接热同步',
-      updateLocalSyncBtn: '同步本地仓库',
-      updateLocalSyncingBtn: '正在同步…',
-      updateCheckedPrefix: '上次检查：',
-      updateNotChecked: '尚未检查（启动 30s 后低频检测一次，每 24 小时最多一次）',
-      updateCheckBtn: '检查更新',
-      updateCheckingBtn: '检查中…',
-      updateUpgradeNowBtn: '立即热升级',
-      updateUpgradingBtn: '正在热升级…',
-      updateErrorPrefix: '升级未完成：',
-      updateShowNewBtn: '查看新版',
-      updateCopyCmdBtn: '复制升级命令',
-      updateCopiedBtn: '已复制 ✓',
-      updateChangelogBtn: '更新内容',
-      updateHideChangelogBtn: '收起内容',
-      updateReleaseBtn: '发布页',
-      updateDismissBtn: '忽略此版本'
+      claudePoolTitle: 'Claude 与 GPT-OSS 共享配额池'
     }
   };
   const EN_UI_STRINGS = {
@@ -191,35 +153,7 @@
     enTooltip: 'Original English',
     extHeading: 'Local Extensions',
     tokenTab: 'Token Analytics',
-    claudePoolTitle: 'Shared quota pool for Claude & GPT-OSS',
-    updateRowLabel: 'Patch Version',
-    updateUpToDate: 'Up to date',
-    updatePrereleaseBadge: 'RC Build',
-    updateDismissedSuffix: ' (Ignored)',
-    updateNeedHostSuffix: ' (Host update required)',
-    updateNeedNodeSuffix: ' (Node update required)',
-    updateIncompatHostDesc: 'v{lat} requires Antigravity >= {min} (current {cur})',
-    updateIncompatHostNoCurDesc: 'v{lat} requires Antigravity >= {min}',
-    updateIncompatNodeDesc: 'v{lat} requires Node.js >= {min}',
-    updateNoRestartNote: 'Hot-upgrades in place without restarting Antigravity',
-    updateLocalReadyBadge: 'Local Repo Changed',
-    updateLocalDesc: '{count} core file(s) changed in local source repo, ready to hot-sync',
-    updateLocalSyncBtn: 'Sync Local Repo',
-    updateLocalSyncingBtn: 'Syncing…',
-    updateCheckedPrefix: 'Last checked: ',
-    updateNotChecked: 'Not checked yet (passive check runs at most once per 24h)',
-    updateCheckBtn: 'Check Updates',
-    updateCheckingBtn: 'Checking…',
-    updateUpgradeNowBtn: 'Upgrade Now',
-    updateUpgradingBtn: 'Upgrading…',
-    updateErrorPrefix: 'Upgrade failed: ',
-    updateShowNewBtn: 'View Update',
-    updateCopyCmdBtn: 'Copy Upgrade Cmd',
-    updateCopiedBtn: 'Copied ✓',
-    updateChangelogBtn: 'Changelog',
-    updateHideChangelogBtn: 'Hide Details',
-    updateReleaseBtn: 'Release Page',
-    updateDismissBtn: 'Ignore Version'
+    claudePoolTitle: 'Shared quota pool for Claude & GPT-OSS'
   };
 
   if (!window.__ag_persist_lang_timer && window.__ag_pending_persist_ui_lang === undefined) {
@@ -298,6 +232,15 @@
     '[data-testid="url-security-host"]',
     '[data-testid="external-link-confirm-uri"]',
     '[data-testid="webview-download-filename"]',
+    '[data-testid="side-question-tab-header-name"]',
+    '[data-testid="subagent-tab-header-title"]',
+    '[data-testid="branch-pill-label"]',
+    '[data-testid="branch-repo-label"]',
+    '[data-testid="file-title-name"]',
+    '[data-testid="builtin-browser-download-dir-value"]',
+    '[data-testid="background-task-command"]',
+    '[data-testid="ssh-host-label"]',
+    '[data-testid="ssh-config-file-name"]',
     '[data-testid="step-plan-item"]',
     '[data-testid="live-transcript"]',
     '[data-testid="voice-transcript-summary-lead"]',
@@ -369,21 +312,30 @@
     DEFAULT_EXCLUDE_I18N_EXTRA
   ).join(', ');
 
-  function cleanupContextMenuDom() {
+  function cleanupLegacyDom() {
     try {
-      for (const id of ['ag-custom-context-menu', 'ag-custom-context-submenu']) {
+      for (const id of [
+        'ag-ui-widgets-ctxmenu',
+        'ag-custom-context-menu',
+        'ag-custom-context-submenu',
+        'ag-token-nav-section',
+        'ag-token-analytics-panel',
+        'ag-ta-tooltip',
+        'ag-ta-cursor-tip',
+        'ag-live-metrics-tooltip',
+        'ag-ext-cli-tooltip'
+      ]) {
         document.getElementById(id)?.remove();
       }
+      document
+        .querySelectorAll(
+          '#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-ext-cli-pill], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"]'
+        )
+        .forEach((el) => el.remove());
+      document
+        .querySelectorAll('.settings-modal-container[data-ag-token-tab-active]')
+        .forEach((el) => el.removeAttribute('data-ag-token-tab-active'));
       window.__ag_core_context_menu_active = false;
-    } catch (e) {}
-  }
-
-  function cleanupLegacyTokenAnalyticsDom() {
-    try {
-      for (const id of ['ag-token-nav-section', 'ag-token-analytics-panel', 'ag-ta-tooltip', 'ag-ta-cursor-tip']) {
-        document.getElementById(id)?.remove();
-      }
-      document.querySelectorAll('.settings-modal-container[data-ag-token-tab-active]').forEach((el) => el.removeAttribute('data-ag-token-tab-active'));
     } catch (e) {}
   }
 
@@ -425,7 +377,7 @@
   }
   window.__ag_watched_cascade_sig = undefined;
   try {
-    document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill]').forEach((el) => {
+    document.querySelectorAll('[data-ag-native-ctx-ext]').forEach((el) => {
       el.remove();
     });
     document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach((el) => {
@@ -437,14 +389,9 @@
     document.querySelectorAll('[data-ag-slash-item]').forEach((el) => {
       el.removeAttribute('data-ag-slash-item');
     });
-    for (const staleId of ['ag-live-metrics-tooltip', 'ag-ext-cli-tooltip']) {
-      const staleTt = document.getElementById(staleId);
-      if (staleTt) staleTt.remove();
-    }
     window.__ag_quota_snapshot = null;
     window.__ag_ctx_popover_ext_ready = false;
-    cleanupLegacyTokenAnalyticsDom();
-    cleanupContextMenuDom();
+    cleanupLegacyDom();
   } catch (e) {}
 
   if (window.__ag_dcl_handler) {
@@ -744,18 +691,15 @@
       'ag-custom-fonts-dark',
       'ag-ui-widgets',
       'ag-ui-widgets-settings',
-      'ag-ui-widgets-ctxmenu',
       'ag-user-theme-vars',
       'antigravity-user-custom-style'
     ]) {
       const sEl = document.getElementById(styleId);
       if (sEl) sEl.remove();
     }
-    document.querySelectorAll('#ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill]').forEach(el => el.remove());
+    document.querySelectorAll('[data-ag-native-ctx-ext], [data-ag-lang-row="1"]').forEach(el => el.remove());
     document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach(el => el.removeAttribute('data-ag-ctx-popover-scroll'));
     document.querySelectorAll('[data-ag-row-mode]').forEach(el => el.removeAttribute('data-ag-row-mode'));
-    document.querySelectorAll('[data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"]').forEach(el => el.remove());
-    window.__ag_on_update_status = null;
     document.getElementById('ag-theme-btn-tooltip')?.remove();
     window.__ag_active_tooltip_pill = null;
     window.__ag_metrics_tt_intent_pill = null;
@@ -766,8 +710,7 @@
     window.__ag_watched_cascade_sig = '';
     window.__ag_last_metrics = null;
     window.__ag_quota_snapshot = null;
-    cleanupLegacyTokenAnalyticsDom();
-    cleanupContextMenuDom();
+    cleanupLegacyDom();
     if (window.__ag_cm_translate_listener) {
       try {
         document.removeEventListener('__ag_cm_req', window.__ag_cm_translate_listener);
@@ -779,13 +722,8 @@
     window.__ag_check_route_fn = null;
     window.__ag_trigger_route_check_fn = null;
     window.__agRequestMetrics?.('[]');
-    for (const ttId of ['ag-live-metrics-tooltip', 'ag-ext-cli-tooltip']) {
-      const tt = document.getElementById(ttId);
-      if (tt) tt.remove();
-    }
     window.__ag_ctx_popover_ext_ready = false;
     window.__ag_rerender_native_perf_fn = null;
-    window.__ag_rerender_ext_cli_fn = null;
     if (window.__ag_i18n_observer) {
       try {
         window.__ag_i18n_observer.disconnect();
@@ -855,17 +793,9 @@
     window.__ag_resolved_theme_mode = null;
     window.__ag_last_surface_sync_key = '';
     window.__ag_body_ready = false;
+    window.__ag_on_update_status = null;
     window.__ag_render_ext_cli = null;
     window.__ag_ext_cli_snapshot = null;
-    try {
-      delete window.__ag_navigate_to_conversation;
-      delete window.__ag_amark_create_conversation;
-      delete window.__ag_ensure_amark_aux_pane;
-    } catch (e) {
-      window.__ag_navigate_to_conversation = undefined;
-      window.__ag_amark_create_conversation = undefined;
-      window.__ag_ensure_amark_aux_pane = undefined;
-    }
     applyThemeVars({});
     document.documentElement.removeAttribute('data-ag-preset');
     document.documentElement.removeAttribute('data-ag-theme-mode');
@@ -1233,13 +1163,12 @@
   });
 
   // ============================================================================
-  // 1. 六段式生命周期冷热分片样式注入：
+  // 1. 五段式生命周期冷热分片样式注入：
   //    1) #ag-font-faces（常驻 @font-face 注册表，永不移动，保护 Skia 字形缓存）
   //    2) #ag-custom-fonts（编辑排印 / 浅色核心主题 + 性能护盾）
   //    3) #ag-custom-fonts-dark（PART III 黑夜模式色阶规则，浅色态或 themeColors=false 零开销）
-  //    4) #ag-ui-widgets（常驻轻量挂件：指标胶囊、悬浮详情卡与配额）
+  //    4) #ag-ui-widgets（常驻轻量挂件：原生上下文性能分区、斜杠菜单换行）
   //    5) #ag-ui-widgets-settings（语言行，仅设置弹窗打开期激活）
-  //    6) #ag-ui-widgets-ctxmenu（自绘右键菜单卡片，仅右键菜单打开期激活）
   // ============================================================================
   const headTarget = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
 
@@ -1255,8 +1184,6 @@
   const DARK_RULES_SPLIT_MARKER = '/* __AG_DARK_RULES_START__ */';
   const WIDGETS_CSS_SPLIT_MARKER = '/* __AG_WIDGETS_CSS_START__ */';
   const CORE_WIDGETS_SPLIT_MARKER = '/* __AG_CORE_WIDGETS_CSS_START__ */';
-  const CM_CSS_START_MARKER = '/* __AG_CONTEXT_MENU_CSS_START__ */';
-  const CM_CSS_END_MARKER = '/* __AG_CONTEXT_MENU_CSS_END__ */';
 
   const rulesSplitIdx = CSS_TEXT.indexOf(THEME_RULES_SPLIT_MARKER);
   const widgetsSplitIdx = CSS_TEXT.indexOf(WIDGETS_CSS_SPLIT_MARKER);
@@ -1287,19 +1214,10 @@
   const FULL_WIDGETS_CSS = widgetsSplitIdx >= 0 ? CSS_TEXT.slice(widgetsSplitIdx) : '';
   let WIDGETS_CORE_CSS = FULL_WIDGETS_CSS;
   let WIDGETS_SETTINGS_CSS = '';
-  let WIDGETS_CTXMENU_CSS = '';
   if (FULL_WIDGETS_CSS && !IS_SWARM_PLUGIN_FRAME) {
     const coreIdx = FULL_WIDGETS_CSS.indexOf(CORE_WIDGETS_SPLIT_MARKER);
     const appearancePart = coreIdx >= 0 ? FULL_WIDGETS_CSS.slice(0, coreIdx) : '';
-    let restWidgets = coreIdx >= 0 ? FULL_WIDGETS_CSS.slice(coreIdx) : FULL_WIDGETS_CSS;
-
-    const cmStart = restWidgets.indexOf(CM_CSS_START_MARKER);
-    const cmEnd = restWidgets.indexOf(CM_CSS_END_MARKER);
-    if (cmStart >= 0 && cmEnd > cmStart) {
-      WIDGETS_CTXMENU_CSS = restWidgets.slice(cmStart, cmEnd + CM_CSS_END_MARKER.length);
-      restWidgets = restWidgets.slice(0, cmStart) + restWidgets.slice(cmEnd + CM_CSS_END_MARKER.length);
-    }
-
+    const restWidgets = coreIdx >= 0 ? FULL_WIDGETS_CSS.slice(coreIdx) : FULL_WIDGETS_CSS;
     WIDGETS_CORE_CSS = restWidgets.trim();
     WIDGETS_SETTINGS_CSS = appearancePart.trim();
   }
@@ -1364,11 +1282,6 @@
   );
   mountOrUpdateStyleTag('ag-ui-widgets-settings', WIDGETS_SETTINGS_CSS, !initialHasSettingsModal);
 
-  const initialHasCtxMenu = Boolean(
-    !IS_SWARM_PLUGIN_FRAME && document.getElementById('ag-custom-context-menu')
-  );
-  mountOrUpdateStyleTag('ag-ui-widgets-ctxmenu', WIDGETS_CTXMENU_CSS, !initialHasCtxMenu);
-
   let settingsStyleOffTimer = 0;
   const observedSettingsSurfaceEls = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
   const settingsSurfaceAttrObs =
@@ -1419,35 +1332,10 @@
     }
   };
 
-  let ctxMenuStyleOffTimer = 0;
-  window.__ag_set_ctxmenu_style_active = (active) => {
-    if (IS_SWARM_PLUGIN_FRAME) return;
-    if (ctxMenuStyleOffTimer) {
-      clearTimeout(ctxMenuStyleOffTimer);
-      ctxMenuStyleOffTimer = 0;
-    }
-    const el = document.getElementById('ag-ui-widgets-ctxmenu');
-    if (!el) return;
-    if (active) {
-      setStyleSheetDisabledState(el, false);
-    } else {
-      ctxMenuStyleOffTimer = setTimeout(() => {
-        ctxMenuStyleOffTimer = 0;
-        if (!document.getElementById('ag-custom-context-menu')) {
-          setStyleSheetDisabledState(document.getElementById('ag-ui-widgets-ctxmenu'), true);
-        }
-      }, 150);
-    }
-  };
-
   window.__ag_cleanup_fns.push(() => {
     if (settingsStyleOffTimer) {
       clearTimeout(settingsStyleOffTimer);
       settingsStyleOffTimer = 0;
-    }
-    if (ctxMenuStyleOffTimer) {
-      clearTimeout(ctxMenuStyleOffTimer);
-      ctxMenuStyleOffTimer = 0;
     }
     if (settingsSurfaceAttrObs) {
       try {
@@ -1455,7 +1343,6 @@
       } catch (e) {}
     }
     window.__ag_set_settings_style_active = null;
-    window.__ag_set_ctxmenu_style_active = null;
   });
 
   if (EDITORIAL_CSS_ENABLED) {
@@ -1759,7 +1646,6 @@
     'ag-custom-fonts-dark',
     'ag-ui-widgets',
     'ag-ui-widgets-settings',
-    'ag-ui-widgets-ctxmenu',
     'ag-user-theme-vars',
     'antigravity-user-custom-style'
   ];
@@ -1781,7 +1667,6 @@
     }
     if (needsMove) {
       const settingsWasDisabled = document.getElementById('ag-ui-widgets-settings')?.disabled ?? true;
-      const ctxWasDisabled = document.getElementById('ag-ui-widgets-ctxmenu')?.disabled ?? true;
       // 切勿移动常驻的 #ag-font-faces，防止重建 CSSFontFace 实例
       for (const id of MANAGED_TAIL_STYLE_IDS) {
         const el = document.getElementById(id);
@@ -1790,7 +1675,6 @@
       // 节点移动会触发 Chromium 重建 CSSStyleSheet 实例并重置 disabled=false，立即回锁各分表状态
       syncDarkStyleSheetEnabled();
       setStyleSheetDisabledState(document.getElementById('ag-ui-widgets-settings'), settingsWasDisabled);
-      setStyleSheetDisabledState(document.getElementById('ag-ui-widgets-ctxmenu'), ctxWasDisabled);
     }
   }
   ensureStylesAtEndOfHead();
@@ -1938,7 +1822,6 @@
     'absoulutely-chuanban'
   ]);
 
-  let lastSyncedHostMode = null;
   const darkColorSchemeMql =
     typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -2074,13 +1957,6 @@
           window.__ag_swarm_theme_rev = nextRev;
           document.documentElement.style.setProperty('--ag-swarm-theme-rev', String(nextRev));
         }
-      }
-      if (!IS_SWARM_PLUGIN_FRAME && lastSyncedHostMode !== targetMode &&
-          typeof window.__agSyncHostThemeMode === 'function') {
-        try {
-          window.__agSyncHostThemeMode(targetMode);
-          lastSyncedHostMode = targetMode;
-        } catch (e) {}
       }
       if (themeActive) {
         const bodyStateFlag = bodyEl ? (bodyEl.hasAttribute('data-agy-theme') ? 2 : 1) : 0;
@@ -2297,17 +2173,9 @@
 
     function refreshSelfOwnedUiLang() {
       syncAppearanceLangToggle();
-      if (typeof syncAllAppearanceUpdateUi === 'function') {
-        syncAllAppearanceUpdateUi();
-      }
       if (typeof window.__ag_rerender_native_perf_fn === 'function') {
         try {
           window.__ag_rerender_native_perf_fn();
-        } catch (e) {}
-      }
-      if (typeof window.__ag_rerender_ext_cli_fn === 'function') {
-        try {
-          window.__ag_rerender_ext_cli_fn();
         } catch (e) {}
       }
       if (typeof window.__ag_check_route_fn === 'function') {
@@ -2362,502 +2230,6 @@
       }
       return null;
     }
-
-    function sendUpdateAction(action, extra = {}) {
-      try {
-        if (typeof window.__agUpdateAction === 'function') {
-          window.__agUpdateAction(JSON.stringify(Object.assign({ action }, extra)));
-        }
-      } catch (e) {}
-    }
-
-    function copyTextToClipboardSafe(text) {
-      if (!text) return;
-      try {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(text).catch(() => {});
-          return;
-        }
-      } catch (e) {}
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', 'true');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        ta.style.pointerEvents = 'none';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      } catch (e) {}
-    }
-
-    function formatUpdateCheckedTime(isoStr) {
-      if (!isoStr || typeof isoStr !== 'string') return '';
-      try {
-        const d = new Date(isoStr);
-        if (Number.isNaN(d.getTime())) return isoStr;
-        const pad = (n) => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      } catch (e) {
-        return isoStr;
-      }
-    }
-
-    function formatUpdateBundleBytes(bytes) {
-      const n = Number(bytes);
-      if (!Number.isFinite(n) || n <= 0) return '';
-      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-      return `${Math.max(1, Math.round(n / 1024))} KB`;
-    }
-
-    function formatUpdateSourceLabel(source) {
-      const s = String(source || '').trim();
-      if (!s) return '';
-      if (s === 'local-repo') return isUiEnglish() ? 'Local Repo' : '本地源码仓库';
-      if (s === 'github-release' || s === 'github-releases-redirect' || s === 'github-release-full') {
-        return 'GitHub Release';
-      }
-      return s;
-    }
-
-    function syncSettingsAppearanceUpdateDot() {
-      if (IS_SWARM_PLUGIN_FRAME) return;
-      const modal = document.querySelector(SETTINGS_OPEN_MODAL_SEL);
-      if (!modal) return;
-      const showDot = Boolean(
-        MODULES.updateCheck !== false &&
-          currentUpdateStatus &&
-          currentUpdateStatus.enabled !== false &&
-          ((currentUpdateStatus.updateAvailable && !currentUpdateStatus.dismissed) ||
-            currentUpdateStatus.localSyncAvailable)
-      );
-      const sig = showDot ? '1' : '0';
-      if (modal.__ag_last_upd_dot_sig === sig && (!showDot || modal.querySelector('[data-ag-update-nav-dot="1"]'))) {
-        return;
-      }
-      modal.__ag_last_upd_dot_sig = sig;
-      let navBtns = modal.querySelectorAll('[data-testid="settings-nav-item-Appearance"]');
-      const usingAppearanceNav = navBtns.length > 0;
-      if (!usingAppearanceNav) {
-        navBtns = modal.querySelectorAll('[data-testid="settings-nav-item-General"]');
-      } else {
-        modal.querySelectorAll('[data-testid="settings-nav-item-General"] [data-ag-update-nav-dot="1"]').forEach((d) => d.remove());
-      }
-      for (let i = 0; i < navBtns.length; i++) {
-        const btn = navBtns[i];
-        let dot = btn.querySelector('[data-ag-update-nav-dot="1"]');
-        if (showDot) {
-          if (!dot) {
-            dot = document.createElement('span');
-            dot.setAttribute('data-ag-update-nav-dot', '1');
-            dot.setAttribute('aria-hidden', 'true');
-            btn.appendChild(dot);
-          }
-        } else if (dot) {
-          dot.remove();
-        }
-      }
-    }
-
-    function syncAppearanceUpdateRowOnCard(card, baseThemeRow) {
-      if (!card) return;
-      const shouldShow = Boolean(
-        !IS_SWARM_PLUGIN_FRAME &&
-          MODULES.updateCheck !== false &&
-          currentUpdateStatus &&
-          currentUpdateStatus.enabled !== false
-      );
-      let row = card.querySelector('[data-ag-patch-update-row="1"]');
-      let drawer = card.querySelector('[data-ag-patch-update-drawer="1"]');
-      if (!shouldShow) {
-        if (row) row.remove();
-        if (drawer) drawer.remove();
-        return;
-      }
-
-      const st = currentUpdateStatus;
-      const uiStr = getSelfUiStrings();
-      const baseRowClass =
-        baseThemeRow?.className || 'py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center';
-      const hasRemoteUpdate = Boolean(st.updateAvailable && !st.dismissed && st.latestVersion);
-      const hasLocalSync = Boolean(st.localSyncAvailable);
-      const hasActiveAction = hasRemoteUpdate || hasLocalSync;
-      const sig = JSON.stringify({
-        lang: isUiEnglish() ? 'en' : 'zh',
-        cur: st.currentVersion || '',
-        lat: st.latestVersion || '',
-        avail: Boolean(st.updateAvailable),
-        local: Boolean(st.localSyncAvailable),
-        localFiles: Array.isArray(st.localChangedFiles) ? st.localChangedFiles.join(',') : '',
-        localVer: st.localRepoVersion || '',
-        hostMode: st.hostingMode || '',
-        incompatHost: Boolean(st.incompatibleHost),
-        incompatNode: Boolean(st.incompatibleNode),
-        minAg: st.minAntigravityVersion || '',
-        minNode: st.minNodeVersion || '',
-        hostVer: st.hostAppVersion || '',
-        dis: Boolean(st.dismissed),
-        chk: Boolean(st.checking),
-        upg: Boolean(st.upgrading),
-        upgSrc: st.upgradingSource || '',
-        err: st.upgradeError || '',
-        cat: st.checkedAt || '',
-        bytes: st.bundleBytes || 0,
-        clLen: Array.isArray(st.changelog) ? st.changelog.length : 0,
-        open: Boolean(updateChangelogOpen),
-        copied: Boolean(updateCopyDone)
-      });
-
-      if (!row) {
-        row = document.createElement('div');
-        row.setAttribute('data-ag-patch-update-row', '1');
-        card.appendChild(row);
-      }
-      if (!drawer) {
-        drawer = document.createElement('div');
-        drawer.setAttribute('data-ag-patch-update-drawer', '1');
-        card.insertBefore(drawer, row.nextSibling);
-      } else if (drawer.parentElement !== card || row.nextSibling !== drawer) {
-        card.insertBefore(drawer, row.nextSibling);
-      }
-      if (row.getAttribute('data-ag-update-sig') === sig) return;
-      row.setAttribute('data-ag-update-sig', sig);
-
-      const clItems = Array.isArray(st.changelog) ? st.changelog : [];
-      const hasChangelog = clItems.length > 0;
-      row.className = hasActiveAction ? `${baseRowClass} ag-patch-update-row--stacked` : baseRowClass;
-      row.innerHTML = '';
-      drawer.innerHTML = '';
-      drawer.hidden = !(hasRemoteUpdate && hasChangelog && updateChangelogOpen);
-
-      const curVer = st.currentVersion || '6.3.10-eric.1';
-      const latVer = st.latestVersion || curVer;
-      const isCurPrerelease = /-(?:rc|beta|alpha)(?:[0-9A-Za-z.-]*)/i.test(curVer);
-      const checkedTime = formatUpdateCheckedTime(st.checkedAt);
-      const sizeText = formatUpdateBundleBytes(st.bundleBytes);
-      const appendHostPill = (container) => {
-        if (!st.hostingMode) return;
-        const hp = document.createElement('span');
-        hp.className = 'ag-patch-ver-badge is-host';
-        hp.textContent = st.hostingMode === 'sidecar-plugin' ? 'Sidecar' : 'LaunchAgent';
-        container.appendChild(hp);
-      };
-      const appendPrereleasePill = (container) => {
-        if (!isCurPrerelease) return;
-        const pp = document.createElement('span');
-        pp.className = 'ag-patch-ver-badge is-prerelease';
-        pp.textContent = uiStr.updatePrereleaseBadge;
-        container.appendChild(pp);
-      };
-
-      if (hasRemoteUpdate || hasLocalSync) {
-        row.setAttribute('data-ag-update-state', hasRemoteUpdate ? 'available' : 'local-sync');
-        const head = document.createElement('div');
-        head.className = 'ag-patch-update-head';
-
-        const titleWrap = document.createElement('div');
-        titleWrap.className = 'ag-patch-update-title-wrap';
-        const lbl = document.createElement('span');
-        lbl.className = 'ag-patch-update-label';
-        lbl.textContent = uiStr.updateRowLabel;
-        const badge = document.createElement('span');
-        badge.className = hasRemoteUpdate ? 'ag-patch-ver-badge is-available' : 'ag-patch-ver-badge is-local';
-        if (hasRemoteUpdate) {
-          badge.textContent = `v${curVer} → v${latVer}`;
-        } else {
-          const localVerSuffix = st.localRepoVersion && st.localRepoVersion !== curVer ? ` (v${st.localRepoVersion})` : '';
-          badge.textContent = `v${curVer} · ${uiStr.updateLocalReadyBadge}${localVerSuffix}`;
-        }
-        titleWrap.appendChild(lbl);
-        titleWrap.appendChild(badge);
-        appendPrereleasePill(titleWrap);
-        appendHostPill(titleWrap);
-        head.appendChild(titleWrap);
-
-        if (hasRemoteUpdate) {
-          const dismissBtn = document.createElement('button');
-          dismissBtn.type = 'button';
-          dismissBtn.className = 'ag-patch-update-btn ag-patch-update-btn--ghost';
-          dismissBtn.disabled = Boolean(st.upgrading || st.checking);
-          dismissBtn.textContent = uiStr.updateDismissBtn;
-          dismissBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            updateChangelogOpen = false;
-            sendUpdateAction('dismiss', { version: latVer });
-          });
-          head.appendChild(dismissBtn);
-        }
-
-        const desc = document.createElement('div');
-        desc.className = 'ag-patch-update-desc';
-        const parts = [];
-        if (hasRemoteUpdate) {
-          if (sizeText) parts.push(sizeText);
-          const srcLabel = formatUpdateSourceLabel(st.source);
-          if (srcLabel) parts.push(srcLabel);
-          parts.push(uiStr.updateNoRestartNote);
-        } else {
-          const cnt = Array.isArray(st.localChangedFiles) ? st.localChangedFiles.length : 1;
-          parts.push(uiStr.updateLocalDesc.replace('{count}', String(Math.max(1, cnt))));
-          if (Array.isArray(st.localChangedFiles) && st.localChangedFiles.length > 0) {
-            parts.push(st.localChangedFiles.slice(0, 4).join(', '));
-          }
-        }
-        desc.textContent = parts.join(' · ');
-
-        const actions = document.createElement('div');
-        actions.className = 'ag-patch-update-actions';
-
-        if (hasRemoteUpdate) {
-          const upgradeBtn = document.createElement('button');
-          upgradeBtn.type = 'button';
-          upgradeBtn.className = 'ag-patch-update-btn ag-patch-update-btn--primary';
-          upgradeBtn.disabled = Boolean(st.upgrading || st.checking);
-          upgradeBtn.textContent = st.upgrading ? uiStr.updateUpgradingBtn : uiStr.updateUpgradeNowBtn;
-          upgradeBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            sendUpdateAction('upgrade');
-          });
-          actions.appendChild(upgradeBtn);
-        }
-
-        if (hasLocalSync) {
-          const localBtn = document.createElement('button');
-          localBtn.type = 'button';
-          localBtn.className = hasRemoteUpdate
-            ? 'ag-patch-update-btn'
-            : 'ag-patch-update-btn ag-patch-update-btn--primary';
-          localBtn.disabled = Boolean(st.upgrading || st.checking);
-          localBtn.textContent =
-            st.upgrading && st.upgradingSource === 'local-repo' ? uiStr.updateLocalSyncingBtn : uiStr.updateLocalSyncBtn;
-          localBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            sendUpdateAction('upgradeLocal');
-          });
-          actions.appendChild(localBtn);
-        }
-
-        if (hasRemoteUpdate && hasChangelog) {
-          const clBtn = document.createElement('button');
-          clBtn.type = 'button';
-          clBtn.className = 'ag-patch-update-btn';
-          clBtn.textContent = updateChangelogOpen ? uiStr.updateHideChangelogBtn : uiStr.updateChangelogBtn;
-          clBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            updateChangelogOpen = !updateChangelogOpen;
-            row.removeAttribute('data-ag-update-sig');
-            syncAppearanceUpdateRowOnCard(card, baseThemeRow);
-          });
-          actions.appendChild(clBtn);
-        }
-
-        if (hasRemoteUpdate) {
-          const copyBtn = document.createElement('button');
-          copyBtn.type = 'button';
-          copyBtn.className = 'ag-patch-update-btn';
-          copyBtn.textContent = updateCopyDone ? uiStr.updateCopiedBtn : uiStr.updateCopyCmdBtn;
-          copyBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            copyTextToClipboardSafe(st.upgradeCommand || 'node ~/.gemini/antigravity/theme-patch/install.mjs upgrade');
-            updateCopyDone = true;
-            row.removeAttribute('data-ag-update-sig');
-            syncAppearanceUpdateRowOnCard(card, baseThemeRow);
-            if (updateCopyTimer) clearTimeout(updateCopyTimer);
-            updateCopyTimer = setTimeout(() => {
-              updateCopyDone = false;
-              updateCopyTimer = null;
-              if (row.isConnected) {
-                row.removeAttribute('data-ag-update-sig');
-                syncAppearanceUpdateRowOnCard(card, baseThemeRow);
-              }
-            }, 1800);
-          });
-          actions.appendChild(copyBtn);
-
-          const relBtn = document.createElement('button');
-          relBtn.type = 'button';
-          relBtn.className = 'ag-patch-update-btn';
-          relBtn.textContent = uiStr.updateReleaseBtn;
-          relBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            sendUpdateAction('openRelease', { url: st.releaseUrl });
-          });
-          actions.appendChild(relBtn);
-        }
-
-        const recheckBtn = document.createElement('button');
-        recheckBtn.type = 'button';
-        recheckBtn.className = 'ag-patch-update-btn ag-patch-update-btn--ghost';
-        recheckBtn.disabled = Boolean(st.checking || st.upgrading);
-        recheckBtn.textContent = st.checking ? uiStr.updateCheckingBtn : uiStr.updateCheckBtn;
-        recheckBtn.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          sendUpdateAction('check');
-        });
-        actions.appendChild(recheckBtn);
-
-        row.appendChild(head);
-        row.appendChild(desc);
-        row.appendChild(actions);
-
-        if (st.upgradeError) {
-          const errLine = document.createElement('div');
-          errLine.className = 'ag-patch-update-error';
-          errLine.textContent = `${uiStr.updateErrorPrefix}${st.upgradeError}`;
-          row.appendChild(errLine);
-        }
-
-        if (hasRemoteUpdate && hasChangelog && updateChangelogOpen) {
-          drawer.hidden = false;
-          const ul = document.createElement('ul');
-          ul.className = 'ag-patch-update-cl-list';
-          for (const item of clItems) {
-            const li = document.createElement('li');
-            li.textContent = item;
-            ul.appendChild(li);
-          }
-          drawer.appendChild(ul);
-          const cmdBox = document.createElement('div');
-          cmdBox.className = 'ag-patch-update-cmd-box';
-          cmdBox.textContent = st.upgradeCommand || 'node ~/.gemini/antigravity/theme-patch/install.mjs upgrade';
-          drawer.appendChild(cmdBox);
-        }
-      } else {
-        const isIncompatible = Boolean((st.incompatibleHost || st.incompatibleNode) && st.latestVersion);
-        row.setAttribute(
-          'data-ag-update-state',
-          isIncompatible ? 'incompatible' : st.updateAvailable && st.dismissed ? 'dismissed' : 'latest'
-        );
-        const leftCol = document.createElement('div');
-        leftCol.className = 'ag-patch-update-left flex-1 flex flex-col gap-0.5';
-
-        const titleWrap = document.createElement('div');
-        titleWrap.className = 'ag-patch-update-title-wrap';
-        const lbl = document.createElement('span');
-        lbl.className = 'ag-patch-update-label';
-        lbl.textContent = uiStr.updateRowLabel;
-        const badge = document.createElement('span');
-        badge.className =
-          isIncompatible || (st.updateAvailable && st.dismissed)
-            ? 'ag-patch-ver-badge is-ignored'
-            : 'ag-patch-ver-badge is-ok';
-        if (isIncompatible) {
-          const suffix = st.incompatibleHost ? uiStr.updateNeedHostSuffix : uiStr.updateNeedNodeSuffix;
-          badge.textContent = `v${curVer} → v${latVer}${suffix}`;
-        } else if (st.updateAvailable && st.dismissed) {
-          badge.textContent = `v${curVer} → v${latVer}${uiStr.updateDismissedSuffix}`;
-        } else {
-          badge.textContent = `v${curVer} · ${uiStr.updateUpToDate}`;
-        }
-        titleWrap.appendChild(lbl);
-        titleWrap.appendChild(badge);
-        appendPrereleasePill(titleWrap);
-        appendHostPill(titleWrap);
-        leftCol.appendChild(titleWrap);
-
-        const desc = document.createElement('div');
-        desc.className = 'ag-patch-update-desc';
-        if (isIncompatible) {
-          if (st.incompatibleHost) {
-            const tpl = st.hostAppVersion ? uiStr.updateIncompatHostDesc : uiStr.updateIncompatHostNoCurDesc;
-            desc.textContent = tpl
-              .replace('{lat}', latVer)
-              .replace('{min}', st.minAntigravityVersion || '2.34.0')
-              .replace('{cur}', st.hostAppVersion || '');
-          } else {
-            desc.textContent = uiStr.updateIncompatNodeDesc
-              .replace('{lat}', latVer)
-              .replace('{min}', st.minNodeVersion || '22.0.0');
-          }
-        } else {
-          desc.textContent = checkedTime ? `${uiStr.updateCheckedPrefix}${checkedTime}` : uiStr.updateNotChecked;
-        }
-        leftCol.appendChild(desc);
-
-        if (st.upgradeError) {
-          const errLine = document.createElement('div');
-          errLine.className = 'ag-patch-update-error';
-          errLine.textContent = `${uiStr.updateErrorPrefix}${st.upgradeError}`;
-          leftCol.appendChild(errLine);
-        }
-
-        const rightCol = document.createElement('div');
-        rightCol.className = 'ag-patch-update-right shrink-0 flex items-center gap-1.5';
-
-        if (isIncompatible) {
-          const relBtn = document.createElement('button');
-          relBtn.type = 'button';
-          relBtn.className = 'ag-patch-update-btn';
-          relBtn.textContent = uiStr.updateReleaseBtn;
-          relBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            sendUpdateAction('openRelease', { url: st.releaseUrl });
-          });
-          rightCol.appendChild(relBtn);
-        } else if (st.updateAvailable && st.dismissed) {
-          const showBtn = document.createElement('button');
-          showBtn.type = 'button';
-          showBtn.className = 'ag-patch-update-btn';
-          showBtn.textContent = uiStr.updateShowNewBtn;
-          showBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            sendUpdateAction('clearDismiss');
-          });
-          rightCol.appendChild(showBtn);
-        }
-
-        const checkBtn = document.createElement('button');
-        checkBtn.type = 'button';
-        checkBtn.className = 'ag-patch-update-btn';
-        checkBtn.disabled = Boolean(st.checking || st.upgrading);
-        checkBtn.textContent = st.checking ? uiStr.updateCheckingBtn : uiStr.updateCheckBtn;
-        checkBtn.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          sendUpdateAction('check');
-        });
-        rightCol.appendChild(checkBtn);
-
-        row.appendChild(leftCol);
-        row.appendChild(rightCol);
-      }
-    }
-
-    function syncAllAppearanceUpdateUi() {
-      syncSettingsAppearanceUpdateDot();
-      const selector = '[data-slot="toggle-group"]:not([data-ag-lang-toggle-group="1"])';
-      const groups = document.querySelectorAll(selector);
-      for (let i = 0; i < groups.length; i++) {
-        const g = groups[i];
-        if (!isNativeThemeToggleGroup(g)) continue;
-        const themeRow = g.closest ? g.closest('.agy-card > div') : null;
-        const card = themeRow ? themeRow.parentElement : null;
-        if (card) {
-          const existingRow = card.querySelector('[data-ag-patch-update-row="1"]');
-          if (existingRow) existingRow.removeAttribute('data-ag-update-sig');
-          syncAppearanceUpdateRowOnCard(card, themeRow);
-        }
-      }
-    }
-
-    window.__ag_on_update_status = (nextStatus) => {
-      if (IS_SWARM_PLUGIN_FRAME || !nextStatus || typeof nextStatus !== 'object') return;
-      currentUpdateStatus = nextStatus;
-      try {
-        syncAllAppearanceUpdateUi();
-      } catch (e) {}
-    };
 
     function mountLangRowForThemeGroup(group) {
       const matched = isNativeThemeToggleGroup(group);
@@ -2924,17 +2296,10 @@
         rightCol.appendChild(langGroup);
         langRow.appendChild(leftCol);
         langRow.appendChild(rightCol);
-        const langAnchor = card.querySelector('[data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"]');
-        if (langAnchor && langAnchor.parentElement === card) {
-          card.insertBefore(langRow, langAnchor);
-        } else {
-          card.appendChild(langRow);
-        }
+        card.appendChild(langRow);
         mounted = true;
       }
 
-      syncAppearanceUpdateRowOnCard(card, themeRow);
-      syncSettingsAppearanceUpdateDot();
       return mounted;
     }
 
@@ -2955,8 +2320,6 @@
       }
       if (mountedAny) {
         syncAppearanceLangToggle();
-      } else {
-        syncSettingsAppearanceUpdateDot();
       }
     }
     window.__ag_ensure_lang_toggle_fn = ensureAppearanceLangToggle;
@@ -2969,7 +2332,7 @@
     }
     if (typeof MutationObserver !== 'undefined') {
       const APPEARANCE_SKIP_SELECTOR =
-        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, .pdf-viewer, .pdfViewer, .pdf-viewport, .page-container, .textLayer, .annotationLayer, .canvasWrapper, [data-page-number], canvas, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-ext-cli-pill], [data-ag-lang-row="1"], [data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
+        '[data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .prose, .markdown, pre, code, .monaco-editor, .monaco-diff-editor, .view-lines, .code-line, .xterm, .pdf-sdk-root, .pdf-viewer, .pdfViewer, .pdf-viewport, .page-container, .textLayer, .annotationLayer, .canvasWrapper, [data-page-number], canvas, #ag-live-metrics-pill, .ag-live-metrics-pill, [data-ag-metrics-pill], [data-ag-native-ctx-ext], [data-ag-lang-row="1"], [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"]';
       const scheduleAppearanceGroupScan = () => {
         if (document.hidden || typeof requestAnimationFrame !== 'function') {
           if (!window.__ag_appearance_scan_timer) {
@@ -3040,8 +2403,8 @@
   }
 
   // ============================================================================
-  // 3.5 原生上下文小窗「性能」分区注入（方案 B · 样式 1）与外部 CLI 临时状态徽标
-  // 移除旧底栏指标/配额胶囊与后台 Fiber 配额轮询，复用 SQLite gen_metadata 结构化指标
+  // 3.5 原生上下文小窗「性能」分区注入（方案 B · 样式 1）
+  // 复用 SQLite gen_metadata 单库增量结构化指标
   // ============================================================================
   const metricsGeneration = Symbol('metrics-payload');
   window.__ag_metrics_generation = metricsGeneration;
@@ -3179,259 +2542,6 @@
     );
   }
 
-  // 3.5.2 model-dispatch 外部 CLI（Codex / Claude Code）独立临时状态徽标（空闲 0 DOM 占位）
-  const EXT_CLI_ENABLED = !IS_SWARM_PLUGIN_FRAME && MODULES.externalCliStatus !== false;
-  let extCliState =
-    EXT_CLI_ENABLED && boot.externalCliState && typeof boot.externalCliState === 'object'
-      ? boot.externalCliState
-      : { activeCount: 0, workers: [], sig: 'empty' };
-  if (EXT_CLI_ENABLED) {
-    window.__ag_ext_cli_snapshot = extCliState;
-  }
-
-  function escExtCliHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function formatExtCliDur(ms) {
-    const sec = Math.max(0, Math.round((Number(ms) || 0) / 1000));
-    if (sec < 60) return `${sec}s`;
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return s > 0 ? `${m}m${s}s` : `${m}m`;
-  }
-
-  function formatExtCliTok(n) {
-    const v = Number(n) || 0;
-    if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
-    if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
-    return String(v);
-  }
-
-  function getExtCliRenderSig(snap, isEn) {
-    if (!EXT_CLI_ENABLED || !snap || !Array.isArray(snap.workers) || snap.workers.length === 0) return '';
-    return `${isEn ? 'en' : 'zh'}:${snap.sig || ''}`;
-  }
-
-  function buildExtCliInlineHtml(snap) {
-    if (!EXT_CLI_ENABLED || !snap || !Array.isArray(snap.workers) || snap.workers.length === 0) return '';
-    const running = snap.workers.filter((w) => w && w.status === 'running');
-    if (running.length > 0) {
-      const engines = [...new Set(running.map((w) => w.engine))];
-      const label =
-        engines.length === 1 ? (engines[0] === 'codex' ? 'Codex' : 'Claude') : 'CLI';
-      const suffix = running.length > 1 ? ` ${running.length}` : '';
-      return `<span class="ag-ext-cli-badge ag-ext-cli-running"><span class="ag-ext-cli-dot" aria-hidden="true"></span>${label}${suffix}</span>`;
-    }
-    const latest = snap.workers[0];
-    if (!latest) return '';
-    const label = latest.engine === 'codex' ? 'Codex' : 'Claude';
-    const cls = latest.status === 'completed' ? 'ag-ext-cli-done' : 'ag-ext-cli-err';
-    return `<span class="ag-ext-cli-badge ${cls}"><span class="ag-ext-cli-dot" aria-hidden="true"></span>${label}</span>`;
-  }
-
-  function buildExtCliTooltipHtml(snap, isEn, hasAbove) {
-    if (!EXT_CLI_ENABLED || !snap || !Array.isArray(snap.workers) || snap.workers.length === 0) return '';
-    const phaseLabel = (w) => {
-      if (w.status === 'completed') return isEn ? 'Done' : '已完成';
-      if (w.status === 'canceled') return isEn ? 'Canceled' : '已中止';
-      if (w.status === 'failed') return isEn ? 'Failed' : '失败';
-      const mapEn = { starting: 'Starting', thinking: 'Thinking', tool: 'Tool', responding: 'Writing' };
-      const mapZh = { starting: '启动中', thinking: '思考中', tool: '执行工具', responding: '输出中' };
-      return (isEn ? mapEn : mapZh)[w.phase] || (isEn ? 'Running' : '运行中');
-    };
-    const rows = snap.workers
-      .slice(0, 4)
-      .map((w) => {
-        const eng = w.engine === 'codex' ? 'Codex' : 'Claude';
-        const tone = w.status === 'running' ? 'running' : w.status === 'completed' ? 'done' : 'err';
-        const title = w.role && w.role.toLowerCase() !== `${w.engine} ${w.mode}` ? `${eng} · ${w.role}` : `${eng} (${w.mode})`;
-        const metaParts = [phaseLabel(w), formatExtCliDur(w.durationMs)];
-        if (w.toolCalls > 0) metaParts.push(isEn ? `${w.toolCalls} tools` : `${w.toolCalls}工具`);
-        if (w.filesChangedCount > 0) metaParts.push(isEn ? `${w.filesChangedCount} files` : `${w.filesChangedCount}文件`);
-        const totTok = (w.inputTokens || 0) + (w.cacheReadTokens || 0) + (w.outputTokens || 0);
-        if (totTok > 0) metaParts.push(formatExtCliTok(totTok));
-        const subText = w.error || w.lastActivity || '';
-        return (
-          `<div class="ag-tt-ext-item">` +
-          `<div class="ag-tt-row"><span class="ag-tt-ext-title"><span class="ag-ext-cli-dot ag-ext-dot-${tone}" aria-hidden="true"></span>${escExtCliHtml(title)}</span><span class="ag-tt-val">${escExtCliHtml(metaParts.join(' · '))}</span></div>` +
-          (subText ? `<div class="ag-tt-ext-sub">${escExtCliHtml(subText)}</div>` : '') +
-          `</div>`
-        );
-      })
-      .join('');
-    if (!rows) return '';
-    const hdrTitle = isEn ? 'External CLI' : '外部 CLI 任务';
-    const runningN = snap.activeCount || 0;
-    const hdrMeta =
-      runningN > 0
-        ? isEn
-          ? `${runningN} running`
-          : `${runningN} 运行中`
-        : isEn
-          ? 'Recent'
-          : '近期记录';
-    return `<div class="ag-tt-hdr${hasAbove ? ' ag-tt-sec' : ''}"><span>${hdrTitle}</span><span class="ag-tt-hdr-meta">${hdrMeta}</span></div><div class="ag-tt-ext-list">${rows}</div>`;
-  }
-
-  window.__ag_render_ext_cli = function (nextSnap) {
-    if (!EXT_CLI_ENABLED || !metricsIsCurrent()) return false;
-    extCliState =
-      nextSnap && typeof nextSnap === 'object' && Array.isArray(nextSnap.workers)
-        ? nextSnap
-        : { activeCount: 0, workers: [], sig: 'empty' };
-    window.__ag_ext_cli_snapshot = extCliState;
-    try {
-      syncExternalCliUi();
-    } catch (e) {}
-    return true;
-  };
-
-  let extCliTtShowTimer = null;
-  let extCliTtHideTimer = null;
-  let activeExtCliPill = null;
-
-  function clearExtCliTimers() {
-    if (extCliTtShowTimer) {
-      try {
-        clearTimeout(extCliTtShowTimer);
-      } catch (e) {}
-      extCliTtShowTimer = null;
-    }
-    if (extCliTtHideTimer) {
-      try {
-        clearTimeout(extCliTtHideTimer);
-      } catch (e) {}
-      extCliTtHideTimer = null;
-    }
-  }
-
-  function hideExtCliTooltip(removeEl = false) {
-    clearExtCliTimers();
-    activeExtCliPill = null;
-    const tt = document.getElementById('ag-ext-cli-tooltip');
-    if (tt) {
-      tt.removeAttribute('data-visible');
-      if (removeEl) tt.remove();
-    }
-  }
-
-  function scheduleExtCliTooltipHide(delayMs = 120) {
-    if (extCliTtHideTimer) clearTimeout(extCliTtHideTimer);
-    extCliTtHideTimer = setTimeout(() => {
-      extCliTtHideTimer = null;
-      const tt = document.getElementById('ag-ext-cli-tooltip');
-      if (tt) tt.removeAttribute('data-visible');
-      activeExtCliPill = null;
-    }, delayMs);
-  }
-
-  function ensureExtCliTooltip() {
-    let tt = document.getElementById('ag-ext-cli-tooltip');
-    if (tt && tt.getAttribute('data-ag-tt-ver') !== PATCH_VERSION) {
-      try {
-        tt.remove();
-      } catch (e) {}
-      tt = null;
-    }
-    if (!tt && document.body) {
-      tt = document.createElement('div');
-      tt.id = 'ag-ext-cli-tooltip';
-      tt.setAttribute('data-ag-no-i18n', '1');
-      tt.setAttribute('data-ag-tt-ver', PATCH_VERSION);
-      document.body.appendChild(tt);
-    }
-    if (tt && !tt.__ag_ext_tt_bound) {
-      tt.__ag_ext_tt_bound = true;
-      tt.addEventListener('mouseenter', () => {
-        if (extCliTtHideTimer) {
-          clearTimeout(extCliTtHideTimer);
-          extCliTtHideTimer = null;
-        }
-      });
-      tt.addEventListener('mouseleave', () => {
-        scheduleExtCliTooltipHide(120);
-      });
-    }
-    return tt;
-  }
-
-  function showExtCliTooltipForPill(pill) {
-    if (!pill || !pill.isConnected) return;
-    const html = buildExtCliTooltipHtml(extCliState, isUiEnglish(), false);
-    if (!html) {
-      hideExtCliTooltip(true);
-      return;
-    }
-    const tt = ensureExtCliTooltip();
-    if (!tt) return;
-    if (tt.innerHTML !== html) tt.innerHTML = html;
-    activeExtCliPill = pill;
-    const r = pill.getBoundingClientRect();
-    const ttWidth = Math.min(420, Math.max(300, tt.offsetWidth || 340));
-    const left = Math.max(12, Math.min(r.left, window.innerWidth - ttWidth - 16));
-    const bottomPx = Math.min(window.innerHeight - r.top + 8, window.innerHeight - (tt.offsetHeight || 120) - 12);
-    tt.style.left = left + 'px';
-    tt.style.bottom = Math.max(8, bottomPx) + 'px';
-    tt.setAttribute('data-visible', '1');
-  }
-
-  function createExtCliPillElement() {
-    const pill = document.createElement('div');
-    pill.className = 'ag-ext-cli-pill';
-    pill.setAttribute('data-ag-ext-cli-pill', '1');
-    pill.setAttribute('data-ag-no-i18n', '1');
-    pill.setAttribute('data-ag-pill-ver', PATCH_VERSION);
-    pill.addEventListener('mouseenter', () => {
-      pill.__ag_pointer_inside = true;
-      if (extCliTtHideTimer) {
-        clearTimeout(extCliTtHideTimer);
-        extCliTtHideTimer = null;
-      }
-      if (extCliTtShowTimer) clearTimeout(extCliTtShowTimer);
-      extCliTtShowTimer = setTimeout(() => {
-        extCliTtShowTimer = null;
-        if (pill.isConnected && pill.__ag_pointer_inside) {
-          showExtCliTooltipForPill(pill);
-        }
-      }, 180);
-    });
-    pill.addEventListener('mouseleave', () => {
-      pill.__ag_pointer_inside = false;
-      if (extCliTtShowTimer) {
-        clearTimeout(extCliTtShowTimer);
-        extCliTtShowTimer = null;
-      }
-      scheduleExtCliTooltipHide(120);
-    });
-    return pill;
-  }
-
-  function findFooterRow(box) {
-    if (!box) return null;
-    const directFooter = box.querySelector('.agy-composer-footer');
-    if (directFooter && directFooter.children.length >= 2) {
-      return directFooter;
-    }
-    const rows = box.querySelectorAll('div.flex.w-full.items-center.justify-between');
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const r = rows[i];
-      if (r.getAttribute('data-testid') === 'input-box-bottom-toolbar') continue;
-      if (r.querySelector('[data-testid="model-selector-trigger"], [data-testid="send-button"]')) {
-        return r;
-      }
-    }
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const r = rows[i];
-      if (r.getAttribute('data-testid') !== 'input-box-bottom-toolbar') return r;
-    }
-    return directFooter || null;
-  }
-
   const ESCAPED_INPUT_BOX_ID = String(SELECTORS.inputBoxId || '').trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const INPUT_BOX_SELECTOR = ESCAPED_INPUT_BOX_ID ? '[id="' + ESCAPED_INPUT_BOX_ID + '"]' : '';
   const METRICS_FOCUSIN_BASE_SELECTOR =
@@ -3450,52 +2560,6 @@
       return [];
     }
   }
-
-  function pickPrimaryInputBox(boxes) {
-    if (!Array.isArray(boxes) || boxes.length === 0) return null;
-    for (let i = 0; i < boxes.length; i++) {
-      if (!(boxes[i].closest && boxes[i].closest('[data-pane-unfocused]'))) return boxes[i];
-    }
-    return boxes[0];
-  }
-
-  function syncExternalCliUi() {
-    if (IS_SWARM_PLUGIN_FRAME || !metricsIsCurrent()) return;
-    const inlineHtml = EXT_CLI_ENABLED ? buildExtCliInlineHtml(extCliState) : '';
-    if (!inlineHtml) {
-      document.querySelectorAll('[data-ag-ext-cli-pill="1"]').forEach((el) => el.remove());
-      hideExtCliTooltip(true);
-      return;
-    }
-    const boxes = getAllInputBoxes();
-    const targetBox = pickPrimaryInputBox(boxes);
-    const footer = targetBox ? findFooterRow(targetBox) : null;
-    const leftGroup = footer && footer.children && footer.children[0] ? footer.children[0] : null;
-    if (!leftGroup) {
-      document.querySelectorAll('[data-ag-ext-cli-pill="1"]').forEach((el) => el.remove());
-      hideExtCliTooltip(true);
-      return;
-    }
-    let pill = leftGroup.querySelector('[data-ag-ext-cli-pill="1"]');
-    if (!pill) {
-      pill = createExtCliPillElement();
-      leftGroup.appendChild(pill);
-    }
-    document.querySelectorAll('[data-ag-ext-cli-pill="1"]').forEach((el) => {
-      if (el !== pill) el.remove();
-    });
-    if (pill.innerHTML !== inlineHtml) {
-      pill.innerHTML = inlineHtml;
-    }
-    if (activeExtCliPill === pill) {
-      const tt = document.getElementById('ag-ext-cli-tooltip');
-      if (tt && tt.getAttribute('data-visible') === '1') {
-        const nextTt = buildExtCliTooltipHtml(extCliState, isUiEnglish(), false);
-        if (nextTt && tt.innerHTML !== nextTt) tt.innerHTML = nextTt;
-      }
-    }
-  }
-  window.__ag_rerender_ext_cli_fn = syncExternalCliUi;
 
   function extractAllPathnameCascadeIds() {
     const out = [];
@@ -3794,8 +2858,6 @@
         return false;
       }
 
-      syncExternalCliUi();
-
       if (!MODULES.metrics) {
         window.__ag_ctx_popover_ext_ready = false;
         document.querySelectorAll('[data-ag-native-ctx-ext="1"]').forEach((el) => el.remove());
@@ -3859,6 +2921,25 @@
   }
   window.__ag_ensure_metrics_pill_fn = ensureMetricsPill;
 
+  const MAX_RENDERER_METRICS_CACHE = 32;
+  function putMetricsById(cid, payload) {
+    if (cid in metricsById) delete metricsById[cid];
+    metricsById[cid] = payload;
+    const keys = Object.keys(metricsById);
+    if (keys.length > MAX_RENDERER_METRICS_CACHE) {
+      const watchedSet = new Set(
+        Array.isArray(window.__ag_watched_cascade_ids) ? window.__ag_watched_cascade_ids : []
+      );
+      let excess = keys.length - MAX_RENDERER_METRICS_CACHE;
+      for (let i = 0; i < keys.length && excess > 0; i++) {
+        const k = keys[i];
+        if (k === cid || watchedSet.has(k)) continue;
+        delete metricsById[k];
+        excess -= 1;
+      }
+    }
+  }
+
   window.__ag_render_metrics = function (payload) {
     try {
       if (IS_SWARM_PLUGIN_FRAME || !metricsIsCurrent() || !MODULES.metrics || !payload || typeof payload !== 'object') return false;
@@ -3875,7 +2956,7 @@
         allowedSet.add(lastIndicatorClickCid);
       }
       if (!allowedSet.has(cid)) return false;
-      metricsById[cid] = payload;
+      putMetricsById(cid, payload);
       const primaryCid = window.__ag_watched_cascade_id || extractFocusedOrPrimaryCascadeId();
       if (!primaryCid || cid === primaryCid) window.__ag_last_metrics = payload;
       syncOpenNativeContextPopovers();
@@ -4120,8 +3201,7 @@
       } catch (e) {}
     }
     metricsRouteTimers.clear();
-    hideExtCliTooltip(true);
-    document.querySelectorAll('[data-ag-native-ctx-ext="1"], [data-ag-ext-cli-pill="1"]').forEach((el) => el.remove());
+    document.querySelectorAll('[data-ag-native-ctx-ext="1"]').forEach((el) => el.remove());
     document.querySelectorAll('[data-ag-ctx-popover-scroll]').forEach((el) => el.removeAttribute('data-ag-ctx-popover-scroll'));
     window.__ag_ctx_popover_ext_ready = false;
     window.__ag_metrics_focusin_fn = null;
@@ -4134,8 +3214,6 @@
     window.__ag_render_metrics = null;
     window.__ag_ensure_metrics_pill_fn = null;
     window.__ag_rerender_native_perf_fn = null;
-    window.__ag_rerender_ext_cli_fn = null;
-    window.__ag_render_ext_cli = null;
   });
 
   window.__ag_check_route_fn = checkRouteAndMountMetrics;
@@ -5027,10 +4105,12 @@
       'shortcut',
       'steps',
       'trust',
+      'enable',
+      'reveal',
       'untrust',
       'verify'
     ]);
-    const SETTINGS_SCOPED_SHORT_WORDS = new Set(['tab', 'strong', 'fill', 'narrow', 'wide']);
+    const SETTINGS_SCOPED_SHORT_WORDS = new Set(['tab', 'strong', 'fill', 'narrow', 'wide', 'system']);
     const SETTINGS_SCOPED_SHORT_WORD_CONTAINERS =
       '.settings-modal-container, [role="listbox"], [role="option"], [data-slot="toggle-group"]';
 
@@ -5604,6 +4684,14 @@
         }
       }
       if (firstUpper === 'S') {
+        if (
+          trimmed === 'System' &&
+          contextEl &&
+          contextEl.closest &&
+          contextEl.closest(SETTINGS_SCOPED_SHORT_WORD_CONTAINERS)
+        ) {
+          return raw === trimmed ? '系统' : raw.replace(trimmed, () => '系统');
+        }
         if (RE_SWARM_WORKER_ROLE.test(trimmed)) {
           return replaceTrimmedRegex(raw, trimmed, RE_SWARM_WORKER_ROLE, (_, name, suffix) =>
             suffix ? '蜂群协作者 (' + name + ') (' + suffix + ')' : '蜂群协作者 (' + name + ')'
@@ -5697,6 +4785,17 @@
             const dot = trimmed.endsWith('.') ? '。' : '';
             return raw.replace(trimmed, () => '由 ' + mManagedBy[1].trim() + ' ' + kindZh + '托管' + dot);
           }
+          if (
+            trimmed.startsWith('Message ') &&
+            contextEl &&
+            contextEl.closest &&
+            contextEl.closest('[data-testid="subagent-tab-conversation"], [data-side-panel-composer]')
+          ) {
+            const mMsgSub = trimmed.match(/^Message\s+(.+)$/);
+            if (mMsgSub) {
+              return raw.replace(trimmed, () => '向 ' + translateSubagentLabel(mMsgSub[1].trim()) + ' 发送消息');
+            }
+          }
         }
         if (firstUpper === 'W') {
           const mWaitApprove = trimmed.match(
@@ -5789,6 +4888,17 @@
           }
         }
       } else if (firstUpper === 'T') {
+        if (
+          trimmed.startsWith('Topic:') &&
+          contextEl &&
+          contextEl.closest &&
+          contextEl.closest('[data-testid="side-question-tab-composer"]')
+        ) {
+          const mTopic = trimmed.match(/^Topic:\s+(.+)$/);
+          if (mTopic) {
+            return raw.replace(trimmed, () => '主题：' + mTopic[1]);
+          }
+        }
         const mTodayTime = trimmed.match(RE_TODAY_YESTERDAY_TIME);
         if (mTodayTime) {
           return raw.replace(trimmed, () => '今天 ' + mTodayTime[2]);
@@ -6564,6 +5674,18 @@
         const mOpenSubAttr = atrim.match(/^Open Subagent:\s*(.+)$/i);
         if (mOpenSubAttr) {
           return '打开子 Agent：' + translateSubagentLabel(mOpenSubAttr[1].trim());
+        }
+      }
+      if (
+        atrim.length < 160 &&
+        atrim.startsWith('Message ') &&
+        el &&
+        el.closest &&
+        el.closest('[data-testid="subagent-tab-conversation"], [data-side-panel-composer]')
+      ) {
+        const mMsgAttr = atrim.match(/^Message\s+(.+)$/);
+        if (mMsgAttr) {
+          return '向 ' + translateSubagentLabel(mMsgAttr[1].trim()) + ' 发送消息';
         }
       }
       if (atrim.startsWith('Context window ')) {
@@ -7819,1919 +6941,6 @@
     window.addEventListener('DOMContentLoaded', window.__ag_dcl_handler, { once: true });
   }
 
-  /* __AG_CONTEXT_MENU_JS_START__ */
-  if (!IS_SWARM_PLUGIN_FRAME && window.top === window && ENABLED && MODULES.contextMenu !== false) {
-    (() => {
-      cleanupContextMenuDom();
-      window.__ag_core_context_menu_active = true;
-
-      const MENU_ID = 'ag-custom-context-menu';
-      const SUBMENU_ID = 'ag-custom-context-submenu';
-      const MOD = '⌘';
-
-      let ideInstalled = false;
-      try {
-        window.ide?.isInstalled?.().then((v) => {
-          ideInstalled = Boolean(v);
-        }).catch(() => {});
-      } catch (e) {}
-
-      const PASS_THROUGH_SEL =
-        '.monaco-editor, .monaco-diff-editor, .xterm, [data-testid="conversation-list-sidebar"], [data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid^="sidebar-agent-row-"], .agy-titlebar, header, nav, [role="menubar"], [role="tablist"], [role="tab"]';
-      const EDITABLE_SEL =
-        '[data-lexical-editor="true"], [contenteditable="true"], textarea, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"])';
-      const COMPOSER_SEL =
-        '[id="antigravity.agentSidePanelInputBox"], [data-testid="side-question-tab-composer"], [data-side-panel-composer], .surface-composer';
-      const CHAT_ZONE_SEL =
-        '[data-markdown-root], [data-testid="conversation-view"], [data-testid="user-message-content"], [data-testid="side-question-tab-content"], [data-testid="side-question-tab-conversation"], [data-testid="subagent-tab-conversation"], [data-main-content-body], .agy-user-bubble, .prose, .markdown, article';
-      const FILE_HINT_SEL =
-        '.inline-pill, [class*="file-title"], [class*="file-path"], [data-testid="doc-row-title"], [data-testid="overview-panel-host"], [data-side-panel-body]';
-      const FILE_CLICKABLE_SEL =
-        'a, button, [role="button"], [role="listitem"], [role="treeitem"], .inline-pill, [class*="file-title"], [class*="cursor-pointer"]';
-
-      const POSIX_ABS_RE =
-        /^\/(?:(?:Users|Volumes|Applications|Library|System|Network|Developer|private|home|root|var|tmp|opt|etc|mnt|media|srv|usr|run|nix|workspaces?|app|apps|data|code|projects?|repos?|work|src|scratch|storage)\/[^\0\r\n]+|(?!(?:\/|c\/[0-9a-fA-F-]{8,}(?:\/|$)|api\/))[A-Za-z0-9._-]+\/(?:[^\0\r\n/]+\/)*[^\0\r\n/]+\.[A-Za-z0-9]{1,16}(?::\d+(?::\d+)?|#[Ll]\d+(?:-[Ll]?\d+)?)?)/;
-
-      const isAbsolutePath = (str) => typeof str === 'string' && POSIX_ABS_RE.test(str.trim());
-      const isFileOrUri = (str) => typeof str === 'string' && (/^(?:file|vscode-file):\/\//i.test(str.trim()) || isAbsolutePath(str));
-
-      function parseLineAnchor(hashStr) {
-        const m = hashStr ? String(hashStr).match(/^#?L(\d+)(?:-L?(\d+))?/i) : null;
-        if (!m) return { lineStart: null, lineEnd: null };
-        const lineStart = Number(m[1]);
-        const lineEnd = m[2] ? Number(m[2]) : null;
-        return {
-          lineStart: Number.isFinite(lineStart) ? lineStart : null,
-          lineEnd: Number.isFinite(lineEnd) ? lineEnd : null
-        };
-      }
-
-      function normalizeFileInput(rawInput) {
-        if (typeof rawInput !== 'string') return null;
-        let raw = rawInput.trim();
-        if (!raw) return null;
-
-        let lineStart = null;
-        let lineEnd = null;
-        let cleanFileUrl = '';
-        let fsPath = '';
-
-        if (/^(?:file|vscode-file):\/\//i.test(raw)) {
-          let u;
-          try {
-            u = new URL(raw);
-          } catch (e) {
-            return null;
-          }
-          if (u.hash) ({ lineStart, lineEnd } = parseLineAnchor(u.hash));
-          if (u.protocol.toLowerCase() === 'file:' && u.hostname && u.hostname.toLowerCase() !== 'localhost') {
-            return null;
-          }
-          let pathname = u.pathname || '';
-          if (u.protocol.toLowerCase() === 'vscode-file:') {
-            pathname = pathname.replace(/^\/vscode-app(?=\/)/i, '');
-          }
-          if (!pathname || pathname === '/') return null;
-          try {
-            fsPath = decodeURIComponent(pathname);
-          } catch (e) {
-            fsPath = pathname;
-          }
-          cleanFileUrl = `file://${pathname}`;
-        } else if (isAbsolutePath(raw)) {
-          const hashMatch = raw.match(/^(.*?\S)(#L\d+(?:-L?\d+)?)$/i);
-          if (hashMatch && isAbsolutePath(hashMatch[1])) {
-            const parsedHash = parseLineAnchor(hashMatch[2]);
-            if (parsedHash.lineStart) {
-              raw = hashMatch[1];
-              lineStart = parsedHash.lineStart;
-              lineEnd = parsedHash.lineEnd;
-            }
-          } else {
-            const lineMatch = raw.match(/^(.*?\S):(\d+)(?::\d+)?$/);
-            if (lineMatch && isAbsolutePath(lineMatch[1])) {
-              raw = lineMatch[1];
-              const parsedLine = Number(lineMatch[2]);
-              if (Number.isFinite(parsedLine)) lineStart = parsedLine;
-            }
-          }
-          const cleanPosix = raw.replace(/\/+/g, '/');
-          fsPath = cleanPosix;
-          cleanFileUrl = `file://${cleanPosix.split('/').map((seg) => encodeURIComponent(seg)).join('/')}`;
-        } else {
-          return null;
-        }
-
-        const baseParts = fsPath.split('/').filter(Boolean);
-        const fileName = baseParts.length > 0 ? baseParts[baseParts.length - 1] : fsPath;
-        if (!fileName) return null;
-        const lineLabel = !lineStart ? '' : lineEnd && lineEnd !== lineStart ? `L${lineStart}-${lineEnd}` : `L${lineStart}`;
-        return { fsPath, cleanFileUrl, fileName, lineStart, lineEnd, lineLabel };
-      }
-
-      function buildEditorUri(scheme, fsPath, line) {
-        const encoded = String(fsPath || '').split('/').map((seg) => encodeURIComponent(seg)).join('/');
-        const normalized = encoded.startsWith('/') ? encoded : `/${encoded}`;
-        return `${scheme}://file${normalized}${line ? `:${line}:1` : ''}`;
-      }
-
-      function extractCandidateFromValue(val, depth = 0) {
-        if (!val || depth > 2) return null;
-        if (typeof val === 'string') return isFileOrUri(val) ? val : null;
-        if (typeof val === 'object') {
-          if (val.scheme === 'file' || val.scheme === 'vscode-file') {
-            if (typeof val.fsPath === 'string' && isAbsolutePath(val.fsPath)) return val.fsPath;
-            if (typeof val.path === 'string' && isAbsolutePath(val.path)) return val.path;
-          }
-          for (const k of ['uri', 'fileUri', 'href', 'filePath', 'fullPath', 'absPath', 'absolutePath', 'fsPath', 'path']) {
-            if (k === 'href' && typeof val[k] === 'string' && !/^(?:file|vscode-file):\/\//i.test(val[k].trim())) continue;
-            const hit = extractCandidateFromValue(val[k], depth + 1);
-            if (hit) return hit;
-          }
-          for (const nestedKey of ['file', 'item', 'node', 'entry']) {
-            if (val[nestedKey] && typeof val[nestedKey] === 'object') {
-              const hit = extractCandidateFromValue(val[nestedKey], depth + 1);
-              if (hit) return hit;
-            }
-          }
-        }
-        return null;
-      }
-
-      function resolveFileTarget(target) {
-        let el = target;
-        for (let i = 0; i < 6 && el && el instanceof Element; i++) {
-          if (el === document.body || el.matches('[data-testid="conversation-view"], [data-main-content-body], [data-side-panel-body]')) break;
-          const rawHref = el.tagName === 'A' ? el.getAttribute('href') : null;
-          const safeHref = rawHref && /^(?:file|vscode-file):\/\//i.test(rawHref.trim()) ? rawHref : null;
-          const candidates = [el.getAttribute('data-uri'), safeHref, el.getAttribute('data-file-path'), el.getAttribute('data-path')];
-          if (el.matches('.inline-pill, [class*="file-title"], [class*="file-path"], [data-testid="doc-row-title"]')) {
-            const title = el.getAttribute('title');
-            if (isAbsolutePath(title)) candidates.push(title);
-          }
-          for (const c of candidates) {
-            const parsed = normalizeFileInput(c);
-            if (parsed) return { ...parsed, clickableEl: el.closest(FILE_CLICKABLE_SEL) || el };
-          }
-          el = el.parentElement;
-        }
-        if (!target.closest(FILE_HINT_SEL)) return null;
-        if (!target.closest('.inline-pill, [class*="file-title"], [class*="file-path"], [data-testid="doc-row-title"], button, a, [role="button"], [role="listitem"], [role="treeitem"], li, [class*="cursor-pointer"]')) {
-          return null;
-        }
-        el = target;
-        for (let d = 0; d < 5 && el && el instanceof Element; d++) {
-          if (el === document.body || el.matches('[data-testid="overview-panel-host"], [data-side-panel-body], [data-testid="conversation-view"], [data-main-content-body]')) break;
-          const keys = Object.keys(el);
-          let fKey = null;
-          for (let i = 0; i < keys.length; i++) {
-            if (keys[i].startsWith('__reactFiber$') || keys[i].startsWith('__reactInternalInstance$')) {
-              fKey = keys[i];
-              break;
-            }
-          }
-          if (fKey) {
-            let fiber = el[fKey];
-            for (let f = 0; f < 6 && fiber; f++) {
-              const props = fiber.memoizedProps;
-              if (props && typeof props === 'object') {
-                const parsed = normalizeFileInput(extractCandidateFromValue(props, 0));
-                if (parsed) return { ...parsed, clickableEl: el.closest(FILE_CLICKABLE_SEL) || el };
-              }
-              fiber = fiber.return;
-            }
-          }
-          el = el.parentElement;
-        }
-        return null;
-      }
-
-      const ICONS = {
-        fileOpen: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/>',
-        openIn: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
-        folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
-        path: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9.5 16.5 14.5 11.5"/>',
-        copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-        globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
-        link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-        code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
-        cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
-        paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
-        selectAll: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/><line x1="8" y1="12" x2="16" y2="12"/>',
-        image: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
-        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
-        amark: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'
-      };
-
-      function createSvg(className, strokeWidth, body) {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('class', className);
-        svg.setAttribute('viewBox', '0 0 24 24');
-        svg.setAttribute('fill', 'none');
-        svg.setAttribute('stroke', 'currentColor');
-        svg.setAttribute('stroke-width', strokeWidth);
-        svg.setAttribute('stroke-linecap', 'round');
-        svg.setAttribute('stroke-linejoin', 'round');
-        svg.setAttribute('aria-hidden', 'true');
-        svg.innerHTML = body;
-        return svg;
-      }
-
-      function getDetectedExternalEditors(isSsh) {
-        const list = [];
-        const seen = new Set();
-        const addEditor = (item, viaUri) => {
-          if (!item || typeof item !== 'object') return;
-          const label = typeof item.label === 'string' ? item.label.trim() : '';
-          const rawId = typeof item.id === 'string' ? item.id.trim().toLowerCase() : '';
-          const rawScheme = typeof item.scheme === 'string' ? item.scheme.trim() : '';
-          const validScheme = /^[a-z][a-z0-9+.-]*$/i.test(rawScheme) ? rawScheme : '';
-          const key = rawId || validScheme.toLowerCase();
-          if (!label || !key || seen.has(key) || (viaUri && !validScheme)) return;
-          seen.add(key);
-          list.push({ id: key, label, scheme: validScheme, viaUri: Boolean(viaUri) });
-        };
-        if (ideInstalled) addEditor({ id: 'antigravity', label: 'Antigravity IDE', scheme: 'antigravity' }, true);
-        if (!isSsh) {
-          for (const ed of Array.isArray(boot.installedEditors) ? boot.installedEditors : []) addEditor(ed, false);
-          for (const ed of Array.isArray(boot.config?.installedEditors) ? boot.config.installedEditors : []) addEditor(ed, true);
-        }
-        return list;
-      }
-
-      function openInExternalEditor(ed, file, isSsh) {
-        if (!ed || !file) return;
-        if (!ed.viaUri && !isSsh && typeof window.__agOpenInEditor === 'function') {
-          return window.__agOpenInEditor(JSON.stringify({ id: ed.id, fileUrl: file.cleanFileUrl, line: file.lineStart || 0 }));
-        }
-        if (ed.scheme) return openExternalUri(buildEditorUri(ed.scheme, file.fsPath, file.lineStart));
-      }
-
-      function contextStrings() {
-        const en = isUiEnglish();
-        const tr = (enStr, zhStr) => {
-          if (en) return enStr;
-          const ov = typeof window.__ag_lookup_user_override === 'function' ? window.__ag_lookup_user_override(enStr) : null;
-          return typeof ov === 'string' && ov ? ov : zhStr;
-        };
-        return {
-          openInAmark: tr('Open in Amark', '用 Amark 打开'),
-          openInEditor: tr('Open in Editor', '在编辑器中打开'),
-          openPreview: tr('Open Preview', '在预览面板中打开'),
-          openIn: tr('Open In', '打开方式'),
-          openInSingle: (label) => (en ? `Open in ${label}` : `在 ${label} 中打开`),
-          revealInOs: tr('Reveal in Finder', '在访达中显示'),
-          copyPath: tr('Copy Path', '复制路径'),
-          copyFileName: tr('Copy File Name', '复制文件名'),
-          copyBrowserUrl: tr('Copy Browser URL', '复制浏览器地址'),
-          openInBrowser: tr('Open in Browser', '在浏览器中打开'),
-          copyLink: tr('Copy Link', '复制链接'),
-          copySelection: tr('Copy Selection', '复制选中文本'),
-          copyLinkText: tr('Copy Link Text', '复制链接文字'),
-          copy: tr('Copy', '复制'),
-          copyCodeBlock: tr('Copy Code Block', '复制代码块'),
-          copyImage: tr('Copy Image', '复制图片'),
-          saveImage: tr('Save Image', '另存图片'),
-          openImageInBrowser: tr('Open Image in Browser', '在浏览器中打开图片'),
-          copyImageUrl: tr('Copy Image Address', '复制图片地址'),
-          cut: tr('Cut', '剪切'),
-          paste: tr('Paste', '粘贴'),
-          selectAll: tr('Select All', '全选')
-        };
-      }
-
-      function openExternalUri(uri) {
-        if (!uri) return;
-        if (window.electronNative && typeof window.electronNative.openExternal === 'function') {
-          return window.electronNative.openExternal(uri);
-        }
-        window.open(uri, '_blank', 'noopener,noreferrer');
-      }
-
-      async function copyText(text) {
-        if (!text) return false;
-        try {
-          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            await navigator.clipboard.writeText(text);
-            return true;
-          }
-        } catch (e) {}
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0';
-          document.body.appendChild(ta);
-          ta.focus({ preventScroll: true });
-          ta.select();
-          const ok = document.execCommand('copy');
-          ta.remove();
-          return ok;
-        } catch (e) {
-          return false;
-        }
-      }
-
-      function resolveChatImageTarget(target) {
-        const img = target?.closest?.('img');
-        if (!img || img.closest('[aria-hidden="true"], .inline-pill, [data-ag-metrics-pill], #ag-live-metrics-pill, [data-ag-ext-cli-pill]')) return null;
-        const rawSrc = String(img.currentSrc || img.getAttribute('src') || '').trim();
-        if (!rawSrc) return null;
-        if (img.closest('button, [role="button"], summary, select')) {
-          const rect = typeof img.getBoundingClientRect === 'function' ? img.getBoundingClientRect() : { width: 0, height: 0 };
-          if (Math.max(rect.width || 0, img.naturalWidth || 0) < 32 || Math.max(rect.height || 0, img.naturalHeight || 0) < 32) return null;
-        }
-        return { img, src: rawSrc, localFile: normalizeFileInput(rawSrc) };
-      }
-
-      function deriveImageDownloadName(rawSrc, mimeType = '') {
-        const m = String(mimeType || '').toLowerCase();
-        const extFromMime = m.includes('jpeg') || m.includes('jpg') ? 'jpg' : m.includes('webp') ? 'webp' : m.includes('gif') ? 'gif' : m.includes('svg') ? 'svg' : 'png';
-        const local = normalizeFileInput(rawSrc);
-        if (local?.fileName) return local.fileName.replace(/[\\/:*?"<>|\0]+/g, '_');
-        const dm = String(rawSrc || '').match(/^data:image\/([a-z0-9+.-]+)/i);
-        if (dm) {
-          const sub = dm[1].toLowerCase().split('+')[0];
-          return `image.${sub === 'jpeg' ? 'jpg' : sub || extFromMime}`;
-        }
-        try {
-          const u = new URL(rawSrc, window.location?.href || 'https://localhost');
-          const segs = String(u.pathname || '').split('/').filter(Boolean);
-          const clean = (segs.length > 0 ? decodeURIComponent(segs[segs.length - 1]) : '').replace(/[\\/:*?"<>|\0]+/g, '_');
-          if (clean) return /\.[a-z0-9]{2,5}$/i.test(clean) ? clean : `${clean}.${extFromMime}`;
-        } catch (e) {}
-        return `image.${extFromMime}`;
-      }
-
-      function renderImgElementToPngBlob(imgEl) {
-        if (!imgEl || !imgEl.complete || !(imgEl.naturalWidth > 0) || !(imgEl.naturalHeight > 0)) return Promise.resolve(null);
-        try {
-          const canvas = document.createElement('canvas');
-          canvas.width = imgEl.naturalWidth;
-          canvas.height = imgEl.naturalHeight;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return Promise.resolve(null);
-          ctx.drawImage(imgEl, 0, 0);
-          return new Promise((resolve) => {
-            try {
-              canvas.toBlob((blob) => resolve(blob || null), 'image/png');
-            } catch (e) {
-              resolve(null);
-            }
-          });
-        } catch (e) {
-          return Promise.resolve(null);
-        }
-      }
-
-      async function copyImageToClipboard(imgEl, rawSrc) {
-        if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem === 'function') {
-          try {
-            let pngBlob = await renderImgElementToPngBlob(imgEl);
-            if (!pngBlob && rawSrc && typeof fetch === 'function') {
-              try {
-                const resp = await fetch(rawSrc);
-                if (resp.ok) {
-                  const blob = await resp.blob();
-                  if (blob.type === 'image/png') {
-                    pngBlob = blob;
-                  } else if (typeof createImageBitmap === 'function') {
-                    const bmp = await createImageBitmap(blob);
-                    const c = document.createElement('canvas');
-                    c.width = bmp.width;
-                    c.height = bmp.height;
-                    const ctx = c.getContext('2d');
-                    if (ctx) {
-                      ctx.drawImage(bmp, 0, 0);
-                      pngBlob = await new Promise((res) => c.toBlob((b) => res(b || null), 'image/png'));
-                    }
-                    bmp.close?.();
-                  }
-                }
-              } catch (e) {}
-            }
-            if (pngBlob) {
-              await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
-              return true;
-            }
-          } catch (e) {}
-        }
-        if (imgEl && window.getSelection && document.createRange) {
-          const sel = window.getSelection();
-          if (sel) {
-            const saved = Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i).cloneRange());
-            try {
-              const range = document.createRange();
-              range.selectNode(imgEl);
-              sel.removeAllRanges();
-              sel.addRange(range);
-              if (document.execCommand('copy')) return true;
-            } catch (e) {
-            } finally {
-              try {
-                sel.removeAllRanges();
-                for (const r of saved) sel.addRange(r);
-              } catch (e) {}
-            }
-          }
-        }
-        return false;
-      }
-
-      async function saveImageTarget(imgEl, rawSrc) {
-        let blob = null;
-        if (rawSrc && typeof fetch === 'function') {
-          try {
-            const resp = await fetch(rawSrc);
-            if (resp.ok) blob = await resp.blob();
-          } catch (e) {}
-        }
-        if (!blob) blob = await renderImgElementToPngBlob(imgEl);
-        if (blob && typeof URL?.createObjectURL === 'function' && document.body) {
-          const objUrl = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = objUrl;
-          a.download = deriveImageDownloadName(rawSrc, blob.type);
-          a.style.display = 'none';
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => {
-            try {
-              URL.revokeObjectURL(objUrl);
-            } catch (e) {}
-          }, 15000);
-          return true;
-        }
-        if (/^https?:/i.test(rawSrc)) {
-          openExternalUri(rawSrc);
-          return true;
-        }
-        return false;
-      }
-
-      function buildImageActionItems(imgTarget, t, opts = {}) {
-        const { img, src, localFile } = imgTarget;
-        const isSsh = Boolean(window.sshRemote && window.sshRemote.kind === 'ssh');
-        const items = [
-          { label: t.copyImage, icon: 'image', onSelect: () => copyImageToClipboard(img, src) },
-          { label: t.saveImage, icon: 'download', onSelect: () => saveImageTarget(img, src) }
-        ];
-        if (localFile) {
-          if (!isSsh && /\.svg$/i.test(localFile.fileName) && typeof window.__agOpenInBrowser === 'function') {
-            items.push({ label: t.openInBrowser, icon: 'globe', onSelect: () => window.__agOpenInBrowser(localFile.cleanFileUrl) });
-          }
-          if (!isSsh && typeof window.electronNative?.revealInFilePicker === 'function') {
-            items.push({ label: t.revealInOs, icon: 'folder', onSelect: () => window.electronNative.revealInFilePicker(localFile.cleanFileUrl) });
-          }
-          items.push({ type: 'separator' }, { label: t.copyPath, icon: 'path', onSelect: () => copyText(localFile.fsPath) });
-        } else {
-          if (/^https?:/i.test(src)) {
-            items.push({ label: t.openImageInBrowser, icon: 'globe', onSelect: () => openExternalUri(src) });
-          }
-          if (/^(?:https?:|data:)/i.test(src) && src !== opts.skipDuplicateHref) {
-            items.push({ type: 'separator' }, { label: t.copyImageUrl, icon: 'link', onSelect: () => copyText(src) });
-          }
-        }
-        return items;
-      }
-
-      function extractPreCodeText(pre) {
-        if (!pre) return '';
-        const codeEl = pre.querySelector('code');
-        if (codeEl) return (codeEl.innerText || codeEl.textContent || '').replace(/\n$/, '');
-        const clone = pre.cloneNode(true);
-        clone.querySelectorAll('button, [role="button"]').forEach((b) => b.remove());
-        return (clone.innerText || clone.textContent || '').replace(/\n$/, '');
-      }
-
-      function getSelectionInside(root) {
-        const sel = window.getSelection ? window.getSelection() : null;
-        if (!sel || sel.rangeCount === 0) return { text: '', range: null };
-        const range = sel.getRangeAt(0);
-        if (root && !root.contains(range.commonAncestorContainer)) return { text: '', range: null };
-        return { text: sel.toString(), range: range.cloneRange() };
-      }
-
-      function captureEditableSnapshot(editable) {
-        const isInput = editable.tagName === 'TEXTAREA' || editable.tagName === 'INPUT';
-        if (isInput) {
-          const start = typeof editable.selectionStart === 'number' ? editable.selectionStart : editable.value.length;
-          const end = typeof editable.selectionEnd === 'number' ? editable.selectionEnd : start;
-          return {
-            editable,
-            isInput: true,
-            start,
-            end,
-            selectedText: editable.value.slice(start, end),
-            readOnly: Boolean(editable.readOnly || editable.disabled),
-            hasContent: editable.value.length > 0,
-            range: null
-          };
-        }
-        if (document.activeElement !== editable) {
-          try {
-            editable.focus({ preventScroll: true });
-          } catch (e) {}
-        }
-        const { text, range } = getSelectionInside(editable);
-        const hasContent =
-          Boolean((editable.innerText || editable.textContent || '').trim()) ||
-          Boolean(editable.querySelector('[data-lexical-decorator="true"], img, span[data-lexical-text="true"]'));
-        return { editable, isInput: false, start: 0, end: 0, selectedText: text, readOnly: editable.getAttribute('contenteditable') === 'false', hasContent, range };
-      }
-
-      function restoreEditableSelection(snap) {
-        try {
-          snap.editable.focus({ preventScroll: true });
-        } catch (e) {}
-        if (snap.isInput) {
-          try {
-            snap.editable.setSelectionRange(snap.start, snap.end);
-          } catch (e) {}
-          return;
-        }
-        if (snap.range && window.getSelection) {
-          const sel = window.getSelection();
-          if (sel) {
-            try {
-              sel.removeAllRanges();
-              sel.addRange(snap.range);
-            } catch (e) {}
-          }
-        }
-      }
-
-      function setNativeInputText(el, start, end, text) {
-        const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement?.prototype : window.HTMLInputElement?.prototype;
-        const setter = proto ? Object.getOwnPropertyDescriptor(proto, 'value')?.set : null;
-        const nextVal = el.value.slice(0, start) + text + el.value.slice(end);
-        if (setter) setter.call(el, nextVal);
-        else el.value = nextVal;
-        const caret = start + text.length;
-        try {
-          el.setSelectionRange(caret, caret);
-        } catch (e) {}
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-
-      async function performCut(snap) {
-        if (snap.readOnly || !snap.selectedText) return;
-        restoreEditableSelection(snap);
-        let ok = false;
-        try {
-          ok = document.execCommand('cut');
-        } catch (e) {}
-        if (!ok) {
-          await copyText(snap.selectedText);
-          if (snap.isInput) {
-            let deleted = false;
-            try {
-              deleted = document.execCommand('insertText', false, '');
-            } catch (e) {}
-            if (!deleted) setNativeInputText(snap.editable, snap.start, snap.end, '');
-          } else {
-            try {
-              document.execCommand('delete');
-            } catch (e) {}
-          }
-        }
-      }
-
-      async function performCopy(snap) {
-        if (!snap.selectedText) return;
-        restoreEditableSelection(snap);
-        let ok = false;
-        try {
-          ok = document.execCommand('copy');
-        } catch (e) {}
-        if (!ok) await copyText(snap.selectedText);
-      }
-
-      async function copySelectionWithNativeFallback(selectedText, selectedRange) {
-        if (!selectedText) return false;
-        try {
-          const ae = document.activeElement;
-          if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
-            ae.blur();
-          }
-          const sel = window.getSelection ? window.getSelection() : null;
-          if (sel && selectedRange) {
-            const curText = sel.rangeCount > 0 ? sel.toString() : '';
-            if (!curText) {
-              sel.removeAllRanges();
-              sel.addRange(selectedRange.cloneRange());
-            }
-          }
-          if (document.execCommand('copy')) {
-            return true;
-          }
-        } catch (e) {}
-        return copyText(selectedText);
-      }
-
-      async function performPaste(snap) {
-        if (snap.readOnly) return;
-        restoreEditableSelection(snap);
-        if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
-          try {
-            for (const item of await navigator.clipboard.read()) {
-              const imgType = item.types.find((t) => t.startsWith('image/'));
-              if (imgType) {
-                const blob = await item.getType(imgType);
-                const ext = imgType.split('/')[1]?.split('+')[0] || 'png';
-                const dt = new DataTransfer();
-                dt.items.add(new File([blob], `clipboard.${ext}`, { type: imgType }));
-                snap.editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-                return;
-              }
-            }
-          } catch (e) {}
-        }
-        let text = '';
-        try {
-          if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
-            text = await navigator.clipboard.readText();
-          }
-        } catch (e) {}
-        if (!text) return;
-        restoreEditableSelection(snap);
-        if (snap.isInput) {
-          let inserted = false;
-          try {
-            inserted = document.execCommand('insertText', false, text);
-          } catch (e) {}
-          if (!inserted) setNativeInputText(snap.editable, snap.start, snap.end, text);
-          return;
-        }
-        let handled = false;
-        try {
-          const dt = new DataTransfer();
-          dt.setData('text/plain', text);
-          const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
-          handled = !snap.editable.dispatchEvent(ev) || ev.defaultPrevented;
-        } catch (e) {}
-        if (!handled) {
-          try {
-            document.execCommand('insertText', false, text);
-          } catch (e) {}
-        }
-      }
-
-      function performSelectAll(snap) {
-        try {
-          snap.editable.focus({ preventScroll: true });
-        } catch (e) {}
-        if (snap.isInput) {
-          try {
-            snap.editable.select();
-          } catch (e) {}
-          return;
-        }
-        let ok = false;
-        try {
-          ok = document.execCommand('selectAll');
-        } catch (e) {}
-        if (!ok && window.getSelection) {
-          try {
-            const range = document.createRange();
-            range.selectNodeContents(snap.editable);
-            const sel = window.getSelection();
-            if (sel) {
-              sel.removeAllRanges();
-              sel.addRange(range);
-            }
-          } catch (e) {}
-        }
-      }
-
-      let menuEl = null;
-      let subMenuEl = null;
-      let subOwnerBtn = null;
-      let activeIndex = -1;
-      let subActiveIndex = -1;
-      let inSubmenu = false;
-      let itemButtons = [];
-      let subItemButtons = [];
-      let dismissListenersBound = false;
-      const SCROLL_DISMISS_OPTS = { capture: true, passive: true };
-
-      function bindMenuDismissListeners() {
-        if (dismissListenersBound) return;
-        dismissListenersBound = true;
-        window.addEventListener('pointerdown', onPointerDown, true);
-        window.addEventListener('keydown', onKeyDown, true);
-        window.addEventListener('blur', onDismiss);
-        window.addEventListener('resize', onDismiss);
-        window.addEventListener('scroll', onDismiss, SCROLL_DISMISS_OPTS);
-      }
-
-      function unbindMenuDismissListeners() {
-        if (!dismissListenersBound) return;
-        dismissListenersBound = false;
-        window.removeEventListener('pointerdown', onPointerDown, true);
-        window.removeEventListener('keydown', onKeyDown, true);
-        window.removeEventListener('blur', onDismiss);
-        window.removeEventListener('resize', onDismiss);
-        window.removeEventListener('scroll', onDismiss, SCROLL_DISMISS_OPTS);
-      }
-
-      function closeSubmenu() {
-        subMenuEl?.remove();
-        subMenuEl = null;
-        subOwnerBtn?.removeAttribute('data-sub-open');
-        subOwnerBtn = null;
-        subItemButtons = [];
-        subActiveIndex = -1;
-        inSubmenu = false;
-      }
-
-      function closeMenu() {
-        closeSubmenu();
-        menuEl?.remove();
-        menuEl = null;
-        activeIndex = -1;
-        itemButtons = [];
-        unbindMenuDismissListeners();
-        if (typeof window.__ag_set_ctxmenu_style_active === 'function') {
-          window.__ag_set_ctxmenu_style_active(false);
-        }
-      }
-
-      function setActiveInList(buttons, nextIdx, assignIdx) {
-        if (!buttons.length) return;
-        for (let i = 0; i < buttons.length; i++) {
-          if (i === nextIdx) buttons[i].setAttribute('data-active', '1');
-          else buttons[i].removeAttribute('data-active');
-        }
-        assignIdx(nextIdx);
-      }
-
-      function moveInList(buttons, curIdx, delta, assignIdx) {
-        if (!buttons.length) return -1;
-        let idx = curIdx;
-        for (let step = 0; step < buttons.length; step++) {
-          idx = idx === -1 ? (delta > 0 ? 0 : buttons.length - 1) : (idx + delta + buttons.length) % buttons.length;
-          if (buttons[idx].getAttribute('aria-disabled') !== 'true') {
-            setActiveInList(buttons, idx, assignIdx);
-            return idx;
-          }
-        }
-        return -1;
-      }
-
-      function runMenuAction(fn) {
-        try {
-          const res = fn?.();
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch (err) {}
-      }
-
-      function buildCardDom(id, items, isSubmenu) {
-        const card = document.createElement('div');
-        card.id = id;
-        card.className = 'ag-ctx-card';
-        card.setAttribute('role', 'menu');
-        card.setAttribute('data-ag-context-menu', '1');
-        card.style.cssText = 'visibility:hidden;left:0px;top:0px';
-        card.addEventListener('mousedown', (ev) => ev.preventDefault());
-
-        const buttons = [];
-        for (const item of items) {
-          if (item.type === 'header') {
-            const hdr = document.createElement('div');
-            hdr.className = 'ag-ctx-header';
-            hdr.textContent = item.label;
-            hdr.title = item.title || item.label;
-            card.appendChild(hdr);
-            continue;
-          }
-          if (item.type === 'separator') {
-            const sep = document.createElement('div');
-            sep.className = 'ag-ctx-sep';
-            sep.setAttribute('role', 'separator');
-            card.appendChild(sep);
-            continue;
-          }
-
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'ag-ctx-item';
-          btn.setAttribute('role', 'menuitem');
-          if (item.disabled) btn.setAttribute('aria-disabled', 'true');
-          const hasSub = Array.isArray(item.submenu) && item.submenu.length > 0;
-          if (hasSub) btn.setAttribute('aria-haspopup', 'menu');
-
-          const lead = document.createElement('span');
-          lead.className = 'ag-ctx-lead';
-          if (item.icon) lead.appendChild(createSvg('ag-ctx-icon', '1.65', ICONS[item.icon] || ICONS.copy));
-          const label = document.createElement('span');
-          label.className = 'ag-ctx-label';
-          label.textContent = item.label;
-          lead.appendChild(label);
-          btn.appendChild(lead);
-
-          if (hasSub) {
-            btn.appendChild(createSvg('ag-ctx-chevron', '2', '<polyline points="9 18 15 12 9 6"/>'));
-          } else if (item.kbd) {
-            const kbd = document.createElement('span');
-            kbd.className = 'ag-ctx-kbd';
-            kbd.textContent = item.kbd;
-            btn.appendChild(kbd);
-          }
-
-          btn.__agOnSelect = item.onSelect;
-          btn.__agSubmenu = hasSub ? item.submenu : null;
-          btn.addEventListener('mousedown', (ev) => ev.preventDefault());
-          btn.addEventListener('mouseenter', () => {
-            const idx = buttons.indexOf(btn);
-            if (isSubmenu) {
-              inSubmenu = true;
-              if (!item.disabled && idx !== -1) setActiveInList(subItemButtons, idx, (v) => (subActiveIndex = v));
-              return;
-            }
-            inSubmenu = false;
-            if (!item.disabled && idx !== -1) setActiveInList(itemButtons, idx, (v) => (activeIndex = v));
-            if (btn.__agSubmenu && !item.disabled) openSubmenu(btn, btn.__agSubmenu, false);
-            else closeSubmenu();
-          });
-          btn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            if (item.disabled) return;
-            if (btn.__agSubmenu) {
-              openSubmenu(btn, btn.__agSubmenu, true);
-              return;
-            }
-            closeMenu();
-            runMenuAction(item.onSelect);
-          });
-
-          buttons.push(btn);
-          card.appendChild(btn);
-        }
-        return { card, buttons };
-      }
-
-      function openSubmenu(ownerBtn, subItems, focusFirst) {
-        if (subOwnerBtn === ownerBtn && subMenuEl) {
-          if (focusFirst) {
-            inSubmenu = true;
-            moveInList(subItemButtons, -1, 1, (v) => (subActiveIndex = v));
-          }
-          return;
-        }
-        closeSubmenu();
-        if (!subItems?.length || !document.body) return;
-        const { card, buttons } = buildCardDom(SUBMENU_ID, subItems, true);
-        document.body.appendChild(card);
-        subMenuEl = card;
-        subOwnerBtn = ownerBtn;
-        subItemButtons = buttons;
-        ownerBtn.setAttribute('data-sub-open', '1');
-
-        const parentRect = ownerBtn.getBoundingClientRect();
-        const subRect = card.getBoundingClientRect();
-        const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
-        const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-        let left = parentRect.right + 4;
-        if (left + subRect.width > vw - 8) left = Math.max(8, parentRect.left - subRect.width - 4);
-        let top = parentRect.top - 4;
-        if (top + subRect.height > vh - 8) top = Math.max(8, vh - subRect.height - 8);
-        card.style.left = `${Math.round(left)}px`;
-        card.style.top = `${Math.round(Math.max(8, top))}px`;
-        card.style.visibility = '';
-        if (focusFirst) {
-          inSubmenu = true;
-          moveInList(subItemButtons, -1, 1, (v) => (subActiveIndex = v));
-        }
-        requestAnimationFrame(() => {
-          if (subMenuEl === card) card.setAttribute('data-open', '1');
-        });
-      }
-
-      function openMenu(items, clientX, clientY) {
-        closeMenu();
-        if (!items?.length || !document.body) return;
-        if (typeof window.__ag_set_ctxmenu_style_active === 'function') {
-          window.__ag_set_ctxmenu_style_active(true);
-        }
-        const { card, buttons } = buildCardDom(MENU_ID, items, false);
-        document.body.appendChild(card);
-        menuEl = card;
-        itemButtons = buttons;
-        bindMenuDismissListeners();
-
-        const rect = card.getBoundingClientRect();
-        const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
-        const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-        const left = clientX + rect.width > vw - 8 ? Math.max(8, clientX - rect.width) : Math.max(8, clientX);
-        const top = clientY + rect.height > vh - 8 ? Math.max(8, clientY - rect.height) : Math.max(8, clientY);
-        card.style.left = `${Math.round(left)}px`;
-        card.style.top = `${Math.round(top)}px`;
-        card.style.visibility = '';
-        requestAnimationFrame(() => {
-          if (menuEl === card) card.setAttribute('data-open', '1');
-        });
-      }
-
-      function buildFileMenuItems(file, t) {
-        const isHtml = /\.html?$/i.test(file.fileName);
-        const isBrowserPreviewable = /\.(html?|pdf|svg)$/i.test(file.fileName);
-        const isSsh = Boolean(window.sshRemote && window.sshRemote.kind === 'ssh');
-        const items = [
-          { type: 'header', label: file.lineLabel ? `${file.fileName} · ${file.lineLabel}` : file.fileName, title: file.fsPath },
-          { type: 'separator' }
-        ];
-        const isAmarkDoc = Boolean(
-          boot.amarkInstalled &&
-            !isSsh &&
-            /\.(?:md|markdown|mdown|mkd|mdx|txt)$/i.test(file.fileName)
-        );
-        const isNativeMdClaimed = /\.(?:md|markdown|mdown|mkd|mdx)$/i.test(file.fileName);
-        if (isAmarkDoc) {
-          items.push({
-            label: t.openInAmark,
-            icon: 'amark',
-            onSelect: () => {
-              const urlCidMatch = String((window.location && window.location.pathname) || '').match(
-                /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
-              );
-              const curCid =
-                (urlCidMatch ? urlCidMatch[1] : '') ||
-                window.__ag_watched_cascade_id ||
-                (typeof extractFocusedOrPrimaryCascadeId === 'function' ? extractFocusedOrPrimaryCascadeId() : '') ||
-                '';
-              if (typeof window.__agOpenInAmark === 'function') {
-                window.__agOpenInAmark(JSON.stringify({ fileUrl: file.cleanFileUrl, conversationId: curCid }));
-              }
-              if (typeof window.__ag_ensure_amark_aux_pane === 'function') {
-                setTimeout(() => {
-                  window.__ag_ensure_amark_aux_pane?.({ waitForConversationRoute: false });
-                }, 25);
-              } else if (isNativeMdClaimed && typeof file.clickableEl?.click === 'function') {
-                file.clickableEl.click();
-              }
-            }
-          });
-        }
-        if (typeof file.clickableEl?.click === 'function') {
-          items.push({ label: isHtml ? t.openPreview : t.openInEditor, icon: 'fileOpen', onSelect: () => file.clickableEl.click() });
-        }
-        if (!isSsh && isBrowserPreviewable && typeof window.__agOpenInBrowser === 'function') {
-          items.push({ label: t.openInBrowser, icon: 'globe', onSelect: () => window.__agOpenInBrowser(file.cleanFileUrl) });
-        }
-        const extEditors = getDetectedExternalEditors(isSsh);
-        if (extEditors.length === 1) {
-          const ed = extEditors[0];
-          items.push({ label: t.openInSingle(ed.label), icon: 'openIn', onSelect: () => openInExternalEditor(ed, file, isSsh) });
-        } else if (extEditors.length > 1) {
-          items.push({
-            label: t.openIn,
-            icon: 'openIn',
-            submenu: extEditors.map((ed) => ({ label: ed.label, icon: 'openIn', onSelect: () => openInExternalEditor(ed, file, isSsh) }))
-          });
-        }
-        if (!isSsh && typeof window.electronNative?.revealInFilePicker === 'function') {
-          items.push({ label: t.revealInOs, icon: 'folder', onSelect: () => window.electronNative.revealInFilePicker(file.cleanFileUrl) });
-        }
-        items.push(
-          { type: 'separator' },
-          { label: t.copyPath, icon: 'path', onSelect: () => copyText(file.fsPath) },
-          { label: t.copyFileName, icon: 'copy', onSelect: () => copyText(file.fileName) }
-        );
-        if (isHtml && (isSsh || typeof window.__agOpenInBrowser !== 'function')) {
-          items.push({ label: t.copyBrowserUrl, icon: 'link', onSelect: () => copyText(file.cleanFileUrl) });
-        }
-        return items;
-      }
-
-      function onContextMenu(e) {
-        const target = e.target instanceof Element ? e.target : e.target?.parentElement instanceof Element ? e.target.parentElement : null;
-        if (!target) return;
-        if (target.closest(`#${MENU_ID}, #${SUBMENU_ID}`)) {
-          e.preventDefault();
-          return;
-        }
-        // Antigravity 2.40.0+ 桌面端主窗口由渲染层 React `#root` 与 `window.electronNative.showContextMenu` 派发官方右键菜单；
-        // Shift+右键 与穿透区仅关闭已展开的自绘菜单后直接放行（不调 preventDefault / stopImmediatePropagation）。
-        if (e.shiftKey) {
-          if (menuEl) closeMenu();
-          return;
-        }
-        if (target.closest(PASS_THROUGH_SEL)) {
-          if (menuEl) closeMenu();
-          return;
-        }
-
-        const t = contextStrings();
-        const insidePureEditor = Boolean(target.closest('[data-lexical-editor="true"], textarea, input'));
-        const isFilePillInsideEditor = Boolean(target.closest('.inline-pill, [data-uri], a[href^="file:"], a[href^="vscode-"]'));
-        if (!insidePureEditor || isFilePillInsideEditor) {
-          const fileTarget = resolveFileTarget(target);
-          if (fileTarget) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            openMenu(buildFileMenuItems(fileTarget, t), e.clientX, e.clientY);
-            return;
-          }
-        }
-
-        let editable = target.closest(EDITABLE_SEL);
-        if (!editable) {
-          const composer = target.closest(COMPOSER_SEL);
-          if (composer && !target.closest('button, [role="button"], a, [data-ag-metrics-pill], #ag-live-metrics-pill, [data-ag-ext-cli-pill]')) {
-            editable = composer.querySelector('[data-lexical-editor="true"], [contenteditable="true"], textarea');
-          }
-        }
-        if (editable) {
-          if (window.sshRemote && window.sshRemote.kind === 'ssh') return;
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          const snap = captureEditableSnapshot(editable);
-          const hasSel = Boolean(snap.selectedText);
-          openMenu(
-            [
-              { label: t.cut, icon: 'cut', kbd: `${MOD}X`, disabled: snap.readOnly || !hasSel, onSelect: () => performCut(snap) },
-              { label: t.copy, icon: 'copy', kbd: `${MOD}C`, disabled: !hasSel, onSelect: () => performCopy(snap) },
-              { label: t.paste, icon: 'paste', kbd: `${MOD}V`, disabled: snap.readOnly, onSelect: () => performPaste(snap) },
-              { type: 'separator' },
-              { label: t.selectAll, icon: 'selectAll', kbd: `${MOD}A`, disabled: !snap.hasContent, onSelect: () => performSelectAll(snap) }
-            ],
-            e.clientX,
-            e.clientY
-          );
-          return;
-        }
-
-        if (!target.closest(CHAT_ZONE_SEL)) return;
-        if (target.closest('[role="dialog"]') && !target.closest('[data-markdown-root], .prose, .markdown')) return;
-
-        const linkRaw = target.closest('a[href]');
-        const linkEl = linkRaw && /^(https?:|mailto:)/i.test(linkRaw.href || '') ? linkRaw : null;
-        const imgTarget = resolveChatImageTarget(target);
-        const { text: selectedText, range: selectedRange } = getSelectionInside(null);
-        if (!linkEl && !imgTarget && !selectedText && target.closest('video, audio, canvas, button, [role="button"], summary, select')) return;
-
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        const items = [];
-        if (linkEl) {
-          const href = linkEl.href;
-          const linkText = (linkEl.innerText || linkEl.textContent || '').trim();
-          items.push(
-            { label: t.openInBrowser, icon: 'globe', onSelect: () => openExternalUri(href) },
-            { label: t.copyLink, icon: 'link', onSelect: () => copyText(href) }
-          );
-          if (selectedText) {
-            items.push({ type: 'separator' }, { label: t.copySelection, icon: 'copy', kbd: `${MOD}C`, onSelect: () => copySelectionWithNativeFallback(selectedText, selectedRange) });
-          } else if (linkText && linkText !== href) {
-            items.push({ label: t.copyLinkText, icon: 'copy', onSelect: () => copyText(linkText) });
-          }
-          if (imgTarget) items.push({ type: 'separator' }, ...buildImageActionItems(imgTarget, t, { skipDuplicateHref: href }));
-        } else if (imgTarget) {
-          items.push(...buildImageActionItems(imgTarget, t));
-          if (selectedText) {
-            items.push({ type: 'separator' }, { label: t.copySelection, icon: 'copy', kbd: `${MOD}C`, onSelect: () => copySelectionWithNativeFallback(selectedText, selectedRange) });
-          }
-        } else {
-          items.push({ label: t.copy, icon: 'copy', kbd: `${MOD}C`, disabled: !selectedText, onSelect: () => copySelectionWithNativeFallback(selectedText, selectedRange) });
-          const preEl = target.closest('pre');
-          const codeText = preEl ? extractPreCodeText(preEl) : '';
-          if (codeText) items.push({ label: t.copyCodeBlock, icon: 'code', onSelect: () => copyText(codeText) });
-        }
-        openMenu(items, e.clientX, e.clientY);
-      }
-
-      function onPointerDown(e) {
-        if (!menuEl) return;
-        if (e.target instanceof Node && (menuEl.contains(e.target) || (subMenuEl && subMenuEl.contains(e.target)))) return;
-        closeMenu();
-      }
-
-      function onKeyDown(e) {
-        if (!menuEl) return;
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          closeMenu();
-          return;
-        }
-        if (inSubmenu && subMenuEl && subItemButtons.length > 0) {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            e.stopPropagation();
-            moveInList(subItemButtons, subActiveIndex, 1, (v) => (subActiveIndex = v));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            e.stopPropagation();
-            moveInList(subItemButtons, subActiveIndex, -1, (v) => (subActiveIndex = v));
-          } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            e.stopPropagation();
-            closeSubmenu();
-          } else if (e.key === 'Enter' && subActiveIndex >= 0 && subItemButtons[subActiveIndex]) {
-            const btn = subItemButtons[subActiveIndex];
-            if (btn.getAttribute('aria-disabled') !== 'true') {
-              e.preventDefault();
-              e.stopPropagation();
-              closeMenu();
-              runMenuAction(btn.__agOnSelect);
-            }
-          }
-          return;
-        }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          e.stopPropagation();
-          closeSubmenu();
-          moveInList(itemButtons, activeIndex, 1, (v) => (activeIndex = v));
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          e.stopPropagation();
-          closeSubmenu();
-          moveInList(itemButtons, activeIndex, -1, (v) => (activeIndex = v));
-        } else if (e.key === 'ArrowRight' && activeIndex >= 0 && itemButtons[activeIndex]) {
-          const btn = itemButtons[activeIndex];
-          if (btn.__agSubmenu && btn.getAttribute('aria-disabled') !== 'true') {
-            e.preventDefault();
-            e.stopPropagation();
-            openSubmenu(btn, btn.__agSubmenu, true);
-          }
-        } else if (e.key === 'Enter' && activeIndex >= 0 && itemButtons[activeIndex]) {
-          const btn = itemButtons[activeIndex];
-          if (btn.getAttribute('aria-disabled') !== 'true') {
-            e.preventDefault();
-            e.stopPropagation();
-            if (btn.__agSubmenu) {
-              openSubmenu(btn, btn.__agSubmenu, true);
-              return;
-            }
-            closeMenu();
-            runMenuAction(btn.__agOnSelect);
-          }
-        }
-      }
-
-      function onDismiss() {
-        if (menuEl) closeMenu();
-      }
-
-      window.addEventListener('contextmenu', onContextMenu, true);
-      window.__ag_cleanup_fns.push(() => {
-        closeMenu();
-        unbindMenuDismissListeners();
-        window.removeEventListener('contextmenu', onContextMenu, true);
-        cleanupContextMenuDom();
-      });
-    })();
-  } else {
-    cleanupContextMenuDom();
-  }
-  /* __AG_CONTEXT_MENU_JS_END__ */
-
-  // ============================================================================
-  // 4.9 Amark 反向激活对话零点击路由跳转桥（未装 Amark 时零全局属性、零 message 监听）
-  // ============================================================================
-  if (!IS_SWARM_PLUGIN_FRAME && boot.amarkInstalled) {
-    let amarkAuxOpenTimer = 0;
-    let amarkCarryoverTimer = 0;
-    const clearAmarkAuxTimers = () => {
-      if (amarkAuxOpenTimer) {
-        clearTimeout(amarkAuxOpenTimer);
-        amarkAuxOpenTimer = 0;
-      }
-      if (amarkCarryoverTimer) {
-        clearInterval(amarkCarryoverTimer);
-        amarkCarryoverTimer = 0;
-      }
-    };
-
-    const isVisibleAmarkUiEl = (el) => {
-      if (!el || !el.isConnected) return false;
-      const rect = el.getBoundingClientRect?.();
-      if (!rect || rect.width < 4 || rect.height < 4) return false;
-      const style = window.getComputedStyle?.(el);
-      return !style || (style.display !== 'none' && style.visibility !== 'hidden');
-    };
-
-    const findMainComposerEditorEl = () => {
-      const candidates = [
-        '.agy-home [data-lexical-editor="true"]',
-        '.agy-home [contenteditable="true"]',
-        '.agy-home textarea',
-        '#antigravity\\.agentSidePanelInputBox [data-lexical-editor="true"]',
-        '[id="antigravity.agentSidePanelInputBox"] [data-lexical-editor="true"]',
-        '.surface-composer [data-lexical-editor="true"]',
-        '.surface-composer [contenteditable="true"]',
-        '[data-lexical-editor="true"]'
-      ];
-      for (const sel of candidates) {
-        const list = document.querySelectorAll(sel);
-        for (let i = 0; i < list.length; i++) {
-          const el = list[i];
-          if (!isVisibleAmarkUiEl(el)) continue;
-          if (
-            el.closest(
-              '[data-testid="side-question-tab-composer"], [data-side-panel-composer], [data-testid="subagent-tab-conversation"], [data-testid="aux-pane-floating-composer"]'
-            )
-          ) {
-            continue;
-          }
-          return el;
-        }
-      }
-      return null;
-    };
-
-    const ensureAmarkOpenInAuxPane = (auxOpts) => {
-      const waitConvoRoute = Boolean(auxOpts && auxOpts.waitForConversationRoute);
-      const excludeOldConvoPath = String((auxOpts && auxOpts.excludeConvoPath) || '');
-      const restoreComposerFocus = Boolean(auxOpts && auxOpts.restoreComposerFocus);
-      const armHomeToConvoCarryover = Boolean(auxOpts && auxOpts.armHomeToConvoCarryover);
-      if (amarkAuxOpenTimer) {
-        clearTimeout(amarkAuxOpenTimer);
-        amarkAuxOpenTimer = 0;
-      }
-
-      const startedAt = Date.now();
-      let ticks = 0;
-      let toggledSidebarAt = 0;
-      let clickedNewTabAt = 0;
-      let typedSearchAt = 0;
-      let clickedExtMenuAt = 0;
-
-      const finishAuxOpen = () => {
-        if (restoreComposerFocus) {
-          setTimeout(() => {
-            try {
-              findMainComposerEditorEl()?.focus();
-            } catch (e) {}
-          }, 70);
-        }
-        if (armHomeToConvoCarryover) {
-          if (amarkCarryoverTimer) clearInterval(amarkCarryoverTimer);
-          const carryStart = Date.now();
-          amarkCarryoverTimer = setInterval(() => {
-            const p = String((window.location && window.location.pathname) || '');
-            if (/^\/c\//.test(p) && p !== excludeOldConvoPath) {
-              clearInterval(amarkCarryoverTimer);
-              amarkCarryoverTimer = 0;
-              ensureAmarkOpenInAuxPane({
-                waitForConversationRoute: false,
-                restoreComposerFocus: false,
-                armHomeToConvoCarryover: false
-              });
-              return;
-            }
-            if (Date.now() - carryStart > 90000) {
-              clearInterval(amarkCarryoverTimer);
-              amarkCarryoverTimer = 0;
-            }
-          }, 220);
-        }
-      };
-
-      const stepAuxOpen = () => {
-        amarkAuxOpenTimer = 0;
-        ticks += 1;
-        const now = Date.now();
-        const pathname = String((window.location && window.location.pathname) || '');
-
-        if (/^\/views(?:\/|$)/.test(pathname)) {
-          if (ticks < 45) {
-            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
-          }
-          return;
-        }
-
-        if (waitConvoRoute && now - startedAt < 2100) {
-          const onNewConvo = /^\/c\//.test(pathname) && pathname !== excludeOldConvoPath;
-          if (!onNewConvo) {
-            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 90);
-            return;
-          }
-        }
-
-        const toggleBtn =
-          document.querySelector('button[data-testid="toggle-aux-sidebar"]') ||
-          document.querySelector('button[data-testid="mobile-toggle-aux-sidebar"]');
-        const strip = document.querySelector('[data-side-panel-strip]');
-        const searchInput = document.querySelector('input[data-testid="new-tab-search-input"]');
-        const panelOpen = Boolean(
-          (toggleBtn && toggleBtn.getAttribute('aria-expanded') === 'true') ||
-            isVisibleAmarkUiEl(strip) ||
-            isVisibleAmarkUiEl(searchInput)
-        );
-
-        if (panelOpen && strip && isVisibleAmarkUiEl(strip)) {
-          const activeTabId = String(strip.getAttribute('data-active-tab-id') || '').toLowerCase();
-          if (activeTabId.includes('amark')) {
-            finishAuxOpen();
-            return;
-          }
-          const tabNodes = strip.querySelectorAll('[data-tab-id]');
-          for (let i = 0; i < tabNodes.length; i++) {
-            const tabEl = tabNodes[i];
-            if (!isVisibleAmarkUiEl(tabEl)) continue;
-            const tid = String(tabEl.getAttribute('data-tab-id') || '').toLowerCase();
-            const label = String(tabEl.textContent || '').trim().toLowerCase();
-            if (tid.includes('amark') || label === 'amark') {
-              const clickTarget = tabEl.closest('button, [role="tab"]') || tabEl;
-              clickTarget.click();
-              finishAuxOpen();
-              return;
-            }
-          }
-        }
-
-        if (!panelOpen) {
-          if (toggleBtn && isVisibleAmarkUiEl(toggleBtn) && now - toggledSidebarAt > 650) {
-            toggledSidebarAt = now;
-            toggleBtn.click();
-          }
-          if (ticks < 45) {
-            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
-          }
-          return;
-        }
-
-        if (searchInput && isVisibleAmarkUiEl(searchInput)) {
-          const resultBtns = document.querySelectorAll(
-            'button[data-testid^="new-tab-result-"], [role="listbox"] button[role="option"]'
-          );
-          for (let i = 0; i < resultBtns.length; i++) {
-            const opt = resultBtns[i];
-            if (!isVisibleAmarkUiEl(opt)) continue;
-            const dtid = String(opt.getAttribute('data-testid') || '').toLowerCase();
-            const txt = String(opt.textContent || '').trim().toLowerCase();
-            if (dtid.includes('amark') || txt === 'amark' || txt.startsWith('amark')) {
-              opt.click();
-              finishAuxOpen();
-              return;
-            }
-          }
-
-          if (now - typedSearchAt > 550) {
-            typedSearchAt = now;
-            try {
-              const prevVal = searchInput.value;
-              const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-              if (setter) setter.call(searchInput, 'amark');
-              else searchInput.value = 'amark';
-              if (searchInput._valueTracker && typeof searchInput._valueTracker.setValue === 'function') {
-                searchInput._valueTracker.setValue(prevVal);
-              }
-              searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-            } catch (e) {}
-          }
-          if (ticks < 45) {
-            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 75);
-          }
-          return;
-        }
-
-        const mcpMenuItems = document.querySelectorAll('[data-testid="plugins-submenu-mcp-app-item"]');
-        for (let i = 0; i < mcpMenuItems.length; i++) {
-          const item = mcpMenuItems[i];
-          if (!isVisibleAmarkUiEl(item)) continue;
-          if (String(item.textContent || '').trim().toLowerCase().includes('amark')) {
-            item.click();
-            finishAuxOpen();
-            return;
-          }
-        }
-
-        const newTabBtn =
-          document.querySelector('button[data-testid="side-panel-new-tab-button"]') ||
-          (strip &&
-            strip.querySelector(
-              'button[data-testid="side-panel-new-tab-button"], button[data-testid="side-panel-new-tab"], button[aria-label*="New tab" i], button[aria-label*="新标签"]'
-            )) ||
-          document.querySelector('button[data-testid="side-panel-new-tab"]');
-        if (newTabBtn && isVisibleAmarkUiEl(newTabBtn) && now - clickedNewTabAt > 650) {
-          clickedNewTabAt = now;
-          newTabBtn.click();
-          if (ticks < 45) {
-            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 85);
-          }
-          return;
-        }
-
-        const extSubTrigger =
-          document.querySelector('[data-testid="plugins-submenu-trigger"]') ||
-          document.querySelector('button[data-testid="new-tab-card-extensions"]');
-        if (extSubTrigger && isVisibleAmarkUiEl(extSubTrigger) && now - clickedExtMenuAt > 550) {
-          clickedExtMenuAt = now;
-          extSubTrigger.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
-          extSubTrigger.click();
-          if (ticks < 45) {
-            amarkAuxOpenTimer = setTimeout(stepAuxOpen, 85);
-          }
-          return;
-        }
-
-        const plusDropdown = document.querySelector('[data-testid="aux-panel-plus-dropdown-trigger"]');
-        if (plusDropdown && isVisibleAmarkUiEl(plusDropdown) && now - clickedNewTabAt > 650) {
-          clickedNewTabAt = now;
-          plusDropdown.click();
-        }
-
-        if (ticks < 45) {
-          amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
-        }
-      };
-
-      amarkAuxOpenTimer = setTimeout(stepAuxOpen, 95);
-    };
-
-    let lastAmarkNavCid = '';
-    let lastAmarkNavAt = 0;
-    const navigateToConversation = (rawCid, opts) => {
-      const cid = String(rawCid || '').trim();
-      if (!/^[A-Za-z0-9._-]{6,128}$/.test(cid)) return false;
-      if (opts && opts.multiWindow && !opts.fromFrame) {
-        const hasFocus = typeof document.hasFocus === 'function' && document.hasFocus();
-        const wsName = opts.workspaceName ? String(opts.workspaceName).toLowerCase() : '';
-        const titleMatches =
-          wsName.length > 0 &&
-          typeof document.title === 'string' &&
-          document.title.toLowerCase().includes(wsName);
-        if (!hasFocus && !titleMatches) return false;
-      }
-      const now = Date.now();
-      if (cid === lastAmarkNavCid && now - lastAmarkNavAt < 2500) return true;
-      lastAmarkNavCid = cid;
-      lastAmarkNavAt = now;
-      const shouldOpenAux = Boolean(opts && opts.openAuxPane);
-      const targetPath = `/c/${cid}`;
-      if (window.location && window.location.pathname === targetPath) {
-        if (shouldOpenAux) {
-          ensureAmarkOpenInAuxPane({ waitForConversationRoute: false });
-        }
-        return true;
-      }
-
-      const clickSidebarRowIfPresent = () => {
-        try {
-          const escPath =
-            typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-              ? CSS.escape(targetPath)
-              : targetPath.replace(/"/g, '\\"');
-          const link = document.querySelector(
-            `a[href="${escPath}"], [data-testid="conversation-row-sidebar"] a[href^="${escPath}"]`
-          );
-          if (link && typeof link.click === 'function') {
-            link.click();
-            return true;
-          }
-        } catch (e) {}
-        return false;
-      };
-
-      if (clickSidebarRowIfPresent()) {
-        if (shouldOpenAux) {
-          ensureAmarkOpenInAuxPane({ waitForConversationRoute: true });
-        }
-        return true;
-      }
-
-      try {
-        window.history.pushState({}, '', targetPath);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      } catch (e) {}
-
-      for (const delay of [140, 380, 750]) {
-        setTimeout(() => {
-          if (window.location && window.location.pathname !== targetPath) {
-            clickSidebarRowIfPresent();
-          } else if (!document.querySelector('[data-testid="conversation-view"]')) {
-            clickSidebarRowIfPresent();
-          }
-        }, delay);
-      }
-      if (shouldOpenAux) {
-        ensureAmarkOpenInAuxPane({ waitForConversationRoute: true });
-      }
-      return true;
-    };
-
-    window.__ag_navigate_to_conversation = navigateToConversation;
-
-    let lastAmarkCreateReqKey = '';
-    let lastAmarkCreateReqAt = 0;
-    const createConversationFromAmark = (payload, opts) => {
-      if (!payload || typeof payload !== 'object') return false;
-      const wsName = String((opts && opts.workspaceName) || payload.workspaceName || '').trim();
-      if (opts && opts.multiWindow && !opts.fromFrame) {
-        const hasFocus = typeof document.hasFocus === 'function' && document.hasFocus();
-        const wsLower = wsName.toLowerCase();
-        const titleMatches =
-          wsLower.length > 0 &&
-          typeof document.title === 'string' &&
-          document.title.toLowerCase().includes(wsLower);
-        if (!hasFocus && !titleMatches) return false;
-      }
-      const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
-      const autoSubmit = payload.autoSubmit !== false;
-      const shouldOpenAux = payload.openAuxPane !== false;
-      const reqKey = String(payload.requestId || '').trim() || `${wsName}|${prompt.slice(0, 120)}`;
-      const now = Date.now();
-      if (reqKey === lastAmarkCreateReqKey && now - lastAmarkCreateReqAt < 3000) return true;
-      lastAmarkCreateReqKey = reqKey;
-      lastAmarkCreateReqAt = now;
-
-      const initialPathname = String((window.location && window.location.pathname) || '');
-      const initialConvoPath = /^\/c\//.test(initialPathname) ? initialPathname : '';
-      const isVisibleEl = isVisibleAmarkUiEl;
-
-      const isNewChatLabel = (str) => {
-        const s = String(str || '').trim().toLowerCase();
-        if (!s) return false;
-        return (
-          s === 'new conversation' ||
-          s === 'new chat' ||
-          s === '新建对话' ||
-          s === '新对话' ||
-          s.includes('new conversation') ||
-          s.includes('新建对话') ||
-          s.includes('opens the new conversation') ||
-          s.includes('打开此项目的新建对话')
-        );
-      };
-
-      const isClickableForHoverAction = (el) => {
-        if (!el || !el.isConnected) return false;
-        const style = window.getComputedStyle?.(el);
-        if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
-        const rect = el.getBoundingClientRect?.();
-        return Boolean(rect && rect.width >= 4 && rect.height >= 4);
-      };
-
-      const isExactNewChatText = (str) => {
-        const s = String(str || '').trim().toLowerCase();
-        return s === 'new conversation' || s === 'new chat' || s === '新建对话' || s === '新对话';
-      };
-
-      const isNonNewChatActionLabel = (str) => {
-        const s = String(str || '').trim().toLowerCase();
-        if (!s) return false;
-        return (
-          s.includes('more') ||
-          s.includes('menu') ||
-          s.includes('option') ||
-          s.includes('setting') ||
-          s.includes('delete') ||
-          s.includes('remove') ||
-          s.includes('collapse') ||
-          s.includes('expand') ||
-          s.includes('pin') ||
-          s.includes('unpin') ||
-          s.includes('rename') ||
-          s.includes('archive') ||
-          s.includes('更多') ||
-          s.includes('菜单') ||
-          s.includes('设置') ||
-          s.includes('删除') ||
-          s.includes('折叠') ||
-          s.includes('展开') ||
-          s.includes('置顶') ||
-          s.includes('重命名') ||
-          s.includes('归档')
-        );
-      };
-
-      const matchProjectLabel = (text, targetLower, exactOnly) => {
-        const clean = String(text || '').trim().toLowerCase();
-        if (!clean) return false;
-        return exactOnly ? clean === targetLower : clean.includes(targetLower);
-      };
-
-      const findProjectRowScope = (hdr) => {
-        const p1 = hdr.parentElement;
-        if (!p1) return hdr;
-        const p2 = p1.parentElement;
-        if (p2 && p2.querySelectorAll('[data-testid="project-header"]').length === 1) {
-          return p2;
-        }
-        return p1;
-      };
-
-      const tryTriggerProjectNewChat = () => {
-        if (!wsName) return false;
-        const wsLower = wsName.toLowerCase();
-        const headers = Array.from(document.querySelectorAll('[data-testid="project-header"]'));
-        for (const exactOnly of [true, false]) {
-          for (let i = 0; i < headers.length; i++) {
-            const hdr = headers[i];
-            if (!matchProjectLabel(hdr.textContent, wsLower, exactOnly)) continue;
-            const row = findProjectRowScope(hdr);
-            const btns = Array.from(row.querySelectorAll('button, a')).filter((btn) => {
-              if (btn === hdr) return false;
-              if (btn.matches && btn.matches('a[href^="/c/"]')) return false;
-              if (btn.closest && btn.closest('[data-testid^="conversation-row"], a[href^="/c/"]')) return false;
-              return true;
-            });
-            // Pass 1: explicit new-chat label/testid (even if hover-revealed with opacity:0)
-            for (const btn of btns) {
-              if (!isClickableForHoverAction(btn)) continue;
-              const attrMeta = [
-                btn.getAttribute('aria-label'),
-                btn.getAttribute('title'),
-                btn.getAttribute('data-testid')
-              ].join(' ');
-              if (isNewChatLabel(attrMeta) || isExactNewChatText(btn.textContent)) {
-                btn.click();
-                return true;
-              }
-            }
-            // Pass 2: fallback icon button, strictly <button> excluding menu/more/collapse/pin/rename/archive controls
-            for (const btn of btns) {
-              if (btn.tagName !== 'BUTTON') continue;
-              if (!isClickableForHoverAction(btn)) continue;
-              if (btn.getAttribute('aria-haspopup')) continue;
-              const meta = [
-                btn.getAttribute('aria-label'),
-                btn.getAttribute('title'),
-                btn.getAttribute('data-testid'),
-                btn.textContent
-              ].join(' ');
-              if (isNonNewChatActionLabel(meta)) continue;
-              if (btn.querySelector('svg')) {
-                btn.click();
-                return true;
-              }
-            }
-          }
-        }
-        return false;
-      };
-
-      const triggerNewConversationView = () => {
-        if (tryTriggerProjectNewChat()) {
-          return 'targeted';
-        }
-
-        const directSelectors = [
-          'button[data-testid="app-icon-new-conversation-button"]',
-          'a[href="/"]',
-          'a[href="/new"]',
-          'button[data-testid*="new-conversation"]',
-          'button[data-testid*="new-chat"]',
-          'a[data-testid*="new-conversation"]'
-        ];
-        for (const sel of directSelectors) {
-          const el = document.querySelector(sel);
-          if (el && isVisibleEl(el) && typeof el.click === 'function') {
-            el.click();
-            return 'fallback';
-          }
-        }
-
-        const allClickable = document.querySelectorAll('button, a');
-        for (let i = 0; i < allClickable.length; i++) {
-          const el = allClickable[i];
-          if (!isVisibleEl(el)) continue;
-          const label = el.getAttribute('aria-label') || el.getAttribute('title') || (el.textContent || '').trim();
-          if (isNewChatLabel(label)) {
-            el.click();
-            return 'fallback';
-          }
-        }
-
-        try {
-          if (window.location && window.location.pathname !== '/') {
-            window.history.pushState({}, '', '/');
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            return 'fallback';
-          }
-        } catch (e) {}
-        return 'none';
-      };
-
-      const findMainNewChatEditor = findMainComposerEditorEl;
-
-      const injectTextIntoEditable = (editable, text) => {
-        try {
-          editable.focus();
-        } catch (e) {}
-
-        if (editable.tagName === 'TEXTAREA' || editable.tagName === 'INPUT') {
-          try {
-            const prev = editable.value;
-            const proto =
-              editable.tagName === 'TEXTAREA'
-                ? window.HTMLTextAreaElement.prototype
-                : window.HTMLInputElement.prototype;
-            const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-            if (setter) setter.call(editable, text);
-            else editable.value = text;
-            if (editable._valueTracker && typeof editable._valueTracker.setValue === 'function') {
-              editable._valueTracker.setValue(prev);
-            }
-            editable.dispatchEvent(new Event('input', { bubbles: true }));
-            return true;
-          } catch (e) {
-            return false;
-          }
-        }
-
-        try {
-          if (!document.execCommand || !document.execCommand('selectAll')) {
-            const sel = window.getSelection?.();
-            const range = document.createRange();
-            range.selectNodeContents(editable);
-            sel?.removeAllRanges();
-            sel?.addRange(range);
-          }
-        } catch (e) {}
-
-        let handled = false;
-        try {
-          const dt = new DataTransfer();
-          dt.setData('text/plain', text);
-          const pasteEv = new ClipboardEvent('paste', {
-            clipboardData: dt,
-            bubbles: true,
-            cancelable: true
-          });
-          handled = !editable.dispatchEvent(pasteEv) || pasteEv.defaultPrevented;
-        } catch (e) {}
-
-        if (!handled) {
-          try {
-            const biEv = new InputEvent('beforeinput', {
-              inputType: 'insertText',
-              data: text,
-              bubbles: true,
-              cancelable: true
-            });
-            handled = !editable.dispatchEvent(biEv) || biEv.defaultPrevented;
-          } catch (e) {}
-        }
-
-        if (!handled) {
-          try {
-            document.execCommand?.('insertText', false, text);
-          } catch (e) {}
-        }
-        return true;
-      };
-
-      const clickSendOrPressEnter = (editable, onSent) => {
-        let attempts = 0;
-        const trySend = () => {
-          attempts += 1;
-          const scope =
-            editable.closest('.agy-home, .surface-composer, [id="antigravity.agentSidePanelInputBox"]') || document;
-          const sendBtn =
-            scope.querySelector('button[data-testid="send-button"]') ||
-            document.querySelector('button[data-testid="send-button"]');
-          if (
-            sendBtn &&
-            isVisibleEl(sendBtn) &&
-            !sendBtn.disabled &&
-            sendBtn.getAttribute('aria-disabled') !== 'true'
-          ) {
-            sendBtn.click();
-            if (typeof onSent === 'function') onSent();
-            return;
-          }
-          if (attempts < 12) {
-            setTimeout(trySend, 85);
-            return;
-          }
-          try {
-            editable.focus();
-            editable.dispatchEvent(
-              new KeyboardEvent('keydown', {
-                key: 'Enter',
-                code: 'Enter',
-                keyCode: 13,
-                which: 13,
-                bubbles: true,
-                cancelable: true
-              })
-            );
-          } catch (e) {}
-          if (typeof onSent === 'function') onSent();
-        };
-        setTimeout(trySend, 110);
-      };
-
-      const triggerResult = triggerNewConversationView();
-      let retriedWorkspaceSelect = triggerResult === 'targeted' || !wsName;
-
-      let pollCount = 0;
-      const pollForFreshComposer = () => {
-        pollCount += 1;
-        const pathname = String((window.location && window.location.pathname) || '');
-        const onOldConversation =
-          Boolean(initialConvoPath && pathname === initialConvoPath) && !document.querySelector('.agy-home');
-        const editable = onOldConversation ? null : findMainNewChatEditor();
-        if (editable) {
-          if (!retriedWorkspaceSelect) {
-            retriedWorkspaceSelect = true;
-            if (tryTriggerProjectNewChat()) {
-              setTimeout(pollForFreshComposer, 160);
-              return;
-            }
-          }
-          try {
-            editable.focus();
-          } catch (e) {}
-          if (prompt) {
-            injectTextIntoEditable(editable, prompt);
-            if (autoSubmit) {
-              clickSendOrPressEnter(editable, () => {
-                if (shouldOpenAux) {
-                  ensureAmarkOpenInAuxPane({
-                    waitForConversationRoute: true,
-                    excludeConvoPath: initialConvoPath,
-                    restoreComposerFocus: false,
-                    armHomeToConvoCarryover: false
-                  });
-                }
-              });
-            } else if (shouldOpenAux) {
-              ensureAmarkOpenInAuxPane({
-                waitForConversationRoute: false,
-                excludeConvoPath: initialConvoPath,
-                restoreComposerFocus: true,
-                armHomeToConvoCarryover: true
-              });
-            }
-          } else if (shouldOpenAux) {
-            ensureAmarkOpenInAuxPane({
-              waitForConversationRoute: false,
-              excludeConvoPath: initialConvoPath,
-              restoreComposerFocus: true,
-              armHomeToConvoCarryover: true
-            });
-          }
-          return;
-        }
-        if (pollCount < 32) {
-          setTimeout(pollForFreshComposer, 80);
-        }
-      };
-
-      setTimeout(pollForFreshComposer, 90);
-      return true;
-    };
-
-    window.__ag_amark_create_conversation = createConversationFromAmark;
-    window.__ag_ensure_amark_aux_pane = ensureAmarkOpenInAuxPane;
-
-    const isChildIframeSource = (src) => {
-      if (!src) return false;
-      if (src === window) return true;
-      try {
-        const frames = document.querySelectorAll('iframe');
-        for (let i = 0; i < frames.length; i++) {
-          if (frames[i].contentWindow === src) return true;
-          try {
-            const inner = frames[i].contentDocument?.querySelectorAll('iframe');
-            if (inner) {
-              for (let j = 0; j < inner.length; j++) {
-                if (inner[j].contentWindow === src) return true;
-              }
-            }
-          } catch (e) {}
-        }
-      } catch (e) {}
-      return false;
-    };
-
-    const onAmarkPostMessage = (e) => {
-      const d = e && e.data;
-      if (!d || typeof d !== 'object') return;
-      if (d.type === 'amark:activated-conversation') {
-        if (!isChildIframeSource(e.source)) return;
-        navigateToConversation(d.conversationId, {
-          fromFrame: true,
-          openAuxPane: d.openAuxPane !== false
-        });
-      } else if (d.type === 'amark:create-conversation') {
-        if (!isChildIframeSource(e.source)) return;
-        createConversationFromAmark(d, { fromFrame: true });
-      }
-    };
-    window.addEventListener('message', onAmarkPostMessage);
-    window.__ag_cleanup_fns.push(() => {
-      clearAmarkAuxTimers();
-      window.removeEventListener('message', onAmarkPostMessage);
-      try {
-        delete window.__ag_navigate_to_conversation;
-        delete window.__ag_amark_create_conversation;
-        delete window.__ag_ensure_amark_aux_pane;
-      } catch (e) {
-        window.__ag_navigate_to_conversation = undefined;
-        window.__ag_amark_create_conversation = undefined;
-        window.__ag_ensure_amark_aux_pane = undefined;
-      }
-    });
-  }
-
   // ============================================================================
   // 5. 开放用户自定义前端脚本钩子 (user/custom.js，沙箱异常隔离，同时提供 ctx 与 boot)
   // ============================================================================
@@ -9741,7 +6950,7 @@
     config: boot.config || {},
     modules: MODULES,
     features: MODULES,
-    installedEditors: Array.isArray(boot.installedEditors) ? boot.installedEditors : [],
+    installedEditors: [],
     themeVars: THEME_VARS,
     dict: DICT,
     get metrics() {

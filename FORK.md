@@ -3,21 +3,34 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.3.16-eric.2`，在 AGY 官方放开 `enable-plugin-themes` 启用 `v7` 前沿用 `6.3.16-eric.x` 版本线；已完成 Token Analytics 独立官方 MCP App 统一架构迁移与 `TA_CACHE_SCHEMA_REV = 8` 全能力对齐，并保留应用内双源热更新与 MCP 热同步）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`（`6a263b50cb575b22059f4429a9ba9625c0c540df`），选择性精简融合至 `v6.3.16` / `3c52b45`（跳过 `v6.1.0..v6.3.x` 莫兰迪/壁纸/7–8 槽切换器、侧栏配额卡与 `agy usage` 轮询、`v6.3.14..v6.3.15` 流式配额蓄水池刷新、`user/` 自动改写、6 层凹槽投影、松绿外观框、`:has()` 选择器及全部非 macOS 逻辑），并非完整镜像。
+- 当前基线：`main`（清单版本 `6.3.17-eric.1`，对接上游 `v6.3.17` / `3d2c773` 与 Antigravity `2.41–2.42` 精简收敛版）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`，选择性精简融合至 `v6.3.17` / `3d2c773`（移除所有已被 AGY 原生替代或超出轻量定位的模块，见下表），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
-- 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，保留 `~/.gemini/antigravity/theme-patch/` 目录与 `--legacy-launchd` 兼容），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
+- 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，卸载/重装自动退场旧 LaunchAgent 并统一使用 AGY 原生 Sidecar 托管），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
 ## 与上游的架构与能力差异总览
 
 | 维度 | 上游原版 `chuanban-antigravity-theme-patch` | 本分支 `antigravity-parchment-theme` |
 | :--- | :--- | :--- |
-| **平台与托管** | macOS / Windows / WSL2 / Linux + 系统守护进程（LaunchAgent / 计划任务 / systemd） | 仅 macOS + AGY 原生 Plugin Sidecar 托管（复用宿主内置 Node `24.x` + `node:sqlite`，免常驻 LaunchAgent，保留 `--legacy-launchd` 回退） |
-| **视觉与几何规范** | 莫兰迪默认 + 7 槽主题切换 + 系统自动跟随 + 润墨效果 | 类 Anthropic 暖纸 / 暖墨黑：零 `#FFFFFF`、零 `:has()`、零 `inset #FFFFFF` 冷白高光；宿主圆角归还 AGY 2.39.0 原生 `--nux-*`，输入框采用类官方 4px 外托环微浮起（`--ag-composer-{frame,card}-elev*`），其余区域与自家挂件保持扁平零投影；`#D97757` 仅保留给发送主 CTA 与热力图色阶 |
+| **平台与托管** | macOS / Windows / WSL2 / Linux + 系统守护进程（LaunchAgent / 计划任务 / systemd） | 仅 macOS + AGY 原生 Plugin Sidecar 唯一托管模式（复用宿主内置 Node `24.x` + `node:sqlite`，卸载/安装自动清理历史 LaunchAgent，不再支持 `--legacy-launchd`） |
+| **视觉与几何规范** | 莫兰迪默认 + 7 槽主题切换 + 系统自动跟随 + 润墨效果 | 类 Anthropic 暖纸 / 暖墨黑：5 段式惰性样式拆分（`#ag-font-faces` / `#ag-custom-fonts` / `#ag-custom-fonts-dark` / `#ag-ui-widgets` / `#ag-ui-widgets-settings`），零 `#FFFFFF`、零 `:has()`、零 `inset #FFFFFF` 冷白高光；宿主圆角归还 AGY 原生 `--nux-*`，输入框采用类官方 4px 外托环微浮起（`--ag-composer-{frame,card}-elev*`），其余区域与自家挂件保持扁平零投影；`#D97757` 仅保留给发送主 CTA 与热力图色阶 |
 | **字体排印** | Google Sans Flex / Anthropic / 更纱黑体 | Anthropic 三族（`Sans` / `Serif` / `Serif Display` / `Mono` 离散字重与真斜体）+ 中文优先 `PingFang SC` |
-| **更新与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | GitHub Releases OTA + 本地源码仓一键热同步（`--from-local`）；Sidecar + 4 重守卫与双态冷却的冷启动/AGY 升级后安全 CDP 自动接力（支持 `modules.cdpAutoRelaunch: false` 关闭与 Zero-CDP Idle Gate） |
-| **底栏性能与外部 CLI** | 纯视觉 + 本地 SQLite，配额由社区插件承接 | AGY 2.39.0 原生上下文点击小窗内嵌只读 SQLite「性能」分区（生成速度 + 缓存命中率，分叉对话按 `cascade_id` 过滤克隆父记录，已移除旧底栏胶囊并停用后台 Fiber 配额轮询）+ `model-dispatch` 外部 CLI 空闲 0 占位临时徽标（`modules.externalCliStatus`） |
-| **明确排除的上游项** | `--sync-user`、商业字体镜像自动下载、`v6.1.0..v6.3.x` 莫兰迪新肤/壁纸与 7–8 槽切换器、侧栏配额卡/`agy usage` 轮询、`config.json`/`user/custom.*` 自动改写、`coldBootHealer` 强刷、外部中文标题脚本 | 均不带入：保留原有 `user/` 字节不覆盖，不改写桌面快捷方式或 `argv.json`/`config.json`，不调用仓库外脚本 |
+| **升级与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | CLI 触发 `node install.mjs upgrade`（GitHub Releases + `--from-local`）；daemon 保留轻量 Upgrade-Lock 退让守卫与 4 重安全守卫 + 双态冷却的冷启动 safe `cdpAutoRelaunch`（移除应用内 OTA UI 与 24h GitHub 轮询） |
+| **性能与独立统计** | 纯视觉 + 本地 SQLite（含自绘底栏胶囊与子 Agent 谱系扫描），配额由社区插件承接 | AGY 原生上下文小窗内嵌单库 `gen_metadata` 标量「性能」分区（`tok/s` / TTFT / 缓存命中率，过滤分叉克隆父行，移除旧底栏胶囊、子 Agent 谱系扫描与外部 CLI 徽标）；Token Analytics 由独立官方 MCP App (`open_usage` / `query_usage`) 承接 |
+| **明确排除与自精简项** | `--sync-user`、商业字体镜像下载、`v6.1.0..v6.3.x` 莫兰迪/壁纸/配额卡/蓄水池、自绘右键菜单、Amark 桥接、`cli_status` | 均不带入：`6.3.17-eric.1` 彻底移除自绘右键菜单（改用原生 Electron 菜单 + IPC 标签汉化）、外部编辑器/Amark 桥接、外部 CLI 探测/`cli_status`、应用内 OTA 抽屉、子 Agent 谱系扫描与 `--legacy-launchd` |
+
+## 6.3.17-eric.1 深度代码精简、上游 `v6.3.17` 融合与 Antigravity `2.41–2.42` 适配（2026-12-18）
+
+- **1. 深度精简移除 6 类冗余/被原生替代子系统（核心三文件总行数由 `19,112` 行降至 `12,803` 行，`-33.0%`）**：
+  - **上下文指标极简单库化**：删除旧底栏 `inlineHtml`/`tooltipHtml` 拼装、`steps` 查询与子 Agent 谱系扫描/Open Budget 调度，仅保留 `gen_metadata` 单库标量解析与分叉父行过滤（`kv.cascade_id !== cascadeId`）；
+  - **移除 `model-dispatch` 外部 CLI 探测与 `cli_status` 工具**：`core/daemon.mjs`、`core/runtime.js`、`core/theme.css` 及 `mcp/token-analytics/{engine.mjs,src/server.mjs,src/app.js,src/app.css}` 统一收口，MCP 仅暴露 `open_usage` 与 `query_usage`；
+  - **移除第三方 `Amark` 桥接与自绘右键菜单**：删除 `modules.contextMenu`、`#ag-custom-context-menu`、`#ag-ui-widgets-ctxmenu` 与外部编辑器/浏览器 CDP 桥接（完全交还 AGY 原生菜单，保留 `PRELOAD_CM_INSTALLER_EXPR` `REV=3` 原生 Electron 菜单汉化；样式表由 6 段简化为 5 段，`cleanupLegacyDom()` 启动与热重载时自动清扫历史遗留 DOM）；
+  - **移除应用内双源 OTA UI 与 `--legacy-launchd` 注册**：升级/同步统一走 CLI `node install.mjs upgrade` / `--from-local`（daemon 仅保留 45 行 `readActiveUpgradeLock()` + `isDiskCoreVersionMismatched()` 退让守卫）；Plugin Sidecar 为唯一托管模式，拒绝 `--legacy-launchd` 并继续在安装/卸载时自动清理遗留 LaunchAgent。
+- **2. 选择性融合上游 `v6.3.17`（`3d2c773`）与 Antigravity `2.41–2.42` 汉化对齐**：
+  - 完整合入 `v6.3.17` 全部 `10` 条 `2.40.1` `excludeI18n` 不可变选择器（单源于 `DEFAULT_EXCLUDE_I18N_IMMUTABLE`，不篡改用户传入的 `selectors.excludeI18n` 溯源）、`Topic: <title>`（`[data-testid="side-question-tab-composer"]`）与 `Message <name>`（`[data-testid="subagent-tab-conversation"], [data-side-panel-composer]`）作用域规则、3 条静态词条及 `putMetricsById()` 32 项 LRU 缓存上限（保护正在观察的会话，跳过上游已由 AGY `2.42.0` 原生修复的单波浪号 `<del>` 等过时补丁）；
+  - 扩充 `core/i18n.json` 至 **`4,488` 条**（零重复、零碰撞），补齐 `Preferences`、`Needs review`、`Show/Hide tool arguments`、`Text direction`、`Enable`、`Reveal` 及设置作用域限定 `System -> 系统`（维持全局禁用裸 `System` 以保护系统菜单与用户文本）。
+- **3. 验证**：
+  - 新增 `tests/v6317-slimming.test.mjs` 并同步更新全部测试，完成 `npm run build:mcp-app -- --check`、`node scripts/build-themes.mjs --check`、`node install.mjs build-manifest`、`npm run check`、`npm run test:unit`、`npm test`（含 Playwright 实机 Chrome DOM）与 `node install.mjs pack` 全绿验收。
 
 ## 6.3.16-eric.2 Token Analytics 迁移至统一官方 MCP App（`REV=8`/App+CLI/多日期全量对齐）与双源热更新同步（2026-12-14）
 

@@ -24,12 +24,11 @@ test('v543 new labels retain configuration restart, low quota and remote scope m
   assert.match(dict['Ask a quick question without interrupting the main conversation.'], /不打断主对话/);
   assert.match(dict['Resume it to open a new terminal. Anything that was running in this one has stopped.'], /新终端.*原终端.*已停止/);
 });
-function evaluateDiagnostic({extCliPills=[], nativePerfSections=[], ctxPopoverExtReady=true, host=true}={}) {
+function evaluateDiagnostic({nativePerfSections=[], ctxPopoverExtReady=true, host=true}={}) {
   const start = source.indexOf('async function inspectLiveWindow(');
   const expression = source.slice(start).match(/expression: `([\s\S]*?)`,\s*returnByValue/)[1];
   const document = {
     querySelectorAll(selector) {
-      if (selector === '[data-ag-ext-cli-pill="1"]') return extCliPills;
       if (selector === '[data-ag-native-ctx-ext="1"]') return nativePerfSections;
       throw new Error('Unexpected selector: ' + selector);
     },
@@ -39,19 +38,15 @@ function evaluateDiagnostic({extCliPills=[], nativePerfSections=[], ctxPopoverEx
   };
   return vm.runInNewContext(expression,{document,window:{__ag_ctx_popover_ext_ready:ctxPopoverExtReady,location:{protocol:host?'vscode-file:':'https:'}}});
 }
-test('v543 diagnostics report native popover extension readiness and active external CLI pills', () => {
-  const result=evaluateDiagnostic({extCliPills:[{textContent:'Codex'}],nativePerfSections:[{}],ctxPopoverExtReady:true});
-  assert.equal(result.ctxPopoverExtReady,true); assert.equal(result.nativePerfMounted,true); assert.equal(result.extCliPillCount,1); assert.equal(result.extCliText,'Codex');
-});
-test('v543 diagnostics report idle zero-footprint external CLI state without failing host detection', () => {
-  const result=evaluateDiagnostic({extCliPills:[],nativePerfSections:[],ctxPopoverExtReady:true});
-  assert.equal(result.ctxPopoverExtReady,true); assert.equal(result.nativePerfMounted,false); assert.equal(result.extCliPillCount,0); assert.equal(result.extCliText,null);
+test('v543 diagnostics report native popover extension readiness and mounted perf section', () => {
+  const result=evaluateDiagnostic({nativePerfSections:[{}],ctxPopoverExtReady:true});
+  assert.equal(result.ctxPopoverExtReady,true); assert.equal(result.nativePerfMounted,true);
 });
 test('v543 diagnostics report disabled extension state and retain nonhost classification', () => {
   const result=evaluateDiagnostic({ctxPopoverExtReady:false,host:false});
-  assert.equal(result.ctxPopoverExtReady,false); assert.equal(result.extCliPillCount,0); assert.equal(result.extCliText,null); assert.equal(result.__isHost,false);
+  assert.equal(result.ctxPopoverExtReady,false); assert.equal(result.nativePerfMounted,false); assert.equal(result.__isHost,false);
 });
 test('v543 installer records fusion version and never restores sync-user', () => {
-  assert.match(source,/const PATCH_VERSION = '6\.3\.16-eric\.2';/);
+  assert.match(source,/const PATCH_VERSION = '6\.3\.17-eric\.1';/);
   assert.doesNotMatch(source,/hasFlag\(['"]--sync-user/);
 });

@@ -54,14 +54,13 @@ async function fixture(t,{swarm=false,colorScheme='light',html='<html><head></he
   const inject=async(extra={})=>page.evaluate(source.replace('__AG_BOOT_PAYLOAD__',()=>JSON.stringify({version:'v542-test',cssText:css,platform:'darwin',modules:{metrics:false,deadlockHealer:false,zoomShortcuts:false},i18nDict:{Cancel:'取消'},...extra})));
   return {page,context,inject};
 }
-test('v542 runtime real DOM preview preserves text, attributes and CSS; host boots and publishes changes',async t=>{
+test('v542 runtime real DOM preview preserves text, attributes and CSS; host boots and tracks theme mode changes',async t=>{
   const {page,inject}=await fixture(t,{host:false});const before=await page.locator('html').innerHTML();await inject();
   assert.equal(await page.locator('html').innerHTML(),before);assert.equal(await page.locator('#ag-custom-fonts').count(),0);
-  await page.evaluate(()=>{window.__APP_CONFIG__={productName:'antigravity'};window.modes=[];window.__agSyncHostThemeMode=mode=>window.modes.push(mode);});
+  await page.evaluate(()=>{window.__APP_CONFIG__={productName:'antigravity'};});
   assert.equal(await inject(),'light');assert.equal(await page.locator('#label').textContent(),'取消');
   await page.evaluate(()=>document.body.classList.add('dark'));await page.waitForFunction(()=>window.__ag_resolved_theme_mode==='dark');
   await page.evaluate(()=>document.body.classList.remove('dark'));await page.waitForFunction(()=>window.__ag_resolved_theme_mode==='light');
-  assert.deepEqual(await page.evaluate(()=>window.modes),['light','dark','light']);
 });
 test('v542 runtime Swarm relay overrides stale inline background both ways and preserves Eric palette',async t=>{
   const {page,inject}=await fixture(t,{swarm:true,html:'<html data-theme="light" style="--background: #000000; --error: #FFFFFF; color-scheme: light"><head></head><body><button>Cancel</button></body></html>'});

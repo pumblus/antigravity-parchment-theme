@@ -194,7 +194,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
     spawnSync: (cmd, args, opts) => spawnSync(cmd, args, opts)
   });
   const repo = path.join(h.tmp, 'pack-repo');
-  createFakeCore(path.join(repo, 'core'), '6.3.16-eric.2', 'pack');
+  createFakeCore(path.join(repo, 'core'), '6.3.17-eric.1', 'pack');
   fs.mkdirSync(path.join(repo, 'user'), { recursive: true });
   for (const f of ['config.json', 'custom.css', 'custom.js', 'i18n.override.json']) {
     fs.writeFileSync(path.join(repo, 'user', f), '{}\n', 'utf8');
@@ -210,7 +210,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
 
   const latest1 = JSON.parse(fs.readFileSync(out1.latestJsonPath, 'utf8'));
   assert.equal(latest1.name, 'antigravity-parchment-theme');
-  assert.equal(latest1.version, '6.3.16-eric.2');
+  assert.equal(latest1.version, '6.3.17-eric.1');
   assert.equal(latest1.coreUpdateBundle.sha256, h.api.sha256File(out1.coreZipPath));
   assert.equal(latest1.fullBundle.sha256, h.api.sha256File(out1.zipPath));
   assert.equal(latest1.coreUpdateBundle.bytes, fs.statSync(out1.coreZipPath).size);
@@ -227,11 +227,7 @@ test('v612 deterministic pack emits full zip, core-update zip, and latest.json w
   assert.notEqual(latest2.fullBundle.sha256, latest1.fullBundle.sha256, 'full zip should reflect modified README.md');
 });
 
-test('v612 SemVer 2.0 comparator enforces alpha < beta < rc < eric < release in both daemon and installer', (t) => {
-  const daemonSemverCode = sliceBetween(daemonSrc, 'function parseUpdateFullSemver(', 'function readActiveUpgradeLock(');
-  const dCtx = vm.createContext({});
-  vm.runInContext(daemonSemverCode, dCtx);
-
+test('v612 SemVer 2.0 comparator enforces alpha < beta < rc < eric < release in installer', (t) => {
   const h = createInstallerVm(t);
 
   const ordered = [
@@ -249,19 +245,11 @@ test('v612 SemVer 2.0 comparator enforces alpha < beta < rc < eric < release in 
   ];
 
   for (let i = 0; i < ordered.length; i++) {
-    assert.equal(dCtx.compareUpdateFullSemver(ordered[i], ordered[i]), 0);
     assert.equal(h.api.compareFullSemver(ordered[i], ordered[i]), 0);
     for (let j = i + 1; j < ordered.length; j++) {
-      assert.ok(dCtx.compareUpdateFullSemver(ordered[i], ordered[j]) < 0, `daemon: ${ordered[i]} < ${ordered[j]}`);
-      assert.ok(dCtx.compareUpdateFullSemver(ordered[j], ordered[i]) > 0, `daemon: ${ordered[j]} > ${ordered[i]}`);
-      assert.equal(dCtx.isPatchUpdateNewer(ordered[i], ordered[j]), true);
-      assert.equal(dCtx.isPatchUpdateNewer(ordered[j], ordered[i]), false);
       assert.ok(h.api.compareFullSemver(ordered[i], ordered[j]) < 0, `installer: ${ordered[i]} < ${ordered[j]}`);
     }
   }
-  assert.equal(dCtx.compareUpdateFullSemver('v6.1.2-eric.1+build.42', '6.1.2-eric.1'), 0);
-  assert.equal(dCtx.semverSatisfiesMin('2.36.0', '2.34.0'), true);
-  assert.equal(dCtx.semverSatisfiesMin('2.33.9', '2.34.0'), false);
 });
 
 test('v612 transactional upgrade supports local repo hot-sync, loopback GitHub Releases + fullBundle fallback, and rejects spoofed/zip-slip bundles', async (t) => {
@@ -687,7 +675,7 @@ after(async () => {
   await browser?.close();
 });
 
-test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update row/drawer/local-sync, Settings search exit, plugin-ui shield, and zero-residue teardown', async (t) => {
+test('v612 runtime real-Chrome DOM: 5-sheet lazy lifecycle, Settings search exit, plugin-ui shield, and zero-residue teardown', async (t) => {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const execPath =
     process.env.CHROMIUM_PATH ||
@@ -755,10 +743,6 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
   await page.route('**/*', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   await page.addInitScript(() => {
     window.__APP_CONFIG__ = { productName: 'antigravity' };
-    window.__ag_sent_update_actions = [];
-    window.__agUpdateAction = (raw) => {
-      window.__ag_sent_update_actions.push(JSON.parse(raw));
-    };
   });
   await page.goto('http://fixture.invalid/');
 
@@ -767,7 +751,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
       runtimeSrc.replace('__AG_BOOT_PAYLOAD__', () =>
         JSON.stringify({
           platform: 'darwin',
-          version: '20261129-v6.1.2-eric.1',
+          version: '20261218-v6.3.17-eric.1',
           cssText: cssSrc,
           themeMode: 'auto',
           i18nDict,
@@ -776,24 +760,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
             deadlockHealer: false,
             coldBootHealer: false,
             zoomShortcuts: false,
-            perfShield: true,
-            updateCheck: true
-          },
-          updateStatus: {
-            enabled: true,
-            currentVersion: '6.1.2-eric.1',
-            latestVersion: '6.2.0-eric.1',
-            updateAvailable: true,
-            dismissed: false,
-            checking: false,
-            upgrading: false,
-            hostingMode: 'sidecar-plugin',
-            localSyncAvailable: true,
-            localChangedFiles: ['theme.css'],
-            localRepoVersion: '6.1.2-eric.2',
-            bundleBytes: 245760,
-            changelog: ['AGY native Sidecar hosting', 'In-app dual-source hot update'],
-            releaseUrl: 'https://github.com/pumblus/antigravity-parchment-theme/releases/latest'
+            perfShield: true
           },
           ...extra
         })
@@ -803,7 +770,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
   await inject();
   await page.waitForTimeout(250);
 
-  // 1) 6-sheet lazy lifecycle & perfShield attr & @layer base bubble override
+  // 1) 5-sheet lazy lifecycle & perfShield attr & @layer base bubble override
   const state1 = await page.evaluate(() => ({
     version: window.__ag_patch_version,
     perfAttr: document.documentElement.getAttribute('data-ag-perf-shield'),
@@ -812,30 +779,25 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
       'ag-custom-fonts',
       'ag-custom-fonts-dark',
       'ag-ui-widgets',
-      'ag-ui-widgets-settings',
-      'ag-ui-widgets-ctxmenu'
+      'ag-ui-widgets-settings'
     ].map((id) => ({ id, exists: !!document.getElementById(id), disabled: document.getElementById(id)?.disabled })),
     bubbleCodeBg: getComputedStyle(document.querySelector('[data-testid="agent-message-bubble"] code')).backgroundColor,
     pluginText: document.getElementById('plugin-text').textContent,
     regularText: document.querySelector('#regular-ui span').textContent,
     hasUpdateRow: !!document.querySelector('[data-ag-patch-update-row="1"]'),
-    hasNavDot: !!document.querySelector('[data-testid="settings-nav-item-Appearance"] [data-ag-update-nav-dot="1"]'),
-    updateRowText: document.querySelector('[data-ag-patch-update-row="1"]')?.textContent || ''
+    hasCtxSheet: !!document.getElementById('ag-ui-widgets-ctxmenu')
   }));
 
-  assert.equal(state1.version, '20261129-v6.1.2-eric.1');
+  assert.equal(state1.version, '20261218-v6.3.17-eric.1');
   assert.equal(state1.perfAttr, 'on');
   for (const s of state1.sheets) assert.equal(s.exists, true, `Sheet missing: ${s.id}`);
   assert.equal(state1.sheets.find((s) => s.id === 'ag-custom-fonts-dark').disabled, true, 'Dark sheet disabled in light mode');
   assert.equal(state1.sheets.find((s) => s.id === 'ag-ui-widgets-settings').disabled, false, 'Settings sheet active while modal open');
-  assert.equal(state1.sheets.find((s) => s.id === 'ag-ui-widgets-ctxmenu').disabled, true, 'Ctxmenu sheet disabled until menu opens');
+  assert.equal(state1.hasCtxSheet, false, '5-sheet lifecycle must not mount removed ag-ui-widgets-ctxmenu sheet');
   assert.notEqual(state1.bubbleCodeBg, 'rgb(255, 0, 255)', 'Parchment bubble code bg must beat @layer base rule');
   assert.equal(state1.pluginText, 'Appearance', '[data-ag-plugin-ui] must be shielded from i18n');
   assert.equal(state1.regularText, '外观界面', 'Regular UI text must translate');
-  assert.equal(state1.hasUpdateRow, true, 'Appearance Update Row must mount');
-  assert.equal(state1.hasNavDot, true, 'Appearance nav dot must mount');
-  assert.match(state1.updateRowText, /6\.2\.0-eric\.1/);
-  assert.match(state1.updateRowText, /Sidecar/);
+  assert.equal(state1.hasUpdateRow, false, 'In-app update row must stay absent in 6.3.17+');
 
   // 2) Toggle dark mode via live host body.dark class -> MutationObserver flips #ag-custom-fonts-dark to enabled, and removing .dark disables it again
   await page.evaluate(() => document.body.classList.add('dark'));
@@ -845,29 +807,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate(() => document.getElementById('ag-custom-fonts-dark')?.disabled), true);
 
-  // 3) Expand Changelog Drawer + trigger upgrade & upgradeLocal buttons -> __agUpdateAction captures payloads
-  await page.evaluate(() => {
-    const btns = [...document.querySelectorAll('[data-ag-patch-update-row="1"] button')];
-    const clBtn = btns.find((b) => /更新内容|Changelog/.test(b.textContent));
-    clBtn?.click();
-  });
-  await page.waitForTimeout(80);
-  const drawerVisible = await page.evaluate(() => {
-    const d = document.querySelector('[data-ag-patch-update-drawer="1"]');
-    return Boolean(d && !d.hidden && d.textContent.includes('In-app dual-source hot update'));
-  });
-  assert.equal(drawerVisible, true, 'Changelog drawer must expand with items');
-
-  await page.evaluate(() => {
-    const btns = [...document.querySelectorAll('[data-ag-patch-update-row="1"] button')];
-    btns.find((b) => /立即热升级|Update now/.test(b.textContent))?.click();
-    btns.find((b) => /同步本地仓库|Sync local/.test(b.textContent))?.click();
-  });
-  const actions = await page.evaluate(() => window.__ag_sent_update_actions);
-  assert.ok(actions.some((a) => a.action === 'upgrade'), 'Primary CTA must send upgrade action');
-  assert.ok(actions.some((a) => a.action === 'upgradeLocal'), 'Local sync CTA must send upgradeLocal action');
-
-  // 4) Closing settings modal disables #ag-ui-widgets-settings after 220ms delay
+  // 3) Closing settings modal disables #ag-ui-widgets-settings after 220ms delay
   await page.evaluate(() => document.getElementById('settings-modal')?.remove());
   await page.waitForTimeout(350);
   assert.equal(
@@ -876,7 +816,7 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
     'Settings style sheet must auto-disable when settings modal closes'
   );
 
-  // 6) enabled: false zero-residue teardown removes all 6 style tags and perfShield attr
+  // 4) enabled: false zero-residue teardown removes all 5 style tags and perfShield attr
   await inject({ enabled: false });
   await page.waitForTimeout(80);
   const afterTeardown = await page.evaluate(() => ({
@@ -885,13 +825,10 @@ test('v612 runtime real-Chrome DOM: 6-sheet lazy lifecycle, Appearance update ro
       'ag-custom-fonts',
       'ag-custom-fonts-dark',
       'ag-ui-widgets',
-      'ag-ui-widgets-settings',
-      'ag-ui-widgets-ctxmenu'
+      'ag-ui-widgets-settings'
     ].filter((id) => !!document.getElementById(id)),
-    perfAttr: document.documentElement.getAttribute('data-ag-perf-shield'),
-    updateRows: document.querySelectorAll('[data-ag-patch-update-row="1"], [data-ag-patch-update-drawer="1"], [data-ag-update-nav-dot="1"]').length
+    perfAttr: document.documentElement.getAttribute('data-ag-perf-shield')
   }));
   assert.deepEqual(afterTeardown.remainingStyleTags, []);
   assert.equal(afterTeardown.perfAttr, null);
-  assert.equal(afterTeardown.updateRows, 0);
 });

@@ -27,9 +27,9 @@ function sliceBetween(src, startMarker, endMarker) {
 test('v606 daemon: parseGenMetadataRow marks gpt-/apiProvider 31/32 as thinkUnreported & CM hook REV=3 enforces reqId + 10m TTL circuit breaker', () => {
   // 1. parseGenMetadataRow GPT thinkUnreported detection
   const protoCode =
-    sliceBetween(daemonSrc, 'function parseProtoAll(', '\nfunction fmtTok(') +
+    sliceBetween(daemonSrc, 'function parseProtoAll(', '\nconst resolvedCascadeDbCache =') +
     '\nconst textDecoder = new TextDecoder("utf-8", { fatal: false });\n' +
-    sliceBetween(daemonSrc, 'function parseGenMetadataRow(', '\nfunction formatContextCeiling(');
+    sliceBetween(daemonSrc, 'function parseGenMetadataRow(', '\nfunction parseConversationMetrics(');
   const protoCtx = vm.createContext({ TextDecoder, Uint8Array, Buffer });
   vm.runInContext(protoCode + '\nglobalThis.api = { parseGenMetadataRow };', protoCtx);
 
@@ -317,18 +317,7 @@ test('v606 runtime: excludes Review/Diff .code-line & hot-restores code tokens, 
   assert.equal(cmRev3.items[1].submenu[0].label, '独立对话', 'group-outside fixed action must translate');
   assert.equal(cmRev3.items[1].submenu[1].label, 'Standalone', 'User-named group item must remain untouched');
 
-  // 3. Custom context menu respects user/i18n.override.json via __ag_lookup_user_override
-  const customCmOverride = await page.evaluate(() => {
-    document.getElementById('code-pre').dispatchEvent(
-      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 80 })
-    );
-    const labels = [...document.querySelectorAll('#ag-custom-context-menu .ag-ctx-item')].map((b) => b.textContent.trim());
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    return labels;
-  });
-  assert.ok(customCmOverride.includes('自定义复制代码块'), `Expected override label, got: ${customCmOverride.join(', ')}`);
-
-  // 4. Swarm DOM shield preserves SELECT.value across innerHTML rewrites and language toggles
+  // 3. Swarm DOM shield preserves SELECT.value across innerHTML rewrites and language toggles
   const swarmPage = await sharedBrowser.newPage();
   t.after(() => swarmPage.close());
   await swarmPage.setContent(`<!doctype html><html><head></head><body>

@@ -80,13 +80,7 @@ test('v542 relay allows only unique same-channel fallback and handles cycles wit
  h.api.targetMetaMap.set('loop',{type:'iframe',parentId:'loop'});assert.equal(h.api.resolveParentThemeMode({parentId:'loop'},{channel:'stable'}),null);
  assert.equal(h.api.resolveParentThemeMode({parentId:'missing'},{channel:'stable'}),null);
 });
-test('v542 host theme binding verifies requesting context and rejects malformed or child events',async()=>{
- const h=harness(),t=await h.attach('host');assert.equal(await t.promise,true);
- const emit=(payload,executionContextId)=>t.ws.event('Runtime.bindingCalled',{name:'__agSyncHostThemeMode',payload,executionContextId});
- emit('dark',2);emit('garbage',1);emit('dark',undefined);await flush();assert.equal(h.api.targetThemeModes.get('host'),'light');
- emit('dark',1);await flush();assert.equal(h.api.targetThemeModes.get('host'),'dark');
- h.config.enabled=false;emit('light',1);await flush();assert.equal(h.api.targetThemeModes.get('host'),'dark');
-});
+// (v6.3.17-eric.1: __agSyncHostThemeMode binding removed; child iframe theme mode syncs via target checkVal.mode polling)
 test('v542 new-document relay registration is serialized and deduplicates unchanged mode',async()=>{
  const h=harness();await h.attach('host',{mode:'dark'});const t=await h.attach('child',{type:'iframe',url:'plugin://swarm--fixture/',parentId:'host'});assert.equal(await t.promise,true);
  const entry=h.api.attachedTargets.get('child');const count=()=>h.sent.filter(m=>m.url===t.ws.url&&m.method==='Page.addScriptToEvaluateOnNewDocument').length;const before=count();

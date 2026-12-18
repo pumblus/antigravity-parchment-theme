@@ -36,7 +36,6 @@ function parseCliArgs(argv) {
     conversationsDir: '',
     cliConversationsDir: '',
     configPath: '',
-    extCliStateFile: '',
     channel: 'stable'
   };
   const takeValue = (args, idx, prefix) => {
@@ -78,12 +77,6 @@ function parseCliArgs(argv) {
       i += m.step;
       continue;
     }
-    m = takeValue(argv, i, '--ext-cli-state');
-    if (m) {
-      opts.extCliStateFile = m.val;
-      i += m.step;
-      continue;
-    }
     m = takeValue(argv, i, '--channel');
     if (m) {
       opts.channel = m.val === 'insiders' ? 'insiders' : 'stable';
@@ -122,8 +115,7 @@ async function main() {
     conversationsDir: cli.conversationsDir,
     cliConversationsDir: cli.cliConversationsDir,
     channel: cli.channel,
-    configPath: cli.configPath,
-    extCliStateFile: cli.extCliStateFile
+    configPath: cli.configPath
   });
 
   const server = new Server(
@@ -183,7 +175,7 @@ async function main() {
         name: 'open_usage',
         title: 'Token Analytics',
         description:
-          'Open the Token Analytics & Usage dashboard (offline read-only local SQLite scan, API cost estimate, /btw side-question breakdown, and external CLI worker status). All arguments are optional.',
+          'Open the Token Analytics & Usage dashboard (offline read-only local SQLite scan, API cost estimate, and /btw side-question breakdown). All arguments are optional.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -268,21 +260,6 @@ async function main() {
             visibility: ['app']
           }
         }
-      },
-      {
-        name: 'cli_status',
-        title: 'Get External CLI Status',
-        description: 'App-only tool returning read-only model-dispatch external CLI worker status.',
-        inputSchema: {
-          type: 'object',
-          properties: {},
-          additionalProperties: false
-        },
-        _meta: {
-          ui: {
-            visibility: ['app']
-          }
-        }
       }
     ]
   }));
@@ -335,22 +312,6 @@ async function main() {
             }
           ],
           structuredContent: payload
-        };
-      }
-
-      if (name === 'cli_status') {
-        const snap = engine.getExternalCliStatus();
-        return {
-          content: [
-            {
-              type: 'text',
-              text:
-                snap.workers.length > 0
-                  ? `External CLI: ${snap.activeCount} running, ${snap.workers.length} visible worker(s).`
-                  : 'External CLI: idle (no active or recent workers).'
-            }
-          ],
-          structuredContent: snap
         };
       }
 

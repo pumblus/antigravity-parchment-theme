@@ -115,9 +115,7 @@ test('v613-eric.2 hot-upgrade race guards: daemon yields during upgrade.lock/ver
   alivePids.add(43003);
   const daemonKilled = [];
   const daemonSnippet =
-    daemonSrc.slice(daemonSrc.indexOf('function getProcessBaseVersion('), daemonSrc.indexOf('function parseUpdateFullSemver(')) +
-    '\n' +
-    daemonSrc.slice(daemonSrc.indexOf('function readActiveUpgradeLock('), daemonSrc.indexOf('function readActiveDaemonLoopbackUpdateConfig(')) +
+    daemonSrc.slice(daemonSrc.indexOf('function getProcessBaseVersion('), daemonSrc.indexOf('function readHostThemeMode(')) +
     '\n' +
     daemonSrc.slice(daemonSrc.indexOf('function checkDaemonPidState('), daemonSrc.indexOf('const pidKey = CLI_CHANNEL'));
   const stageBHelper = daemonSrc.slice(

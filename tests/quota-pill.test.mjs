@@ -24,7 +24,7 @@ test('native popover performance formatter handles speed, optional total time, c
   const perfCode = sliceBetween(
     runtimeSrc,
     '  const NP_RING_CIRCUM =',
-    '  // 3.5.2 model-dispatch'
+    '  const ESCAPED_INPUT_BOX_ID ='
   );
   const ctx = vm.createContext({});
   vm.runInContext(
@@ -93,11 +93,7 @@ test('native popover performance formatter handles speed, optional total time, c
 });
 
 test('native popover CSS & runtime invariants: zero #FFFFFF, zero :has(), zero box-shadow, Fiber quota polling removed, quota defaults false', () => {
-  const partIvCss = sliceBetween(
-    cssSrc,
-    '/* __AG_CORE_WIDGETS_CSS_START__ */',
-    '/* __AG_CONTEXT_MENU_CSS_START__ */'
-  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const partIvCss = cssSrc.slice(cssSrc.indexOf('/* __AG_CORE_WIDGETS_CSS_START__ */')).replace(/\/\*[\s\S]*?\*\//g, '');
 
   assert.ok(!/#FFFFFF\b/i.test(partIvCss), 'PART IV CSS must not contain #FFFFFF');
   assert.ok(!/:has\(/i.test(partIvCss), 'PART IV CSS must not use :has()');
@@ -105,11 +101,9 @@ test('native popover CSS & runtime invariants: zero #FFFFFF, zero :has(), zero b
   assert.ok(partIvCss.includes('[data-ag-ctx-popover-scroll="1"]'), 'must widen context popover scroll height via attribute');
   assert.ok(partIvCss.includes('max-height: min(580px, 78vh)'), 'context popover height should fit all 3 sections without scrolling');
   assert.ok(partIvCss.includes('.ag-native-perf-sec'));
-  assert.ok(partIvCss.includes('.ag-ext-cli-pill'));
-  assert.ok(partIvCss.includes('#ag-ext-cli-tooltip'));
 
   assert.doesNotMatch(runtimeSrc, /retrieveUserQuotaSummary|findQuotaService/, 'background React Fiber quota polling must be removed');
-  assert.match(daemonSrc, /quota:\s*false/, 'daemon default modules.quota must be false');
+  assert.ok(!/quota:\s*true/.test(daemonSrc), 'daemon default modules must not enable quota polling');
 });
 
 test('runtime injects Style-1 Performance section into native AGY 2.38.0 context popover (idempotent, tail-anchored, light/dark colors, widened height, multi-pane, EN/ZH, no Fiber calls, clean teardown)', async (t) => {

@@ -54,7 +54,7 @@ test('v552 resolveStableNodeExecPath prefers verified Homebrew/fnm symlinks and 
   fs.writeFileSync(realFnmNode, '');
   fs.symlinkSync(realFnmNode, path.join(fnmAlias, 'node'));
 
-  const code = slice(installerSource, 'function resolveStableNodeExecPath(', '\nfunction registerSystemService(');
+  const code = slice(installerSource, 'function resolveStableNodeExecPath(', '\nconst MCP_TOKEN_ANALYTICS_RUNTIME_FILES');
   const ctx = vm.createContext({ fs, path, os, process: { env: {}, platform: 'darwin', execPath: realCellarNode } });
   vm.runInContext(code + '\nglobalThis.resolve = resolveStableNodeExecPath;', ctx);
 
@@ -81,14 +81,13 @@ test('v552 installer blocks non-macOS host lifecycle actions while preserving is
   const body = installerSource
     .replace(/^import .*;\r?\n/gm, '')
     .replace('const __filename = fileURLToPath(import.meta.url);', `const __filename = ${JSON.stringify(path.join(tmp, 'install.mjs'))};`);
-  vm.runInContext(body.slice(0, body.indexOf('switch (subcommand)')) + '\nglobalThis.api={assertMacOsHost,runInstall,runRollback,runUninstall,runInstallFonts,registerSystemService};globalThis.setArgs=v=>args.splice(0,args.length,...v);', ctx);
+  vm.runInContext(body.slice(0, body.indexOf('switch (subcommand)')) + '\nglobalThis.api={assertMacOsHost,runInstall,runRollback,runUninstall,runInstallFonts};globalThis.setArgs=v=>args.splice(0,args.length,...v);', ctx);
 
   const globalCore = path.join(tmp, 'home', '.gemini', 'antigravity', 'theme-patch', 'core');
   fs.mkdirSync(globalCore, { recursive: true });
   fs.writeFileSync(path.join(globalCore, 'daemon.mjs'), '// stub');
 
   assert.throws(() => ctx.api.assertMacOsHost('install'), /macOS-only/);
-  assert.throws(() => ctx.api.registerSystemService(tmp, '/w'), /macOS-only/);
   assert.throws(() => ctx.api.runInstallFonts(), /macOS-only/);
   ctx.setArgs(['install']);
   await assert.rejects(ctx.api.runInstall(), /macOS-only/);

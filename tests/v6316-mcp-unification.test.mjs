@@ -145,10 +145,10 @@ globalThis.api = {
   return { tmp, home, fakeTmp, target, calls, ctx, api: ctx.api };
 }
 
-test('v6316 static audit: core strips all injected Token Analytics while retaining dual-source updater and resolveUpgradeNodeExecPath', () => {
-  assert.equal(installSrc.includes("const PATCH_VERSION = '6.3.16-eric.2';"), true);
-  assert.equal(daemonSrc.includes("const BASE_VERSION = '20261214-v6.3.16-eric.2';"), true);
-  assert.equal(runtimeSrc.includes("const PATCH_VERSION = boot.version || '20261214-v6.3.16-eric.2';"), true);
+test('v6316 static audit: core strips all injected Token Analytics while retaining lean upgrade lock guard', () => {
+  assert.equal(installSrc.includes("const PATCH_VERSION = '6.3.17-eric.1';"), true);
+  assert.equal(daemonSrc.includes("const BASE_VERSION = '20261218-v6.3.17-eric.1';"), true);
+  assert.equal(runtimeSrc.includes("const PATCH_VERSION = boot.version || '20261218-v6.3.17-eric.1';"), true);
 
   for (const forbidden of [
     '__AG_TOKEN_ANALYTICS_',
@@ -162,11 +162,11 @@ test('v6316 static audit: core strips all injected Token Analytics while retaini
   }
 
   for (const retained of [
-    'resolveUpgradeNodeExecPath',
-    'inspectLocalSourceRepoState',
-    'triggerInPlaceHotUpgradeAsync'
+    'readActiveUpgradeLock',
+    'isDiskCoreVersionMismatched',
+    'getProcessBaseVersion'
   ]) {
-    assert.equal(daemonSrc.includes(retained), true, `core/daemon.mjs must retain updater helper: ${retained}`);
+    assert.equal(daemonSrc.includes(retained), true, `core/daemon.mjs must retain upgrade lock guard: ${retained}`);
   }
   assert.equal(installSrc.includes('function inspectSourceSync('), true);
   assert.equal(installSrc.includes('async function runUpgrade('), true);
@@ -218,7 +218,7 @@ test('v6316 unified Sidecar stages mcp/token-analytics + mcp_config.json alongsi
 
   const serverSrc = fs.readFileSync(path.join(ROOT, 'mcp', 'token-analytics', 'src', 'server.mjs'), 'utf8');
   const toolNames = [...serverSrc.matchAll(/name:\s*'(open_usage|query_usage|cli_status)'/g)].map((m) => m[1]);
-  assert.deepEqual(new Set(toolNames), new Set(['open_usage', 'query_usage', 'cli_status']));
+  assert.deepEqual(new Set(toolNames), new Set(['open_usage', 'query_usage']));
   for (const name of toolNames) {
     assert.ok(`mcp_antigravity-parchment-theme_ta_${name}`.length <= 64);
   }
@@ -260,14 +260,14 @@ test('v6316 security & Insiders: assertTargetContained rejects mcp/ symlink esca
   assert.deepEqual(JSON.parse(JSON.stringify(resolved.env)), { ELECTRON_RUN_AS_NODE: '1' });
 });
 
-test('v6316 hot-sync & pack: inspectSourceSync, daemon inspectLocalSourceRepoState, upgrade --from-local, and pack zips all include mcp/token-analytics', async (t) => {
+test('v6316 hot-sync & pack: inspectSourceSync, upgrade --from-local, and pack zips all include mcp/token-analytics', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v6316-sync-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   const repoDir = path.join(tmp, 'repo');
   const targetDir = path.join(tmp, 'target');
   for (const dir of [repoDir, targetDir]) {
-    createFakeCore(path.join(dir, 'core'), '6.3.16-eric.2', 'sync');
+    createFakeCore(path.join(dir, 'core'), '6.3.17-eric.1', 'sync');
     fs.writeFileSync(path.join(dir, 'install.mjs'), '// installer\n', 'utf8');
     fs.mkdirSync(path.join(dir, 'user'), { recursive: true });
     for (const f of ['config.json', 'custom.css', 'custom.js', 'i18n.override.json']) {
@@ -284,36 +284,11 @@ test('v6316 hot-sync & pack: inspectSourceSync, daemon inspectLocalSourceRepoSta
     fs.writeFileSync(path.join(repoDir, doc), `doc:${doc}\n`, 'utf8');
   }
 
-  // Mutate mcp/token-analytics/app.html in source repo -> detected by both inspectSourceSync & daemon inspectLocalSourceRepoState
+  // Mutate mcp/token-analytics/app.html in source repo -> detected by inspectSourceSync
   fs.writeFileSync(path.join(repoDir, 'mcp', 'token-analytics', 'app.html'), '<!doctype html><html>updated-mcp-v2</html>\n', 'utf8');
   fs.writeFileSync(path.join(targetDir, 'user', 'config.json'), JSON.stringify({ updateSourceDir: repoDir }) + '\n', 'utf8');
 
-  // 1) Daemon inspectLocalSourceRepoState
-  const dCode =
-    sliceBetween(daemonSrc, 'function sha256FileSafe(', 'function readUpdateCacheFromDisk(') +
-    '\nfunction readJsonSafe(p, fb) { try { return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : fb; } catch { return fb; } }';
-  const dCtx = vm.createContext({
-    fs,
-    path,
-    os,
-    crypto,
-    ROOT_DIR: targetDir,
-    USER_DIR: path.join(targetDir, 'user'),
-    SAFE_MODE: false,
-    RUN_ONCE: false,
-    activeConfig: { updateCheck: { localSourceDir: repoDir } },
-    UPDATE_SOURCE_REPO_FILE: path.join(targetDir, '.cache', 'source-repo.json'),
-    UPDATE_LOCAL_REPO_TTL_MS: 60_000,
-    cachedLocalRepoState: { checkedAt: 0, state: null },
-    getInstalledCurrentVersion: () => '6.3.16-eric.1',
-    isPatchUpdateNewer: (cur, next) => cur !== next
-  });
-  vm.runInContext(`${dCode}\nglobalThis.inspectLocalSourceRepoState = inspectLocalSourceRepoState;`, dCtx);
-  const daemonState = dCtx.inspectLocalSourceRepoState({ force: true });
-  assert.equal(daemonState.available, true);
-  assert.equal([...daemonState.changedFiles].includes('mcp/token-analytics/app.html'), true);
-
-  // 2) Installer inspectSourceSync + upgrade --from-local (in sandboxed-home VM global dir) + pack
+  // Installer inspectSourceSync + upgrade --from-local (in sandboxed-home VM global dir) + pack
   createFakeCore(path.join(repoDir, 'core'), '6.3.16-eric.3', 'repo-next');
   const hSync = createInstallerVm(t, {
     sourceDir: repoDir,

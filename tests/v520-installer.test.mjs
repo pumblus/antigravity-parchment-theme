@@ -33,7 +33,7 @@ function harness(t, options = {}) {
   });
   let code = source.replace(/^import .*;\n/gm, '').replace('const __filename = fileURLToPath(import.meta.url);', `const __filename = ${JSON.stringify(path.join(src, 'install.mjs'))};`);
   code = code.slice(0, code.indexOf('switch (subcommand)'));
-  code += `\ndetectEnvironment = async () => { hostCalls.push('detect'); return {nodeBasicOk:true}; }; inspectLiveWindow = async () => { hostCalls.push('inspect'); return {}; }; stopRunningDaemonProcesses = () => hostCalls.push('stop');\nglobalThis.api = {runInstall, runRollback, runUninstall, isValidCoreBackup, canonicalPath, isSameTargetPath, buildDistZip, registerSystemService}; globalThis.setArgs = values => args.splice(0,args.length,...values);`;
+  code += `\ndetectEnvironment = async () => { hostCalls.push('detect'); return {nodeBasicOk:true}; }; inspectLiveWindow = async () => { hostCalls.push('inspect'); return {}; }; stopRunningDaemonProcesses = () => hostCalls.push('stop');\nglobalThis.api = {runInstall, runRollback, runUninstall, isValidCoreBackup, canonicalPath, isSameTargetPath, buildDistZip}; globalThis.setArgs = values => args.splice(0,args.length,...values);`;
   context.hostCalls = calls;
   vm.runInContext(code, context);
   return { tmp, src, target, home, calls, ctx: context, api: context.api,
@@ -114,28 +114,20 @@ test('v520 rollback copy failure retains installed core', async t => {
   assert.equal(fs.readFileSync(path.join(h.target, 'core/daemon.mjs'), 'utf8'), 'current:daemon.mjs\n');
 });
 
-test('v520 default global install registers AGY Sidecar by default and supports --legacy-launchd using stubs only', async t => {
+test('v520 default global install registers AGY Sidecar and rejects removed --legacy-launchd flag', async t => {
   const h = harness(t);
-  vm.runInContext("registerSidecarPlugin = () => { hostCalls.push('register-sidecar'); return { mode: 'sidecar-plugin' }; }; registerSystemService = () => { hostCalls.push('register-launchd'); return {}; }; unregisterSidecarPlugin = () => { hostCalls.push('unregister-sidecar'); return {}; }; spawnSync = () => { hostCalls.push('inject'); return {status:0}; };", h.ctx);
+  vm.runInContext("registerSidecarPlugin = () => { hostCalls.push('register-sidecar'); return { mode: 'sidecar-plugin' }; }; unregisterSidecarPlugin = () => { hostCalls.push('unregister-sidecar'); return {}; }; spawnSync = () => { hostCalls.push('inject'); return {status:0}; };", h.ctx);
   await h.run('install', []);
   assert.deepEqual(h.calls, ['detect', 'register-sidecar', 'inject', 'inspect']);
   assert.equal(fs.existsSync(path.join(h.home, '.gemini/antigravity/scripts/antigravity-font-daemon.mjs')), true);
   h.calls.length = 0;
-  await h.run('install', ['--legacy-launchd']);
-  assert.deepEqual(h.calls, ['detect', 'unregister-sidecar', 'register-launchd', 'inject', 'inspect']);
-});
-
-test('v520 LaunchAgent runningNow requires PID, not loaded state', t => {
-  const h = harness(t); h.ctx.pidOutput = 'state = waiting';
-  vm.runInContext("spawnSync = () => ({status:0, stdout:pidOutput});", h.ctx);
-  assert.equal(h.api.registerSystemService(h.target, '/fake/wrapper').runningNow, false);
-  h.ctx.pidOutput = 'state = running\npid = 123'; assert.equal(h.api.registerSystemService(h.target, '/fake/wrapper').runningNow, true);
+  await assert.rejects(h.run('install', ['--legacy-launchd']), /exit 1/);
 });
 
 test('v520 keeps macOS-only fork packaging and version', () => {
   assert.doesNotMatch(source, /win32|powershell|schtasks|WScript\.Shell|systemd|fc-cache/i);
   assert.doesNotMatch(source, /hasFlag\(['"]--sync-user/);
-  assert.match(source, /const PATCH_VERSION = '6\.3\.16-eric\.2';/);
+  assert.match(source, /const PATCH_VERSION = '6\.3\.17-eric\.1';/);
   assert.match(source, /https:\/\/github.com\/pumblus\/antigravity-parchment-theme/);
   assert.match(source, /https:\/\/github\.com\/Anarcadia\/chuanban-antigravity-theme-patch/);
   const pack = source.slice(source.indexOf('function buildDistZip'), source.indexOf('function verifyCoreIntegrity'));

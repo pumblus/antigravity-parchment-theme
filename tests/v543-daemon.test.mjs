@@ -27,11 +27,11 @@ function harness(){
   if(model.hold?.(m)){model.held.push(respond);}else queueMicrotask(respond);
  }}
  const ctx=vm.createContext({URL,path,WebSocket:WS,activeConfig:config,DatabaseSync:{},cachedInjectScript:'TEST_INJECT',cachedPatchVersion:'test',SAFE_MODE:false,
- metricsConfigEpoch:0,LINEAGE_TICK_MAX_OPENS:45,LINEAGE_TICK_MAX_MS:60,performance:{now:()=>now},Date:{now:()=>100000},console:{log(){},error(){}},
+ metricsConfigEpoch:0,performance:{now:()=>now},Date:{now:()=>100000},console:{log(){},error(){}},
  setTimeout:(fn,ms)=>{timers.set(++nextTimer,{fn,ms});return nextTimer;},clearTimeout:id=>timers.delete(id),
- getDbState:cid=>({dbPath:'/fixture/'+cid+'.db',sig:'v'+model.dbVersion}),getCompositeChildSnapshot:(_cid,_dir,sig,budget)=>{budgets.push(budget);return {sig};},
- parseConversationMetrics:(cid,_ep,_state,_snap,budget)=>{reads.push(cid);budget.opens+=1;now+=model.cost||0;return {cascadeId:cid,hasData:true,inlineHtml:'v'+model.dbVersion,tooltipHtml:'t'};}});
- vm.runInContext(slice('function createMetricsPassBudget()', '\nfunction setChildMetricsCache')+slice('const attachedTargets =','\nlet isSyncing')+'\nglobalThis.api={attachTarget,attachedTargets,normalizeCascadeIdList,parseMetricsSubscriptionPayload};',ctx);
+ getDbState:cid=>({dbPath:'/fixture/'+cid+'.db',sig:'v'+model.dbVersion}),
+ parseConversationMetrics:cid=>{reads.push(cid);now+=model.cost||0;return {cascadeId:cid,hasData:true,dbFound:true,perf:{tps:100,ttftSec:1,totalSec:2,cachePct:80,sessionCachePct:80,calls:model.dbVersion}};}});
+ vm.runInContext(slice('function normalizeCascadeIdList(', '\nconst PRELOAD_CM_HOOK_REV')+slice('const attachedTargets =','\nlet isSyncing')+'\nglobalThis.api={attachTarget,attachedTargets,normalizeCascadeIdList,parseMetricsSubscriptionPayload};',ctx);
  const promise=ctx.api.attachTarget({id:'p',type:'page',url:'http://localhost:3000/',webSocketDebuggerUrl:'ws://mock'},{channel:'stable'});
  const entry=()=>ctx.api.attachedTargets.get('p');
  const open=async()=>{await socket.handlers.open();await flush();assert.equal(await promise,true);};
@@ -64,68 +64,10 @@ test('v543 missing renderer and false acknowledgement never suppress retry',asyn
 test('v543 stale page signature/version rejects batch acknowledgement and permits retry',async()=>{
  const h=harness();await h.open();h.model.version='new-runtime';await h.subscribe([A]);assert.equal(h.model.rendered.length,0);h.model.version='test';await h.entry().syncMetricsForSession();assert.equal(h.model.rendered.length,1);
 });
-test('v543 per-pass shared time budget rotates across watched cascades without zeroing skipped panes',async()=>{
- const h=harness();await h.open();h.model.cost=65;await h.subscribe([A,B]);assert.deepEqual(h.reads,[A]);assert.deepEqual(h.model.rendered.map(p=>p.cascadeId),[A]);
- await h.entry().syncMetricsForSession();assert.deepEqual(h.reads,[A,B]);assert.deepEqual(h.model.rendered.map(p=>p.cascadeId),[A,B]);
- assert.notEqual(h.budgets[0],h.budgets[1]);
-});
-test('v543 all cascades within one pass share the same open budget object',async()=>{
- const h=harness();await h.open();await h.subscribe([A,B]);assert.equal(h.budgets.length,2);assert.equal(h.budgets[0],h.budgets[1]);assert.equal(h.budgets[0].opens,2);
-});
 test('v543 navigation invalidates pending discovery and disables old subscription reads',async()=>{
  const h=harness();await h.open();await h.subscribe([A]);h.model.hold=m=>m.params.expression?.includes('Array.isArray(window.__ag_watched_cascade_ids)');const pending=h.entry().syncMetricsForSession(true);await flush();
  h.model.kind='non_host';h.socket.event('Page.frameNavigated',{frame:{id:'main',url:'http://localhost:3000/preview'}});await flush();h.model.hold=null;for(const done of h.model.held)done();await pending;
  assert.equal(h.api.attachedTargets.has('p'),false);
-});
-
-const parent = '11111111-1111-4111-8111-111111111111';
-const child = '22222222-2222-4222-8222-222222222222';
-const grand = '33333333-3333-4333-8333-333333333333';
-const varint = n => { const a=[]; do {let b=n%128;n=Math.floor(n/128);a.push(b|(n?128:0));}while(n);return Buffer.from(a); };
-const field = (n,v) => typeof v==='number' ? Buffer.concat([varint(n*8),varint(v)]) : Buffer.concat([varint(n*8+2),varint(v.length),v]);
-const proto = (...pairs) => Buffer.concat(pairs.map(([n,v])=>field(n,v)));
-function generation(out=100, wait=1, stream=1, maxCtx=1000000) {
- return proto([1,proto([4,proto([2,1000],[3,out],[5,2000],[9,20],[10,out-20])],[9,proto([10,proto([4,maxCtx])])],[11,proto([1,wait])],[12,proto([1,stream])])]);
-}
-async function realHarness(t, config={}) {
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ag-v530-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
- fs.mkdirSync(path.join(tmp,'core'));fs.mkdirSync(path.join(tmp,'user'));const dir=path.join(tmp,'conversations');fs.mkdirSync(dir);
- fs.writeFileSync(path.join(tmp,'core/runtime.js'),'(function(boot){globalThis.__testBoot=boot;})(__AG_BOOT_PAYLOAD__);');fs.writeFileSync(path.join(tmp,'core/theme.css'),'');fs.writeFileSync(path.join(tmp,'core/i18n.json'),'{}');fs.writeFileSync(path.join(tmp,'user/config.json'),JSON.stringify(config));
- const calls=[]; const fail=()=>{throw Error('Host effects forbidden');};
- const safeFs={};for(const name of ['statSync','existsSync','readFileSync','readdirSync']) safeFs[name]=(...args)=>{
-  const p=String(args[0]);if(!p.startsWith(tmp+path.sep)&&p!==tmp){ if(name==='existsSync')return false;if(name==='statSync'&&args[1]?.throwIfNoEntry===false)return undefined;throw Error('Outside fixture: '+p); }return fs[name](...args);
- };
- class ReadonlyDb {constructor(p,opts){assert.ok(p.startsWith(dir+path.sep));assert.equal(opts.readOnly,true);calls.push(p);return new DatabaseSync(p,opts);}}
- const http={get(_opts,cb){const events={};queueMicrotask(()=>events.error?.(Error('stub offline')));return {on(k,f){events[k]=f;return this;},destroy(){}};}};
- const context=vm.createContext({fs:safeFs,path,os:{homedir:()=>tmp,tmpdir:()=>tmp},http,crypto,TextDecoder,Uint8Array,Buffer,performance,DB:ReadonlyDb,spawnSync:fail,WebSocket:class {constructor(){fail();}},console:{log(){},warn(){},error(){}},process:{argv:['node','fixture','--once'],platform:'darwin',env:{},pid:42,kill:fail,on:fail,exit:n=>{assert.equal(n,0);}},setInterval:fail,setTimeout:fail,clearTimeout:fail});
- let code=source.replace(/^#!.*\n/,'').replace(/^import .*;\n/gm,'').replace("fileURLToPath(import.meta.url)",JSON.stringify(path.join(tmp,'core/daemon.mjs'))).replace("await import('node:sqlite').catch(() => null)",'({DatabaseSync: DB})');
- code+='\nreturn {getBundle:()=>cachedInjectScript,parseConversationMetrics,readTrajectoryLineage,loadChildScalarMetrics,getCompositeChildSnapshot,findDescendantIds,refreshLineageIndex,activeConfig,metricsConfigEpoch,metricsCache,incrementalMetricsMap,childMetricsCache,lineageStateByDir,rebuildBundleIfNeeded,createMetricsPassBudget,metricsBudgetAvailable};';
- const api=await vm.runInContext('(async()=>{'+code+'})()',context);
- const makeDb=(id,data=generation(),parentId='',rootId='')=>{const p=path.join(dir,id+'.db');const db=new DatabaseSync(p);db.exec('CREATE TABLE gen_metadata(idx INTEGER PRIMARY KEY, data BLOB); CREATE TABLE steps(idx INTEGER,step_type INTEGER); CREATE TABLE trajectory_metadata_blob(data BLOB);');db.prepare('INSERT INTO gen_metadata VALUES(0,?)').run(data);db.exec('INSERT INTO steps VALUES(0,14),(1,15)');db.prepare('INSERT INTO trajectory_metadata_blob VALUES(?)').run(proto([5,Buffer.from(parentId)],[6,Buffer.from(rootId)]));db.close();return p;};
- return {api,context,dir,tmp,calls,makeDb};
-}
-test('v543 real SQLite lineage refresh is once per directory and shared open budget defers parents without empty payload',async t=>{
- const h=await realHarness(t);h.makeDb(parent);h.makeDb(child);
- for(let i=100;i<170;i++)h.makeDb(`${i.toString().padStart(8,'0')}-1111-4111-8111-111111111111`,generation(100),parent,parent);
- const budget=h.api.createMetricsPassBudget();const first=h.api.getCompositeChildSnapshot(parent,h.dir,'p',budget);const count=h.calls.length;
- const second=h.api.getCompositeChildSnapshot(child,h.dir,'c',budget);assert.equal(h.calls.length,count);assert.equal(budget.directories.size,1);assert.ok(count<=45);
- budget.opens=45;const result=h.api.parseConversationMetrics(parent,h.dir,null,first,budget);assert.equal(result.transientError,true);assert.equal(result.budgetDeferred,true);assert.equal(result.hasData,undefined);assert.equal(h.calls.length,count);
- assert.ok(first.isDraining);assert.ok(second.isDraining);
-});
-test('v543 real SQLite child and parent opens share one budget with cached fallback',async t=>{
- const h=await realHarness(t);h.makeDb(parent);h.makeDb(grand);
- for(let i=200;i<270;i++)h.makeDb(`${i.toString().padStart(8,'0')}-1111-4111-8111-111111111111`,generation(100),parent,parent);
- for(let i=0;i<10;i++)if(!h.api.refreshLineageIndex(h.dir).isDraining)break;
- const before=h.calls.length,budget=h.api.createMetricsPassBudget();const snap=h.api.getCompositeChildSnapshot(parent,h.dir,'p',budget);
- const result=h.api.parseConversationMetrics(parent,h.dir,null,snap,budget);assert.equal(result.hasData,true);assert.equal(result.partialStale,true);assert.ok(h.calls.length-before<=45);assert.ok(budget.opens<=45);
- const second=h.api.parseConversationMetrics(grand,h.dir,null,h.api.getCompositeChildSnapshot(grand,h.dir,'g',budget),budget);
- assert.ok(second.transientError||second.hasData);assert.ok(h.calls.length-before<=45);
- const exhausted={...h.api.createMetricsPassBudget(),opens:45};const old=h.api.parseConversationMetrics(parent,h.dir,null,snap,exhausted);assert.equal(old.transientError,true);assert.equal(old.cachedPayload.hasData,true);
-});
-test('v543 elapsed shared budget blocks additional database opens',async t=>{
- const h=await realHarness(t);h.makeDb(parent);let now=0;h.context.performance={now:()=>now};const budget=h.api.createMetricsPassBudget();now=61;
- const before=h.calls.length;const result=h.api.parseConversationMetrics(parent,h.dir,{dbPath:path.join(h.dir,parent+'.db'),sig:'s'},{sig:'s',descendantIds:[]},budget);
- assert.equal(result.budgetDeferred,true);assert.equal(h.calls.length,before);
 });
 test('v543 provisional empty DOM discovery keeps polling until initialized explicit runtime subscription',async()=>{
  const h=harness();h.model.explicit=false;await h.open();const count=()=>h.sent.filter(m=>m.params.expression?.includes('Array.isArray(window.__ag_watched_cascade_ids)')).length;const initial=count();

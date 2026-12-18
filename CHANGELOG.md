@@ -2,6 +2,15 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.3.17-eric.1（2026-12-18 · macOS 专用 · 深度精简、上游 `v6.3.17` 融合与 Antigravity `2.41–2.42` 适配）
+
+- **移除已被 AGY 原生替代或冗余的 6 类子系统（`core/{daemon.mjs,runtime.js,theme.css}` 总行数 `19,112 -> 12,803`，精简 `-33.0%`）**：
+  - 删除旧底栏胶囊 `inlineHtml`/`tooltipHtml`、子 Agent 谱系索引与 `steps` 查询，仅保留单库 `gen_metadata` 标量「性能」解析（过滤分叉克隆父行）与 `putMetricsById()` 32 项 LRU 缓存上限；
+  - 删除 `model-dispatch` 外部 CLI 探测/徽标与 MCP `cli_status` 工具（`mcp/token-analytics/` 仅保留 `open_usage` 与 `query_usage`）；
+  - 删除自绘右键菜单（`modules.contextMenu` / `#ag-ui-widgets-ctxmenu`）与外部编辑器/`Amark` 桥接，交还 AGY 原生菜单并保留 `REV=3` 原生 Electron IPC 菜单汉化（6 段样式表简化为 5 段，`cleanupLegacyDom()` 自动清扫历史残留 DOM）；
+  - 移除应用内双源 OTA 更新抽屉（升级与 `--from-local` 统一通过 `node install.mjs upgrade` 执行，daemon 仅保留轻量 Upgrade-Lock 退让守卫）及 `--legacy-launchd` 注册路径（Sidecar 为唯一托管模式）。
+- **选择性融合上游 `v6.3.17` 与 AGY `2.41–2.42` 汉化对齐**：合入全部 `10` 条 `2.40.1` `excludeI18n` 选择器、`Topic:` / `Message <name>` 作用域规则与词典增补，扩充 `core/i18n.json` 至 **`4,488` 条**（新增 `Preferences`、`Needs review`、`Show/Hide tool arguments`、`Text direction`、作用域限定 `System -> 系统` 及 `Enable`/`Reveal`）。详见 [FORK.md](FORK.md)。
+
 ## 6.3.16-eric.2（2026-12-14 · macOS 专用 · Token Analytics 迁入统一官方 MCP App + 双源热同步扩展）
 
 - **Token Analytics 迁出设置弹窗与 CDP 注入，接入统一官方 MCP App（`mcp/token-analytics/`）**：
