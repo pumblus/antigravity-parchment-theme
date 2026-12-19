@@ -3,7 +3,7 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.3.19-eric.1`，对接上游 `v6.3.19` / `aaa62db` 与 Antigravity `2.42.0` + `Gemini Helium`）。
+- 当前基线：`main`（清单版本 `6.3.19-eric.2`，对接上游 `v6.3.19` / `aaa62db` 与 Antigravity `2.42.0` + `Gemini Helium`）。
 - 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`，选择性精简融合至 `v6.3.19` / `aaa62db`（移除所有已被 AGY 原生替代或超出轻量定位的模块，见下表），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，卸载/重装自动退场旧 LaunchAgent 并统一使用 AGY 原生 Sidecar 托管），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
@@ -18,6 +18,14 @@
 | **升级与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | CLI 触发 `node install.mjs upgrade`（GitHub Releases + `--from-local`）；daemon 保留轻量 Upgrade-Lock 退让守卫与 4 重安全守卫 + 双态冷却的冷启动 safe `cdpAutoRelaunch`（移除应用内 OTA UI 与 24h GitHub 轮询） |
 | **性能与独立统计** | 纯视觉 + 本地 SQLite（含自绘底栏胶囊与子 Agent 谱系扫描），配额由社区插件承接 | AGY 原生上下文小窗内嵌单库 `gen_metadata` 标量「性能」分区（`tok/s` / TTFT / 缓存命中率，过滤分叉克隆父行，移除旧底栏胶囊、子 Agent 谱系扫描与外部 CLI 徽标）；Token Analytics 由独立官方 MCP App (`open_usage` / `query_usage`) 承接 |
 | **明确排除与自精简项** | `--sync-user`、商业字体镜像下载、`v6.1.0..v6.3.x` 莫兰迪/壁纸/配额卡/蓄水池、自绘右键菜单、Amark 桥接、`cli_status` | 均不带入：`6.3.17-eric.1` 彻底移除自绘右键菜单（改用原生 Electron 菜单 + IPC 标签汉化）、外部编辑器/Amark 桥接、外部 CLI 探测/`cli_status`、应用内 OTA 抽屉、子 Agent 谱系扫描与 `--legacy-launchd` |
+
+## 6.3.19-eric.2 Antigravity `2.42.0` 全量漏网汉化补全（2026-12-19）
+
+- **1. 静态词典全量补扫（`core/i18n.json`：`4,654` → `5,322` 条，净增 `+668` 条）**：
+  - 服务端下发模型说明与 NUX 引导卡片（`10` 条）：覆盖 `The precursor to Helium for speed and efficiency`、`Introducing Gemini Helium`、`The next evolution of Gemini models for efficient, fast tasks.`、`Creating a Project` 及其说明、`Neon/Carbon/Argon -> Helium` 分流说明及 `Gemini (4) Helium Weekly Limit`；
+  - `2.42.0` 官方 `/i18n/en.json` 全量缺失多词 UI 文案（`623` 条）：覆盖 `Floating chat input` 及其描述、Chrome 标签页接管、权限审批、Hooks、插件审核、云端凭证、配额与账单等；排除句子碎片、占位符示例、底层报错、已有动态规则覆盖项及批内重复变体；
+  - 安全单状态词/复合动作词（`35` 条）：排除 `tests/v238.test.mjs` 禁止的 `Untrust` 等高危裸词；全量通过零重复、零大小写/弯直引号碰撞、零禁用子串（`辅助进程`/`侧栏`/`「」`）及零康熙部首校验。
+- **2. 高频动态模板规则增补（`core/runtime.js`）**：新增 `17` 组（`18` 个正则 + `1` 处扩展 `RE_ALLOW_PLUGIN_TO`）动态规则，涵盖配额重置时间、上下文窗口占比（置入数字首字符分支）、模型重试倒计时、缩放重置适配、系统默认设备、语音模式计时、Worktree/环境快捷键、始终允许规则、插件环境（离线）、浏览器思考中、本机当前对话标记、恢复环境加载、缓存单价、`Plugin installed:` / `Signed in:` / `Adding plugins from`。
 
 ## 6.3.19-eric.1 Antigravity `2.42.0` + `Gemini Helium` 适配、上游 `v6.3.18–v6.3.19` 选择性融合与 `appVersion` 修复（2026-12-19）
 

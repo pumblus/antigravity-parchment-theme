@@ -146,9 +146,9 @@ globalThis.api = {
 }
 
 test('v6316 static audit: core strips all injected Token Analytics while retaining lean upgrade lock guard', () => {
-  assert.equal(installSrc.includes("const PATCH_VERSION = '6.3.19-eric.1';"), true);
-  assert.equal(daemonSrc.includes("const BASE_VERSION = '20261219-v6.3.19-eric.1';"), true);
-  assert.equal(runtimeSrc.includes("const PATCH_VERSION = boot.version || '20261219-v6.3.19-eric.1';"), true);
+  assert.equal(installSrc.includes("const PATCH_VERSION = '6.3.19-eric.2';"), true);
+  assert.equal(daemonSrc.includes("const BASE_VERSION = '20261219-v6.3.19-eric.2';"), true);
+  assert.equal(runtimeSrc.includes("const PATCH_VERSION = boot.version || '20261219-v6.3.19-eric.2';"), true);
 
   for (const forbidden of [
     '__AG_TOKEN_ANALYTICS_',
@@ -267,7 +267,7 @@ test('v6316 hot-sync & pack: inspectSourceSync, upgrade --from-local, and pack z
   const repoDir = path.join(tmp, 'repo');
   const targetDir = path.join(tmp, 'target');
   for (const dir of [repoDir, targetDir]) {
-    createFakeCore(path.join(dir, 'core'), '6.3.19-eric.1', 'sync');
+    createFakeCore(path.join(dir, 'core'), '6.3.19-eric.2', 'sync');
     fs.writeFileSync(path.join(dir, 'install.mjs'), '// installer\n', 'utf8');
     fs.mkdirSync(path.join(dir, 'user'), { recursive: true });
     for (const f of ['config.json', 'custom.css', 'custom.js', 'i18n.override.json']) {

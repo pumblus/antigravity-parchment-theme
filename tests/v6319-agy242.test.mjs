@@ -36,7 +36,7 @@ test.after(async () => {
 });
 
 test('v6319 engine: Gemini Helium mappings, pricing, and 2.42.0 label canonicalization', () => {
-  assert.equal(ENGINE_VERSION, '6.3.19-eric.1');
+  assert.equal(ENGINE_VERSION, '6.3.19-eric.2');
   assert.equal(TA_SLUG_LABELS['gemini-4-neon-control'], 'Gemini 4 Neon (High)');
   assert.equal(TA_SLUG_LABELS['gemini-helium'], 'Gemini Helium');
   assert.equal(TA_SLUG_LABELS['gemini-helium-tiered-high'], 'Gemini Helium (High)');
@@ -77,13 +77,15 @@ test('v6319 engine: Gemini Helium mappings, pricing, and 2.42.0 label canonicali
 
 test('v6319 i18n: zero collisions, curated 2.42.0 additions, Worktree/sandbox terms, and bare-word exclusions', () => {
   const keys = Object.keys(i18nDict);
-  assert.ok(keys.length >= 4654, `expected >= 4654 keys, got ${keys.length}`);
+  assert.ok(keys.length >= 5322, `expected >= 5322 keys, got ${keys.length}`);
   const norm = (s) => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
   const seen = new Map();
   for (const k of keys) {
     const nk = norm(k);
     assert.ok(!seen.has(nk), `collision between "${seen.get(nk)}" and "${k}"`);
     seen.set(nk, k);
+    assert.equal(/辅助进程|侧栏|[「」]/.test(i18nDict[k]), false, `forbidden substring in "${k}": ${i18nDict[k]}`);
+    assert.equal(/[\u2F00-\u2FDF]/.test(i18nDict[k]), false, `Kangxi radical in "${k}": ${i18nDict[k]}`);
   }
   assert.equal(i18nDict['Failed to create worktree:'], '创建 Worktree 失败：');
   assert.equal(i18nDict['Requesting permission to run (unsandboxed)'], '正在请求沙盒外运行权限：');
@@ -92,10 +94,114 @@ test('v6319 i18n: zero collisions, curated 2.42.0 additions, Worktree/sandbox te
   assert.equal(i18nDict['Add custom MCP server'], '添加自定义 MCP 服务器');
   assert.equal(i18nDict['Show subtle winter snow and frost through January 1'], '在 1 月 1 日前显示轻柔的冬日飘雪与霜花效果');
 
+  // Re-scan screenshot & server-pushed Helium/NUX entries
+  assert.equal(i18nDict['Floating chat input'], '悬浮对话输入框');
+  assert.equal(
+    i18nDict['Show a floating input bar at the bottom when the side panel is maximized.'],
+    '侧面板最大化时，在底部显示悬浮输入栏。'
+  );
+  assert.equal(i18nDict['The precursor to Helium for speed and efficiency'], 'Helium 之前的高速高效率前代模型');
+  assert.equal(i18nDict['Introducing Gemini Helium'], '全新推出 Gemini Helium');
+  assert.equal(
+    i18nDict['The next evolution of Gemini models for efficient, fast tasks.'],
+    '面向高效率、高速任务的新一代 Gemini 模型。'
+  );
+  assert.equal(
+    i18nDict['Neon that may offload routine steps to Helium. Same Neon-level quality, fewer tokens used.'],
+    'Neon 模型，可将常规步骤分流到 Helium 执行。保持 Neon 同等质量，消耗更少 Token。'
+  );
+  assert.equal(
+    i18nDict['Carbon that may offload routine steps to Helium. Same Carbon-level quality, fewer tokens used.'],
+    'Carbon 模型，可将常规步骤分流到 Helium 执行。保持 Carbon 同等质量，消耗更少 Token。'
+  );
+
   for (const excluded of ['Agents', 'Finder', 'MCP', 'Hook', 'Light', 'Dark', 'System', 'Apply', 'Primary']) {
     assert.equal(excluded in i18nDict, false, `excluded bare word "${excluded}" must not enter core/i18n.json`);
   }
   assert.equal('Terminal sandbox is not supported on Windows' in i18nDict, false);
+});
+
+test('v6319 runtime i18n dynamic rules: 2.42.0 quota, context, retry, zoom, voice, worktree, plugin, browser & boundary safety', () => {
+  const sliceBetween = (src, s, e) => {
+    const i = src.indexOf(s);
+    const j = src.indexOf(e, i);
+    assert.ok(i >= 0 && j > i, `markers not found: ${s} -> ${e}`);
+    return src.slice(i, j);
+  };
+  const lookupSrc = sliceBetween(
+    runtimeSrc,
+    '  const DICT = Object.assign(Object.create(null), boot.i18nDict || {});',
+    '  let scanBodyFn = null;'
+  );
+  const helperSrc =
+    sliceBetween(runtimeSrc, '    const RE_HAS_CJK =', '    function translateTextNode(node)') +
+    '\n' +
+    sliceBetween(runtimeSrc, '    function resolveAttrTranslation(atrim, el)', '    const ATTR_TO_ORIG =');
+  const { computeTextTranslation } = vm.runInNewContext(
+    `
+    const boot = { i18nDict: __dict, i18nOverrideKeys: [] };
+    const window = {};
+    const IS_SWARM_PLUGIN_FRAME = false;
+    const origTextMap = new WeakMap();
+    const immutableTextExclCache = new WeakMap();
+    const immutableContainerExclCache = new WeakMap();
+    const EXCLUDE_SELECTOR = '';
+    const TEXT_IMMUTABLE_EXCLUDE_SELECTOR = '';
+    const MARKDOWN_ATTR_EXCLUDE_SELECTOR = '';
+    const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR = '';
+    const FORM_ATTR_EXCLUDE_SELECTOR = '';
+    function isFormAttrTarget() { return false; }
+    ${lookupSrc}
+    ${helperSrc}
+    ({ computeTextTranslation });
+    `,
+    { __dict: i18nDict }
+  );
+
+  const cases = [
+    ['Your quota for this model resets at 3:00 PM.', '您的当前模型配额将于 3:00 PM 重置。'],
+    ['Your quota for Gemini Helium resets at 18:30.', '您的 Gemini Helium 配额将于 18:30 重置。'],
+    ['64.5% of the context window used', '上下文窗口已使用 64.5%'],
+    ['Model unavailable, retrying in 12s (attempt 2/5)', '模型暂不可用，12 秒后重试（第 2/5 次尝试）'],
+    ['Model unavailable, retrying (attempt 3/5)', '模型暂不可用，正在重试（第 3/5 次尝试）'],
+    ['Zoom 125%, reset to fit', '缩放 125%，点击重置为适配大小'],
+    ['System default (MacBook Pro Microphone)', '系统默认（MacBook Pro Microphone）'],
+    ['Voice mode, 01:23', '语音模式，01:23'],
+    ['Select Worktree (Cmd+Shift+W)', '选择 Worktree（Cmd+Shift+W）'],
+    ['Select Environment (Cmd+E)', '选择 环境（Cmd+E）'],
+    ['Save rule to always allow npm test?', '保存规则以始终允许 npm test？'],
+    ['Plugins environment: This computer', '插件环境：This computer'],
+    ['Plugins environment: dev-box (Offline)', '插件环境：dev-box（离线）'],
+    ['Using browser · Thinking (8s)…', '正在使用浏览器 · 思考中（8s）…'],
+    ['Gemini Neon · This computer', 'Gemini Neon · 本机'],
+    ['Gemini Neon · This computer · Same conversation', 'Gemini Neon · 本机 · 当前对话'],
+    ['Resuming environment to load video.mp4', '正在恢复环境以加载 video.mp4'],
+    ['Cache: $0.075 / 1M tokens', '缓存：$0.075 / 100 万 Token'],
+    ['Plugin installed: Google Drive', '已安装插件：Google Drive'],
+    ['Signed in: GitHub', '已登录：GitHub'],
+    ['Adding plugins from Starter Pack', '正在从 Starter Pack 添加插件'],
+    ['Allow the Google Drive to read files?', '允许 Google Drive 插件 获取“读取文件”权限吗？'],
+    ['Allow the Google Drive plugin to read files?', '允许 Google Drive 插件 获取“读取文件”权限吗？'],
+    // Existing quota-reset-switch must still win over simpler named-model rule
+    [
+      'Your quota for Gemini Neon will reset on 2026-12-20. Switch to another available model to continue.',
+      '您的 Gemini Neon 配额将于 2026-12-20 重置，请切换到其他可用模型继续。'
+    ]
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(computeTextTranslation(input, null), expected, `mismatch for "${input}"`);
+  }
+
+  // Boundary checks: must NOT match arbitrary prose or code snippets
+  const unchanged = [
+    'const zoom = 100;',
+    'Cache: miss on key foo',
+    'Select Worktree is disabled for this session because the directory is dirty',
+    'Your quota for something is fine, no reset mentioned here.'
+  ];
+  for (const s of unchanged) {
+    assert.equal(computeTextTranslation(s, null), null, `must not translate "${s}"`);
+  }
 });
 
 test('v6319 install.mjs: appVersion ignores cli-* env, themeDelivery 4-state diagnostic, and sandbox skips global SKILL.md', () => {
@@ -233,7 +339,7 @@ test('v6319 runtime real Chrome DOM: 2.42.0 settings guard, Voice/H2 scoping, ex
   await page.goto('http://fixture.invalid/');
 
   const bootPayload = {
-    version: '20261219-v6.3.19-eric.1',
+    version: '20261219-v6.3.19-eric.2',
     platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',

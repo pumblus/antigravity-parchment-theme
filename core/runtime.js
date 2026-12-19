@@ -106,7 +106,7 @@
     }
   }
 
-  const PATCH_VERSION = boot.version || '20261219-v6.3.19-eric.1';
+  const PATCH_VERSION = boot.version || '20261219-v6.3.19-eric.2';
   const DETECTED_OS = 'darwin';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
@@ -4117,7 +4117,7 @@
     const RE_YOUR_PLAN = /^Your plan:\s*([^\r\n]{1,80})$/i;
     const RE_BG_TASKS_COUNT = /^(\d+)\s+background\s+tasks?$/i;
     const RE_WAITING_ON_YOU_COUNT = /^(\d+)\s+waiting\s+on\s+you$/i;
-    const RE_ALLOW_PLUGIN_TO = /^Allow (this plugin|the [^\r\n?]{1,80} plugin) to ([^\r\n?]{1,140})\?$/;
+    const RE_ALLOW_PLUGIN_TO = /^Allow (this plugin|the [^\r\n?]{1,80}(?: plugin)?) to ([^\r\n?]{1,140})\?$/;
     const RE_DISMISS_COLON = /^Dismiss(ed)?:\s*(.+)$/;
     const RE_REVOKE_COLON = /^Revoke(\s+all)?:\s*(.+)$/;
     const RE_RESOLVED_QUOTED = /^Resolved\s+["\u201c](.+)["\u201d]$/;
@@ -4152,6 +4152,24 @@
     const RE_NEED_CREDITS_MODEL =
       /^You need\s+(?:at least\s+(\d+)|more)\s+AI Credits to send messages\.\s*To continue using\s+(.+?)\s+now,\s*purchase more AI Credits\.(?:\s*Your plan's baseline quota will refresh on\s+(.+?)\.)?(?:\s*To continue using this model now,\s*enable AI Credit overages\.)?$/i;
     const RE_BASELINE_QUOTA_REFRESH = /^Your plan's baseline quota will refresh on\s+(.+?)\.?$/i;
+    const RE_QUOTA_RESETS_THIS_MODEL = /^Your quota for this model resets at\s+(.+?)\.?$/i;
+    const RE_QUOTA_RESETS_NAMED_MODEL = /^Your quota for\s+(.+?)\s+resets at\s+(.+?)\.?$/i;
+    const RE_CONTEXT_WINDOW_USED = /^(\d+(?:\.\d+)?)%\s+of the context window used$/i;
+    const RE_MODEL_UNAVAILABLE_RETRY_IN = /^Model unavailable,\s*retrying in\s+(\d+)s\s*\(attempt\s+(\d+)\/(\d+)\)$/i;
+    const RE_MODEL_UNAVAILABLE_RETRY = /^Model unavailable,\s*retrying\s*\(attempt\s+(\d+)\/(\d+)\)$/i;
+    const RE_ZOOM_RESET_FIT = /^Zoom\s+(\d+%),\s*reset to fit$/i;
+    const RE_SYSTEM_DEFAULT_DEVICE = /^System default\s*\(([^)\r\n]{1,100})\)$/;
+    const RE_VOICE_MODE_ELAPSED = /^Voice mode,\s*([^\r\n]{1,40})$/;
+    const RE_SELECT_WORKTREE_ENV_SHORTCUT = /^Select (Worktree|Environment)\s*\(([^)\r\n]{1,40})\)$/;
+    const RE_SAVE_RULE_ALWAYS_ALLOW = /^Save rule to always allow\s+([^\r\n?]{1,160})\?$/;
+    const RE_PLUGINS_ENVIRONMENT_LOC = /^Plugins environment:\s*([^\r\n]{1,80}?)(?:\s*\(Offline\))?$/;
+    const RE_USING_BROWSER_THINKING = /^Using browser\s*·\s*Thinking\s*\((\d+s)\)(?:\u2026|\.\.\.)?$/;
+    const RE_MODEL_THIS_COMPUTER = /^([A-Za-z0-9 .+-]{2,60}?)\s*·\s*This computer(?:\s*·\s*(Same conversation))?$/;
+    const RE_RESUMING_ENV_LOAD = /^Resuming environment to load\s+([^\r\n]{1,100})$/;
+    const RE_CACHE_PRICE_1M = /^Cache:\s*([^\r\n]{1,24})\s*\/\s*1M tokens$/i;
+    const RE_PLUGIN_INSTALLED_COLON = /^Plugin installed:\s*([^\r\n]{1,80})$/;
+    const RE_SIGNED_IN_COLON = /^Signed in:\s*([^\r\n]{1,80})$/;
+    const RE_ADDING_PLUGINS_FROM = /^Adding plugins from\s+([^\r\n]{1,80})$/;
     const RE_ARIA_BRANCH = /^Branch, current:\s*(.*)$/i;
     const RE_ARIA_PROJECT = /^Select project(?:, current)?:\s*(.*)$/i;
     const RE_ARIA_LOCATION = /^(?:Where the agent runs, current|Select location(?:, current)?):\s*(.*)$/i;
@@ -4794,6 +4812,12 @@
         // 以数字 '0'-'9' 开头
         if (RE_PCT_LEFT.test(trimmed)) return replaceTrimmedRegex(raw, trimmed, RE_PCT_LEFT, '$1% 剩余');
         if (RE_ARIA_CTX_USED.test(trimmed)) return replaceTrimmedRegex(raw, trimmed, RE_ARIA_CTX_USED, '已使用 $1% 上下文窗口');
+        if (trimmed.length < 80 && trimmed.includes('of the context window used')) {
+          const mCtxUsed = trimmed.match(RE_CONTEXT_WINDOW_USED);
+          if (mCtxUsed) {
+            return raw.replace(trimmed, () => '上下文窗口已使用 ' + mCtxUsed[1] + '%');
+          }
+        }
         const mDurLeft = trimmed.match(RE_DURATION_LEFT);
         if (mDurLeft) {
           return raw.replace(trimmed, () => '剩余 ' + formatCompactDurationZh(mDurLeft[1]));
@@ -5665,6 +5689,18 @@
               ' 重置，请切换到其他可用模型继续。'
           );
         }
+        if (trimmed.length < 140 && trimmed.startsWith('Your quota for ')) {
+          const mQuotaThis = trimmed.match(RE_QUOTA_RESETS_THIS_MODEL);
+          if (mQuotaThis) {
+            return raw.replace(trimmed, () => '您的当前模型配额将于 ' + mQuotaThis[1].trim() + ' 重置。');
+          }
+          const mQuotaNamed = trimmed.match(RE_QUOTA_RESETS_NAMED_MODEL);
+          if (mQuotaNamed) {
+            const modRaw = mQuotaNamed[1].trim();
+            const modZh = dictLookup(modRaw) || computeTextTranslation(modRaw, contextEl) || modRaw;
+            return raw.replace(trimmed, () => '您的 ' + modZh + ' 配额将于 ' + mQuotaNamed[2].trim() + ' 重置。');
+          }
+        }
         if (RE_QUOTA_REACHED_SWITCH.test(trimmed)) {
           return replaceTrimmedRegex(
             raw,
@@ -5914,6 +5950,99 @@
         const mHideNonAdmin = trimmed.match(/^Hide non-admin\s*\((\d+)\)$/i);
         if (mHideNonAdmin) {
           return raw.replace(trimmed, () => '隐藏非管理员项 (' + mHideNonAdmin[1] + ')');
+        }
+      }
+
+      if (trimmed.length < 140 && trimmed.startsWith('Model unavailable,')) {
+        const mRetryIn = trimmed.match(RE_MODEL_UNAVAILABLE_RETRY_IN);
+        if (mRetryIn) {
+          return raw.replace(trimmed, () => '模型暂不可用，' + mRetryIn[1] + ' 秒后重试（第 ' + mRetryIn[2] + '/' + mRetryIn[3] + ' 次尝试）');
+        }
+        const mRetry = trimmed.match(RE_MODEL_UNAVAILABLE_RETRY);
+        if (mRetry) {
+          return raw.replace(trimmed, () => '模型暂不可用，正在重试（第 ' + mRetry[1] + '/' + mRetry[2] + ' 次尝试）');
+        }
+      }
+      if (trimmed.length < 64 && trimmed.startsWith('Zoom ') && trimmed.includes('reset to fit')) {
+        const mZoomFit = trimmed.match(RE_ZOOM_RESET_FIT);
+        if (mZoomFit) {
+          return raw.replace(trimmed, () => '缩放 ' + mZoomFit[1] + '，点击重置为适配大小');
+        }
+      }
+      if (trimmed.length < 140 && trimmed.startsWith('System default')) {
+        const mSysDef = trimmed.match(RE_SYSTEM_DEFAULT_DEVICE);
+        if (mSysDef) {
+          return raw.replace(trimmed, () => '系统默认（' + mSysDef[1].trim() + '）');
+        }
+      }
+      if (trimmed.length < 64 && trimmed.startsWith('Voice mode,')) {
+        const mVoiceEl = trimmed.match(RE_VOICE_MODE_ELAPSED);
+        if (mVoiceEl) {
+          return raw.replace(trimmed, () => '语音模式，' + mVoiceEl[1].trim());
+        }
+      }
+      if (trimmed.length < 80 && (trimmed.startsWith('Select Worktree') || trimmed.startsWith('Select Environment'))) {
+        const mSelWE = trimmed.match(RE_SELECT_WORKTREE_ENV_SHORTCUT);
+        if (mSelWE) {
+          const kindZh = mSelWE[1] === 'Worktree' ? 'Worktree' : '环境';
+          return raw.replace(trimmed, () => '选择 ' + kindZh + '（' + mSelWE[2].trim() + '）');
+        }
+      }
+      if (trimmed.length < 210 && trimmed.startsWith('Save rule to always allow ')) {
+        const mSaveRule = trimmed.match(RE_SAVE_RULE_ALWAYS_ALLOW);
+        if (mSaveRule) {
+          return raw.replace(trimmed, () => '保存规则以始终允许 ' + mSaveRule[1].trim() + '？');
+        }
+      }
+      if (trimmed.length < 130 && trimmed.startsWith('Plugins environment:')) {
+        const mPlugEnv = trimmed.match(RE_PLUGINS_ENVIRONMENT_LOC);
+        if (mPlugEnv) {
+          const isOff = /\s*\(Offline\)$/.test(trimmed);
+          return raw.replace(trimmed, () => '插件环境：' + mPlugEnv[1].trim() + (isOff ? '（离线）' : ''));
+        }
+      }
+      if (trimmed.length < 80 && trimmed.startsWith('Using browser')) {
+        const mBrThink = trimmed.match(RE_USING_BROWSER_THINKING);
+        if (mBrThink) {
+          return raw.replace(trimmed, () => '正在使用浏览器 · 思考中（' + mBrThink[1] + '）…');
+        }
+      }
+      if (trimmed.length < 120 && trimmed.includes('·') && trimmed.includes('This computer')) {
+        const mModComp = trimmed.match(RE_MODEL_THIS_COMPUTER);
+        if (mModComp) {
+          const modRaw = mModComp[1].trim();
+          const modZh = dictLookup(modRaw) || modRaw;
+          return raw.replace(trimmed, () => modZh + ' · 本机' + (mModComp[2] ? ' · 当前对话' : ''));
+        }
+      }
+      if (trimmed.length < 140 && trimmed.startsWith('Resuming environment to load ')) {
+        const mResEnv = trimmed.match(RE_RESUMING_ENV_LOAD);
+        if (mResEnv) {
+          return raw.replace(trimmed, () => '正在恢复环境以加载 ' + mResEnv[1].trim());
+        }
+      }
+      if (trimmed.length < 64 && trimmed.startsWith('Cache:')) {
+        const mCachePrice = trimmed.match(RE_CACHE_PRICE_1M);
+        if (mCachePrice) {
+          return raw.replace(trimmed, () => '缓存：' + mCachePrice[1].trim() + ' / 100 万 Token');
+        }
+      }
+      if (trimmed.length < 120 && trimmed.startsWith('Plugin installed:')) {
+        const mPlugInst = trimmed.match(RE_PLUGIN_INSTALLED_COLON);
+        if (mPlugInst) {
+          return raw.replace(trimmed, () => '已安装插件：' + mPlugInst[1].trim());
+        }
+      }
+      if (trimmed.length < 120 && trimmed.startsWith('Signed in:')) {
+        const mSignedIn = trimmed.match(RE_SIGNED_IN_COLON);
+        if (mSignedIn) {
+          return raw.replace(trimmed, () => '已登录：' + mSignedIn[1].trim());
+        }
+      }
+      if (trimmed.length < 120 && trimmed.startsWith('Adding plugins from ')) {
+        const mAddFrom = trimmed.match(RE_ADDING_PLUGINS_FROM);
+        if (mAddFrom) {
+          return raw.replace(trimmed, () => '正在从 ' + mAddFrom[1].trim() + ' 添加插件');
         }
       }
 

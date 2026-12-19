@@ -2,7 +2,7 @@
 /**
  * antigravity-parchment-theme · CDP Theme & Live Metrics Daemon (core/daemon.mjs)
  *
- * 架构特性（精简版 v6.3.19-eric.1 · macOS 专用 · AGY Plugin Sidecar + MCP App 托管）：
+ * 架构特性（精简版 v6.3.19-eric.2 · macOS 专用 · AGY Plugin Sidecar + MCP App 托管）：
  * 1. 动态 Node 分级：
  *    - Node >= 22.0：昼夜双模式主题（暖纸浅色 + 暖墨深色）、Anthropic 三族字体、单层扁平输入框、扩展汉化（含 Electron 原生右键菜单跨隔离世界免 GC 汉化）、宿主隔离、Browser 级 CDP 事件发现与在线快路径、死锁修复与 Swarm 适配。
  *    - Node >= 22.13：动态 `await import('node:sqlite')` 解锁原生上下文小窗实时性能指标（单库 `gen_metadata` O(1) 增量尾行解析）；「Token 消耗分析」由独立官方 MCP App 提供。
@@ -166,7 +166,7 @@ function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}) {
 // ============================================================================
 // 2. 动态构建注入载荷（支持 core/ + user/ 实时合并与热更新签名）
 // ============================================================================
-const BASE_VERSION = '20261219-v6.3.19-eric.1';
+const BASE_VERSION = '20261219-v6.3.19-eric.2';
 let cachedBundleSig = '';
 let cachedInjectScript = '';
 let cachedIframeInjectScript = '';

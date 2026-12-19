@@ -2,6 +2,11 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.3.19-eric.2（2026-12-19 · macOS 专用 · Antigravity `2.42.0` 全量漏网汉化补全）
+
+- **全量重扫并补齐 `+668` 条静态汉化词条（`core/i18n.json`：`4,654` → `5,322` 条，零碰撞）**：补齐服务端下发的 `Gemini Hydrogen/Helium` 模型说明与 NUX 引导卡片（含 `The precursor to Helium for speed and efficiency`、`Introducing Gemini Helium`、`Neon/Carbon/Argon -> Helium` 分流说明）、Antigravity `2.42.0` `/i18n/en.json` 全量缺失多词 UI 文案（含 `Floating chat input` 及其描述、Chrome 标签页接管、权限审批、Hooks、插件审核、配额账单等）以及 `35` 条安全无歧义状态/动作词；严守零重复、零大小写与弯直引号碰撞、零禁用子串及零康熙部首，继续排除 `Untrust` 等高危裸词。
+- **增补 `17` 组 `2.42.0` 高频动态模板规则（`core/runtime.js`）**：新增配额重置时间、上下文窗口占比（置入数字首字符分支）、模型不可用重试倒计时、缩放重置适配、系统默认设备、语音模式计时、Worktree/环境快捷键、始终允许规则、插件环境离线状态、浏览器思考中、本机当前对话标记、恢复环境加载、缓存单价、`Plugin installed:` / `Signed in:` / `Adding plugins from`，并扩展 `RE_ALLOW_PLUGIN_TO` 兼容省略 `plugin` 后缀的句式。详见 [FORK.md](FORK.md)。
+
 ## 6.3.19-eric.1（2026-12-19 · macOS 专用 · Antigravity `2.42.0` + `Gemini Helium` 适配、上游 `v6.3.18–v6.3.19` 选择性融合与 `appVersion` 修复）
 
 - **MCP Token Analytics 收录 `Gemini Helium` 与 `2.42.0` 模型标签归并（`mcp/token-analytics/engine.mjs`）**：补齐 `1403`/`1427`/`1537`/`1556`/`1557` 与 `gemini-4-neon-control`、`gemini-(4-)helium*` 映射；新增 `taCanonicalizeGemini4ElementName()` 将去 `"4"` 的 `Gemini Carbon/Neon/Hydrogen/Argon` 归并至同一模型行并对齐 Helium `$1.50/$0.075/$7.50` 参考费率。

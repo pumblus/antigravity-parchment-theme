@@ -7,14 +7,14 @@
 
 简体中文 | [English](./README.en.md)
 
-本仓库是基于 [@Anarcadia/chuanban-antigravity-theme-patch](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT 协议）维护的 macOS 专用轻量化个人分支（清单版本 **`6.3.19-eric.1`**），面向 macOS 版 Google Antigravity（已适配 **2.41–2.42**，兼容 **2.36.0+**），提供暖羊皮纸 / 暖墨黑双色外观、全量中文汉化（含原生右键菜单 IPC 汉化）、原生上下文小窗「性能」分区与 **官方独立 MCP App Token 消耗分析**。
+本仓库是基于 [@Anarcadia/chuanban-antigravity-theme-patch](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT 协议）维护的 macOS 专用轻量化个人分支（清单版本 **`6.3.19-eric.2`**），面向 macOS 版 Google Antigravity（已适配 **2.41–2.42**，兼容 **2.36.0+**），提供暖羊皮纸 / 暖墨黑双色外观、全量中文汉化（含原生右键菜单 IPC 汉化）、原生上下文小窗「性能」分区与 **官方独立 MCP App Token 消耗分析**。
 
 ![浅色暖羊皮纸主界面与底部配额悬浮双列卡](assets/preview-light-main.png)
 
 ## 主要改动
 
 - **暖羊皮纸 / 暖墨黑双模式**：参考 Anthropic 暖色调，浅色（`#FAF9F5` / `#F0EEE6`）与深色（`#141413` / `#1F1E1C`）随系统或客户端自动切换。完整沿用 Antigravity 原生同心圆角，输入框保留类官方 4px 外托环与微浮起层次，兼容冬季飘雪和霜花彩蛋且不遮挡输入；扁平化侧栏按钮白边与 `.agy-scroll-bottom` / `.agy-scroll-top` 等原生悬浮控件投影，并中和侧栏分组高亮色。支持 `modules.themeColors` 与 `modules.editorialCss` 独立拆层，或设 `"theme": false` 仅保留汉化与增强功能。
-- **4,654 条中文汉化与 `[EN | 中文]` 一键切换**：覆盖 Antigravity 2.41–2.42 主界面、偏好设置、审批状态、工具参数显隐、文字方向、支线提问 `Topic:` / 子 Agent `Message`、内置技能说明（`/` 斜杠菜单双行折行）、Swarm 面板与系统原生右键菜单 IPC；保护设置侧栏同名用户工作区/项目、分叉横幅用户父标题、PDF 预览（真 O(1) 子树隔离，含冬季飘雪画布白名单）与社区插件以防误译，确保 `user/i18n.override.json` 最高优先级；可在「设置 → 外观」一键切回英文。
+- **5,322 条中文汉化与 `[EN | 中文]` 一键切换**：覆盖 Antigravity 2.41–2.42 主界面、偏好设置、审批状态、工具参数显隐、文字方向、支线提问 `Topic:` / 子 Agent `Message`、内置技能说明（`/` 斜杠菜单双行折行）、Swarm 面板与系统原生右键菜单 IPC；保护设置侧栏同名用户工作区/项目、分叉横幅用户父标题、PDF 预览（真 O(1) 子树隔离，含冬季飘雪画布白名单）与社区插件以防误译，确保 `user/i18n.override.json` 最高优先级；可在「设置 → 外观」一键切回英文。
 - **原生上下文小窗「性能」分区与独立 MCP App Token 分析**：点击 Antigravity 原生上下文指示器时，于小窗底部内嵌单库只读 SQLite「性能」分区（本轮生成速度 `tok/s`、首字耗时与缓存命中率，分叉对话自动过滤克隆父记录，已停用后台 Fiber 配额轮询与底栏胶囊）；「Token 消耗分析」由统一插件内的官方独立 MCP App（`mcp/token-analytics/` + `mcp_config.json`，`TA_CACHE_SCHEMA_REV = 8`，暴露 `open_usage` / `query_usage`）承载，支持 `All / App / CLI` 范围切换、多日期联合筛选、`step_type=23` 压缩计费、`/btw` 支线去重、`Gemini Helium` 与 2.42.0 模型名归并及 Gemini 4 官方参考费率估算。
 - **零侵入挂载与 CLI 热更新**：不修改客户端 `.asar` 安装包，统一通过 Antigravity 原生 Plugin Sidecar 随应用自动启停（同步托管 `themes/` 与 `mcp/token-analytics/`）；右键菜单完全回归原生（保留 IPC 中文翻译）；个人配置存放于 `~/.gemini/antigravity/theme-patch/user/`，升级不覆盖且约 2.5 秒热重载，升级通过 `node install.mjs upgrade` / `--from-local` 完成。
 

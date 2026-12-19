@@ -411,7 +411,7 @@ test('v240 real Chrome DOM: 3-segment inline permission button toggles ZH <-> EN
   await page.goto('http://fixture.invalid/');
 
   const bootPayload = {
-    version: '20261219-v6.3.19-eric.1',
+    version: '20261219-v6.3.19-eric.2',
     platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',

@@ -279,7 +279,7 @@ test('engine.mjs and bundled server.mjs have zero external npm runtime imports',
 
 test('engine offline API pricing, custom override, pool classification, and protobuf parser work accurately', () => {
   assert.equal(TA_CACHE_SCHEMA_REV, 8);
-  assert.equal(ENGINE_VERSION, '6.3.19-eric.1');
+  assert.equal(ENGINE_VERSION, '6.3.19-eric.2');
   assert.equal(taClassifyModelPool({ label: 'Claude Sonnet 4.6' }), 'Claude');
   assert.equal(taClassifyModelPool({ slug: 'gpt-oss-120b-maas' }), 'Claude');
   assert.equal(taClassifyModelPool({ slug: 'gemini-4-argon-high' }), 'Argon');

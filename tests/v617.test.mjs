@@ -397,7 +397,7 @@ test('v617 runtime DOM checks: 2.37.0 Retry loading sign-in aria-label', async (
   await page.goto('http://127.0.0.1:41997/');
 
   const bootPayload = {
-    version: '20261219-v6.3.19-eric.1',
+    version: '20261219-v6.3.19-eric.2',
     platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',

@@ -16,7 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
-export const ENGINE_VERSION = '6.3.19-eric.1';
+export const ENGINE_VERSION = '6.3.19-eric.2';
 export const TA_CACHE_SCHEMA_REV = 8;
 export const TA_HOT_WINDOW_MS = 7 * 86400 * 1000;
 
