@@ -3,8 +3,8 @@
 ## 来源与版本
 
 - 项目名：`antigravity-parchment-theme`（Antigravity 暖纸主题与增强补丁，macOS 专用）。
-- 当前基线：`main`（清单版本 `6.3.17-eric.1`，对接上游 `v6.3.17` / `3d2c773` 与 Antigravity `2.41–2.42` 精简收敛版）。
-- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`，选择性精简融合至 `v6.3.17` / `3d2c773`（移除所有已被 AGY 原生替代或超出轻量定位的模块，见下表），并非完整镜像。
+- 当前基线：`main`（清单版本 `6.3.19-eric.1`，对接上游 `v6.3.19` / `aaa62db` 与 Antigravity `2.42.0` + `Gemini Helium`）。
+- 上游基线：基于 [忒修斯的船板（@Anarcadia）的 `chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)（MIT License）；早期基线 `v5.3.0`，选择性精简融合至 `v6.3.19` / `aaa62db`（移除所有已被 AGY 原生替代或超出轻量定位的模块，见下表），并非完整镜像。
 - 选择性移植：Eric 的 PR #2，提交 `3de258fd58ccb048f9fc804ee17dce5db1348d0a`。
 - 公开规范对齐：仓库与包元数据统一为 `antigravity-parchment-theme`（`install.mjs` 回滚校验同时兼容新名与旧 `chuanban-antigravity-theme-patch` 备份，卸载/重装自动退场旧 LaunchAgent 并统一使用 AGY 原生 Sidecar 托管），[LICENSE](LICENSE) 完整保留上游版权并追加本分支版权声明。
 
@@ -18,6 +18,27 @@
 | **升级与冷启动接力** | GitHub Releases OTA 热更新 + 启动器脚本 | CLI 触发 `node install.mjs upgrade`（GitHub Releases + `--from-local`）；daemon 保留轻量 Upgrade-Lock 退让守卫与 4 重安全守卫 + 双态冷却的冷启动 safe `cdpAutoRelaunch`（移除应用内 OTA UI 与 24h GitHub 轮询） |
 | **性能与独立统计** | 纯视觉 + 本地 SQLite（含自绘底栏胶囊与子 Agent 谱系扫描），配额由社区插件承接 | AGY 原生上下文小窗内嵌单库 `gen_metadata` 标量「性能」分区（`tok/s` / TTFT / 缓存命中率，过滤分叉克隆父行，移除旧底栏胶囊、子 Agent 谱系扫描与外部 CLI 徽标）；Token Analytics 由独立官方 MCP App (`open_usage` / `query_usage`) 承接 |
 | **明确排除与自精简项** | `--sync-user`、商业字体镜像下载、`v6.1.0..v6.3.x` 莫兰迪/壁纸/配额卡/蓄水池、自绘右键菜单、Amark 桥接、`cli_status` | 均不带入：`6.3.17-eric.1` 彻底移除自绘右键菜单（改用原生 Electron 菜单 + IPC 标签汉化）、外部编辑器/Amark 桥接、外部 CLI 探测/`cli_status`、应用内 OTA 抽屉、子 Agent 谱系扫描与 `--legacy-launchd` |
+
+## 6.3.19-eric.1 Antigravity `2.42.0` + `Gemini Helium` 适配、上游 `v6.3.18–v6.3.19` 选择性融合与 `appVersion` 修复（2026-12-19）
+
+- **1. MCP Token Analytics 收录 `Gemini Helium` 与 `2.42.0` 模型标签归并（`mcp/token-analytics/engine.mjs`）**：
+  - 补齐 `TA_SLUG_LABELS`（`gemini-4-neon-control`、`gemini-4-helium*`、`gemini-helium*` 共 13 项）与 `TA_ENUM_ID_INFO`（`1403`、`1427`、`1537`、`1556` `Gemini Helium (High)`、`1557` `Gemini Helium (Medium)`）；
+  - 新增 `taCanonicalizeGemini4ElementName()` 将 `2.42.0` 去 `"4"` 的 `Gemini Carbon/Neon/Hydrogen/Argon` 与历史 `Gemini 4 ...` 统一归并为同一模型行（`Gemini Helium` 保持不带 `4`），并对齐 Helium 参考费率（`$1.50 / $0.075 / $7.50`）、`taFormatOrchestratorModelLabel()` 与 `tokenPricing` 双向自定义单价匹配（`ENGINE_VERSION` 升至 `6.3.19-eric.1`，通过 `TA_CACHE_SALT` 自动失效旧缓存）。
+- **2. `2.42.0` 设置侧栏防误翻、`excludeI18n` 扩充、冬季飘雪 PDF 白名单与 `4,654` 条零碰撞词典（`core/runtime.js` / `core/i18n.json`）**：
+  - 新增 `isUserSettingsWorkspaceNav()`，基于 `2.42.0` 真实 DOM 分组头（`Workspaces / 工作区`、`Projects / 项目管理`）识别用户项目并保留 `31` 项内置 `settings-nav-item-*` 回退白名单，保护同名项目 `Browser` / `Voice` / `Models` 不误翻且不阻挡未来新增内置设置页；
+  - 新增设置侧栏 `H2`（`Preferences -> 偏好设置`、`System -> 系统`、保留 `Agent`）与顶层 `Voice -> 语音设置`（导航项 / 搜索结果 / 弹窗 `H1`）消歧规则；
+  - 在单源 `DEFAULT_EXCLUDE_I18N_IMMUTABLE` 中新增 `29` 项 `2.41.3 / 2.42.0` 动态用户内容选择器（含远程配对码/设备行、自定义 MCP 名称/URL/密钥、上传文件路径、压缩目录、语音 picker/设置名称、底部终端标题等，并将 `sidebar-agent-hover-card-title` 提升至不可变集合）；
+  - PDF 哨兵白名单（`PDF_NON_PREVIEW_GUARD_SEL` / `PDF_IGNORE_CANVAS_ANCESTOR_SEL`）加入 `[data-testid="holiday-snow-overlay"]`；
+  - 精筛合入 `166` 条 `2.41.3 / 2.42.0` 高频新词条并统一 `9` 条既有 `Worktree` / `沙盒` 术语，词典总数扩充至 **`4,654` 条**（零重复、零大小写与弯直引号碰撞，剔除 `Mute tab` / `Unmute tab` 碰撞键、`Finder`/`MCP`/`Hook`/`Agents` 高危裸词及 Windows 专属词条）。
+- **3. 轻量 `window.nativeStorage` 镜像、官方 Plugin Themes 自动礼让、`doctor` `themeDelivery` 与 `ctx.injectStyle`（`core/runtime.js` / `install.mjs`）**：
+  - 新增 `6` 键 `window.nativeStorage` 镜像（`getItems()` + `onChanged()` + 热重载自动解绑），恢复 `html[data-ag-contrast="strong"]` 同步与官方 `jetski.pluginThemePresetCache.v1` 自动礼让（匹配 `parchment-light` / `parchment-dark` 时仅让出配色层并禁用 `#ag-custom-fonts-dark` / `#ag-user-theme-vars`，保留 `#ag-font-faces` 与排版规则；`!ENABLED` 卸载彻底归零）；
+  - `inspectLiveWindow()` 补报 `hostPluginThemeCachePresent` / `officialPluginThemeActive` / `themeColorsYielded` / `contrast`；`install.mjs doctor` 在 `hosting.sidecarPlugin.themeDelivery` 中输出四态灰度交付诊断；
+  - 新增 `ctx.injectStyle(id, cssText, { persistInNative, autoCleanup })`（适配上游 Issue #100，默认在 `modules.theme: false` 下保持启用且兼容 `ensureStylesAtEndOfHead()` 与清理回收）；
+  - 修复 `install.mjs` `detectEnvironment()` 在 `agy` CLI 环境下误读 `ANTIGRAVITY_LS_VERSION=cli-1.6.0` 为桌面版本号的问题（忽略 `cli-` 前缀，macOS 回退 `Info.plist` 读取真实 `2.42.0`）；
+  - 非沙盒 `install` / `upgrade` 时自动同步全局已存在的同名 `SKILL.md`（`--target-dir` 沙箱绝不触碰）。
+- **4. 明确跳过（未带入）的上游变更**：
+  - 跳过上游 `D2`（`.agy-sidebar-raised` `inset` 阴影与冷白高光令牌，本分支 `core/theme.css` 已保持零投影扁平与暖陶土选区规范）；
+  - 跳过上游全部 Windows 专属改动（PR #99 缓存自愈、零 WMI PEB、Win 编码解码、`Ctrl+=/-` 缩放观察窗）、`scripts/build-stylus.mjs`、`ctx.onAppearanceBoxReady`（本分支无外观面板多插件扩展盒）及高危裸词词条。
 
 ## 6.3.17-eric.1 深度代码精简、上游 `v6.3.17` 融合与 Antigravity `2.41–2.42` 适配（2026-12-18）
 

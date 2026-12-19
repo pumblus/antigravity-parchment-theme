@@ -2,6 +2,12 @@
 
 > **说明**：本文件记录 `antigravity-parchment-theme`（macOS 专用分支）的演进摘要，并在下方完整保留上游 **[忒修斯的船板（@Anarcadia）`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch)** 的历史变更记录。本分支的详细同步边界与测试记录以 [FORK.md](FORK.md) 为准。
 
+## 6.3.19-eric.1（2026-12-19 · macOS 专用 · Antigravity `2.42.0` + `Gemini Helium` 适配、上游 `v6.3.18–v6.3.19` 选择性融合与 `appVersion` 修复）
+
+- **MCP Token Analytics 收录 `Gemini Helium` 与 `2.42.0` 模型标签归并（`mcp/token-analytics/engine.mjs`）**：补齐 `1403`/`1427`/`1537`/`1556`/`1557` 与 `gemini-4-neon-control`、`gemini-(4-)helium*` 映射；新增 `taCanonicalizeGemini4ElementName()` 将去 `"4"` 的 `Gemini Carbon/Neon/Hydrogen/Argon` 归并至同一模型行并对齐 Helium `$1.50/$0.075/$7.50` 参考费率。
+- **`2.42.0` 设置侧栏防误翻、`excludeI18n` 扩充、`holiday-snow-overlay` 白名单与 `4,654` 条词典（`core/runtime.js` / `core/i18n.json`）**：新增 `isUserSettingsWorkspaceNav()` 分组头守卫与 `H2` / 顶层 `Voice -> 语音设置` 消歧，单源 `DEFAULT_EXCLUDE_I18N_IMMUTABLE` 新增 `29` 项动态用户内容选择器，PDF 哨兵白名单加入 `[data-testid="holiday-snow-overlay"]`；精筛合入 `166` 条新词条并统一 `9` 条 `Worktree`/`沙盒` 术语（零碰撞）。
+- **轻量 `window.nativeStorage` 镜像、官方主题自动礼让、`themeDelivery` 四态诊断、`ctx.injectStyle` 与 `appVersion` 修复**：镜像 6 键恢复 `data-ag-contrast="strong"` 与 `jetski.pluginThemePresetCache.v1` 自动礼让，`doctor` 新增 `hosting.sidecarPlugin.themeDelivery`，暴露 `ctx.injectStyle()`，修复 `agy` CLI 环境下 `ANTIGRAVITY_LS_VERSION=cli-1.6.0` 遮蔽 `Info.plist` `2.42.0` 版本号问题，并在非沙盒 `install`/`upgrade` 自动同步全局已存在的同名 `SKILL.md`。详见 [FORK.md](FORK.md)。
+
 ## 6.3.17-eric.1（2026-12-18 · macOS 专用 · 深度精简、上游 `v6.3.17` 融合与 Antigravity `2.41–2.42` 适配）
 
 - **移除已被 AGY 原生替代或冗余的 6 类子系统（`core/{daemon.mjs,runtime.js,theme.css}` 总行数 `19,112 -> 12,803`，精简 `-33.0%`）**：

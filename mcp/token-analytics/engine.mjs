@@ -16,7 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
-export const ENGINE_VERSION = '6.3.17-eric.1';
+export const ENGINE_VERSION = '6.3.19-eric.1';
 export const TA_CACHE_SCHEMA_REV = 8;
 export const TA_HOT_WINDOW_MS = 7 * 86400 * 1000;
 
@@ -52,7 +52,20 @@ export const TA_SLUG_LABELS = Object.freeze({
   'gemini-4-neon-low': 'Gemini 4 Neon (Low)',
   'gemini-4-neon-medium': 'Gemini 4 Neon (Medium)',
   'gemini-4-neon-high': 'Gemini 4 Neon (High)',
+  'gemini-4-neon-control': 'Gemini 4 Neon (High)',
   'gemini-4-neon-xhigh': 'Gemini 4 Neon (XHigh)',
+  'gemini-4-helium': 'Gemini Helium',
+  'gemini-4-helium-low': 'Gemini Helium (Low)',
+  'gemini-4-helium-medium': 'Gemini Helium (Medium)',
+  'gemini-4-helium-high': 'Gemini Helium (High)',
+  'gemini-4-helium-xhigh': 'Gemini Helium (Extra High)',
+  'gemini-helium': 'Gemini Helium',
+  'gemini-helium-low': 'Gemini Helium (Low)',
+  'gemini-helium-medium': 'Gemini Helium (Medium)',
+  'gemini-helium-high': 'Gemini Helium (High)',
+  'gemini-helium-xhigh': 'Gemini Helium (Extra High)',
+  'gemini-helium-tiered-high': 'Gemini Helium (High)',
+  'gemini-helium-tiered-xhigh': 'Gemini Helium (Extra High)',
   'gemini-3.8-flash': 'Gemini 3.8 Flash',
   'gemini-3.8-flash-n': 'Gemini 3.8 Flash',
   'gemini-3.8-flash-low': 'Gemini 3.8 Flash (Low)',
@@ -88,11 +101,13 @@ export const TA_ENUM_ID_INFO = Object.freeze({
   1322: { slug: 'gemini-3.8-flash-tiered', label: 'Gemini 3.8 Flash' },
   1401: { slug: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5 (Medium)' },
   1402: { slug: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' },
+  1403: { slug: 'claude-sonnet-5-5-low', label: 'Claude Sonnet 5.5 (Low)' },
   1404: { slug: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' },
   1405: { slug: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)' },
   1417: { slug: 'gemini-4-argon', label: 'Gemini 4 Argon (High)' },
   1418: { slug: 'gemini-4-argon', label: 'Gemini 4 Argon (Medium)' },
   1419: { slug: 'gemini-4-argon', label: 'Gemini 4 Argon (Low)' },
+  1427: { slug: 'gemini-4-carbon', label: 'Gemini 4 Carbon (High)' },
   1437: { slug: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Medium)' },
   1438: { slug: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Low)' },
   1525: { slug: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (High)' },
@@ -103,6 +118,9 @@ export const TA_ENUM_ID_INFO = Object.freeze({
   1532: { slug: 'gemini-4-neon', label: 'Gemini 4 Neon (High)' },
   1533: { slug: 'gemini-4-neon', label: 'Gemini 4 Neon (Medium)' },
   1535: { slug: 'gemini-4-neon', label: 'Gemini 4 Neon (XHigh)' },
+  1537: { slug: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)' },
+  1556: { slug: 'gemini-4-helium', label: 'Gemini Helium (High)' },
+  1557: { slug: 'gemini-4-helium', label: 'Gemini Helium (Medium)' },
   1667: { slug: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)' },
   1669: { slug: 'gemini-flash-worker-agy', label: 'Gemini 4 Hydrogen (Orchestrator)' }
 });
@@ -339,11 +357,15 @@ const taFieldToStr = (f) => (f?.buf ? textDecoder.decode(f.buf) : '');
 // Offline Reference API Cost Estimation + Optional user/config.json Override
 // ============================================================================
 
+export function taCanonicalizeGemini4ElementName(str) {
+  return String(str || '').replace(/\bGemini\s+(Carbon|Neon|Hydrogen|Argon)\b/gi, (_, elem) => `Gemini 4 ${elem}`);
+}
+
 export function taParseUserPricingEntries(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
   const out = [];
   for (const [k, v] of Object.entries(raw)) {
-    const keyNorm = String(k || '').trim().toLowerCase();
+    const keyNorm = taCanonicalizeGemini4ElementName(String(k || '').trim()).toLowerCase();
     if (!keyNorm || !v) continue;
     const inR = Number(Array.isArray(v) ? v[0] : v.in ?? v.input);
     const cacheR = Number(Array.isArray(v) ? v[1] : v.cache ?? v.cacheRead);
@@ -367,7 +389,7 @@ export function taParseUserPricingEntries(raw) {
 export function taResolveModelPricing(modelName, poolName, userPricingEntries = []) {
   const mRaw = String(modelName || '').trim();
   const pRaw = String(poolName || '').trim();
-  const s = mRaw.toLowerCase();
+  const s = taCanonicalizeGemini4ElementName(mRaw).toLowerCase();
 
   if (Array.isArray(userPricingEntries) && userPricingEntries.length > 0) {
     for (const entry of userPricingEntries) {
@@ -403,7 +425,7 @@ export function taResolveModelPricing(modelName, poolName, userPricingEntries = 
   }
   // Gemini 4 published standard rates (USD per 1M tokens, effective 2026-12-01).
   const orchestrated = s.includes('orchestrator');
-  if (s.includes('hydrogen')) {
+  if (s.includes('hydrogen') || s.includes('helium')) {
     return { in: 1.5, cache: 0.075, out: 7.5, approx: orchestrated };
   }
   if (s.includes('carbon') || s.includes('argon')) {
@@ -672,7 +694,7 @@ export function taClassifyModelPool({ label = '', slug = '', modelEnum = '', use
 
 export function taNormalizeModelLabel({ label = '', slug = '', modelEnum = '', enumId = 0 } = {}) {
   const trimmedLabel = String(label || '').trim();
-  if (trimmedLabel) return trimmedLabel;
+  if (trimmedLabel) return taCanonicalizeGemini4ElementName(trimmedLabel);
   const trimmedSlug = String(slug || '').trim();
   if (trimmedSlug) return TA_SLUG_LABELS[trimmedSlug] || trimmedSlug;
   if (modelEnum) return String(modelEnum).trim();
@@ -686,7 +708,7 @@ export function taNormalizeModelLabel({ label = '', slug = '', modelEnum = '', e
 export function taFormatOrchestratorModelLabel(label) {
   const trimmed = String(label || '').trim();
   if (!trimmed || /orchestrator/i.test(trimmed)) return trimmed;
-  let core = trimmed.replace(/^Gemini\s+4\s+/i, '');
+  let core = trimmed.replace(/^Gemini\s+(?:4\s+|(?=(?:Carbon|Neon|Hydrogen|Argon|Helium)\b))/i, '');
   const parenMatch = core.match(/^(.+?)\s*\(([^()]+)\)$/);
   if (parenMatch) core = `${parenMatch[1].trim()} · ${parenMatch[2].trim()}`;
   return `Orchestrator (${core})`;

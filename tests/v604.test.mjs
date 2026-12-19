@@ -140,7 +140,7 @@ test('v604 runtime: native context menu IPC translator preserves overrides and u
   </body></html>`);
 
   const bootPayload = {
-    version: '20261218-v6.3.17-eric.1',
+    version: '20261219-v6.3.19-eric.1',
     platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',

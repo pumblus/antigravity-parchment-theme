@@ -33,10 +33,10 @@ function sliceBetween(src, startMarker, endMarker) {
   return src.slice(s, e);
 }
 
-test('v6317 static audit: removed subsystems stay absent and versions bump to 6.3.17-eric.1', () => {
-  assert.ok(installSrc.includes("const PATCH_VERSION = '6.3.17-eric.1';"));
-  assert.ok(daemonSrc.includes("const BASE_VERSION = '20261218-v6.3.17-eric.1';"));
-  assert.ok(runtimeSrc.includes("const PATCH_VERSION = boot.version || '20261218-v6.3.17-eric.1';"));
+test('v6317 static audit: removed subsystems stay absent and versions bump to 6.3.19-eric.1', () => {
+  assert.ok(installSrc.includes("const PATCH_VERSION = '6.3.19-eric.1';"));
+  assert.ok(daemonSrc.includes("const BASE_VERSION = '20261219-v6.3.19-eric.1';"));
+  assert.ok(runtimeSrc.includes("const PATCH_VERSION = boot.version || '20261219-v6.3.19-eric.1';"));
 
   for (const forbidden of [
     'getAmarkPluginBundleState',
@@ -306,7 +306,7 @@ test('v6317 runtime real Chrome DOM: cleanupLegacyDom scrubs stale v6.3.16 artif
   await page.goto('http://fixture.invalid/');
 
   const bootPayload = {
-    version: '20261218-v6.3.17-eric.1',
+    version: '20261219-v6.3.19-eric.1',
     platform: 'darwin',
     enabled: true,
     preset: 'high-contrast',

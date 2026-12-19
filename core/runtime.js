@@ -106,7 +106,7 @@
     }
   }
 
-  const PATCH_VERSION = boot.version || '20261218-v6.3.17-eric.1';
+  const PATCH_VERSION = boot.version || '20261219-v6.3.19-eric.1';
   const DETECTED_OS = 'darwin';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
@@ -224,6 +224,36 @@
     '[data-testid="computer-app-policy-message"]',
     '[data-testid="sidebar-agent-row-summary"]',
     '[data-testid="sidebar-agent-row-provisioning-status"]',
+    '[data-testid="sidebar-agent-row-trailing"]',
+    '[data-testid="sidebar-wsl-label"]',
+    '[data-testid="sidebar-agent-hover-card-title"]',
+    '[data-testid="credential-scope-display"]',
+    '[data-testid="computer-app-policy-path"]',
+    '[data-testid="computer-app-policy-signer"]',
+    '[data-testid="configure-branches-folder-label"]',
+    '[data-testid="custom-mcp-server-name"]',
+    '[data-testid="custom-mcp-server-url"]',
+    '[data-testid="custom-mcp-server-url-readonly"]',
+    '[data-testid="custom-mcp-server-client-id"]',
+    '[data-testid="custom-mcp-server-client-secret"]',
+    '[data-testid="permission-upload-file-label"]',
+    '[data-testid="permission-upload-file-path"]',
+    '[data-testid="permission-upload-file-stem"]',
+    '[data-testid="permission-upload-file-tail"]',
+    '[data-testid="rc-pairing-code"]',
+    '[data-testid^="rc-device-row-"]',
+    '[data-testid="chat-composer-context-folder"]',
+    '[data-testid="chat-composer-zipping-folder"]',
+    '[data-testid="declared-permissions-arg-folder"]',
+    '[data-testid="coordinator-settings-name"]',
+    '[data-testid="mobile-plugin-view-title"]',
+    '[data-testid="new-sidecar-name"]',
+    '[data-testid="new-sidecar-project"]',
+    '[data-testid="custom-view-pane-title"]',
+    '[data-testid="plugin-view-title-bar-title"]',
+    '[data-testid="voice-picker-name"]',
+    '[data-testid="voice-settings-name"]',
+    '[data-testid="bottom-terminal-panel-title"]',
     '[data-testid="conversation-hover-card-machine-name"]',
     '[data-testid="mobile-deployment-name"]',
     '[data-testid="breadcrumb-collapsible-label"]',
@@ -298,7 +328,6 @@
     '[data-testid^="conversation-group-"]',
     '[data-testid^="conversation-project-"]',
     '[data-testid^="sidebar-agent-row-"] span.truncate',
-    '[data-testid="sidebar-agent-hover-card-title"]',
     '[data-testid="coordinator-hover-card-title"]',
     '[data-testid="coordinator-card-title"]',
     '[data-testid="coordinator-card-latest-line"]',
@@ -807,6 +836,13 @@
     window.__ag_is_pane_animating = false;
     document.documentElement.removeAttribute('data-ag-lang');
     document.documentElement.removeAttribute('data-ag-os');
+    document.documentElement.removeAttribute('data-ag-contrast');
+    window.__ag_host_plugin_theme_cache_present = false;
+    window.__ag_official_plugin_theme_active = false;
+    window.__ag_theme_colors_yielded = false;
+    try {
+      document.querySelectorAll('style[data-ag-plugin-style]').forEach((el) => el.remove());
+    } catch (e) {}
     const restoreNativeSurfaces = () => {
       syncCurtainSurfaceColor(true);
       if (IS_SWARM_PLUGIN_FRAME) {
@@ -869,9 +905,9 @@
   const PDF_CONTAINER_BOUNDARY_SEL =
     '[data-side-panel-body], [data-main-content-body], [data-pane-id], [data-tiling-pane], [data-split-root], .agy-inset-shell, .agy-sheet, [role="dialog"], .settings-modal-container, header, nav, aside, main';
   const PDF_NON_PREVIEW_GUARD_SEL =
-    '[id="antigravity.agentSidePanelInputBox"], [data-testid="agent-input-box"], [data-testid="conversation-view"], [data-testid="conversation-list-sidebar"], [data-testid="settings-button"], [data-side-panel-strip], [role="dialog"], .settings-modal-container, [data-testid="side-question-tab-conversation"], [data-testid="subagent-tab-conversation"], [data-testid="home-greeting"], .agy-home';
+    '[id="antigravity.agentSidePanelInputBox"], [data-testid="agent-input-box"], [data-testid="conversation-view"], [data-testid="conversation-list-sidebar"], [data-testid="settings-button"], [data-side-panel-strip], [role="dialog"], .settings-modal-container, [data-testid="side-question-tab-conversation"], [data-testid="subagent-tab-conversation"], [data-testid="home-greeting"], .agy-home, [data-testid="holiday-snow-overlay"]';
   const PDF_IGNORE_CANVAS_ANCESTOR_SEL =
-    '[data-testid="conversation-view"], [data-testid="conversation-list-sidebar"], [role="dialog"], .settings-modal-container, .xterm, .monaco-editor, .monaco-diff-editor';
+    '[data-testid="conversation-view"], [data-testid="conversation-list-sidebar"], [role="dialog"], .settings-modal-container, .xterm, .monaco-editor, .monaco-diff-editor, [data-testid="holiday-snow-overlay"]';
 
   let staticPdfCache = typeof WeakMap === 'function' ? new WeakMap() : null;
   let staticCheckedSet = typeof WeakSet === 'function' ? new WeakSet() : null;
@@ -1208,6 +1244,7 @@
   }
   const darkSplitIdx = FULL_THEME_CSS.indexOf(DARK_RULES_SPLIT_MARKER);
   const THEME_ONLY_CSS = (darkSplitIdx >= 0 ? FULL_THEME_CSS.slice(0, darkSplitIdx) : FULL_THEME_CSS).trim();
+  const THEME_EDITORIAL_ONLY_CSS = THEME_ONLY_CSS.replace(RE_THEME_COLORS_LIGHT, '').trim();
   const THEME_DARK_ONLY_CSS =
     THEME_COLORS_ENABLED && darkSplitIdx >= 0 ? FULL_THEME_CSS.slice(darkSplitIdx).trim() : '';
 
@@ -1638,7 +1675,10 @@
         : document.documentElement.getAttribute('data-ag-theme-mode') === 'dark' ||
           document.documentElement.classList.contains('dark') ||
           Boolean(document.body && (document.body.classList.contains('dark') || document.body.classList.contains('theme-dark')));
-    setStyleSheetDisabledState(document.getElementById('ag-custom-fonts-dark'), !THEME_COLORS_ENABLED || !isDarkNow);
+    setStyleSheetDisabledState(
+      document.getElementById('ag-custom-fonts-dark'),
+      !THEME_COLORS_ENABLED || window.__ag_theme_colors_yielded === true || !isDarkNow
+    );
   }
 
   const MANAGED_TAIL_STYLE_IDS = [
@@ -1659,7 +1699,8 @@
     let needsMove = base.parentNode !== h;
     if (!needsMove) {
       for (let sib = base.nextElementSibling; sib; sib = sib.nextElementSibling) {
-        if (!MANAGED_STYLE_ID_SET.has(sib.id) && (sib.tagName === 'LINK' || sib.tagName === 'STYLE')) {
+        const isManagedPluginStyle = !!(sib.hasAttribute && sib.hasAttribute('data-ag-plugin-style'));
+        if (!MANAGED_STYLE_ID_SET.has(sib.id) && !isManagedPluginStyle && (sib.tagName === 'LINK' || sib.tagName === 'STYLE')) {
           needsMove = true;
           break;
         }
@@ -1667,14 +1708,29 @@
     }
     if (needsMove) {
       const settingsWasDisabled = document.getElementById('ag-ui-widgets-settings')?.disabled ?? true;
+      const userVarsWasDisabled = document.getElementById('ag-user-theme-vars')?.disabled ?? false;
+      const pluginStyleStates = [];
+      try {
+        const pluginStyles = h.querySelectorAll('style[data-ag-plugin-style]');
+        for (let i = 0; i < pluginStyles.length; i++) {
+          pluginStyleStates.push([pluginStyles[i], pluginStyles[i].disabled]);
+        }
+      } catch (e) {}
       // 切勿移动常驻的 #ag-font-faces，防止重建 CSSFontFace 实例
       for (const id of MANAGED_TAIL_STYLE_IDS) {
         const el = document.getElementById(id);
         if (el) h.appendChild(el);
       }
+      for (let i = 0; i < pluginStyleStates.length; i++) {
+        h.appendChild(pluginStyleStates[i][0]);
+      }
       // 节点移动会触发 Chromium 重建 CSSStyleSheet 实例并重置 disabled=false，立即回锁各分表状态
       syncDarkStyleSheetEnabled();
       setStyleSheetDisabledState(document.getElementById('ag-ui-widgets-settings'), settingsWasDisabled);
+      setStyleSheetDisabledState(document.getElementById('ag-user-theme-vars'), userVarsWasDisabled);
+      for (let i = 0; i < pluginStyleStates.length; i++) {
+        setStyleSheetDisabledState(pluginStyleStates[i][0], pluginStyleStates[i][1]);
+      }
     }
   }
   ensureStylesAtEndOfHead();
@@ -1825,6 +1881,130 @@
   const darkColorSchemeMql =
     typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
+  const NATIVE_STORAGE_MIRROR_KEYS = new Set([
+    'jetski.contrast',
+    'jetski.pluginThemePresetCache.v1',
+    'theme-preset-light',
+    'theme-preset-dark',
+    'theme-mode',
+    'jetski.typeface'
+  ]);
+
+  function getNativeStorageMirror() {
+    if (!window.__ag_native_storage_mirror || typeof window.__ag_native_storage_mirror !== 'object') {
+      window.__ag_native_storage_mirror = Object.create(null);
+    }
+    return window.__ag_native_storage_mirror;
+  }
+
+  function readHostStorageItem(key) {
+    try {
+      const mirror = window.__ag_native_storage_mirror;
+      if (mirror && Object.prototype.hasOwnProperty.call(mirror, key)) {
+        const mv = mirror[key];
+        if (typeof mv === 'string') return mv;
+        if (mv != null) return String(mv);
+      }
+    } catch (e) {}
+    try {
+      return Storage.prototype.getItem.call(localStorage, key);
+    } catch (e) {}
+    return null;
+  }
+
+  function readHostContrastLevel() {
+    try {
+      const raw = readHostStorageItem('jetski.contrast');
+      if (raw === '2' || raw === '"2"' || raw === 'strong') return 2;
+      if (document.body && document.body.getAttribute('data-agy-contrast') === 'strong') return 2;
+      if (document.documentElement && document.documentElement.getAttribute('data-agy-contrast') === 'strong') return 2;
+    } catch (e) {}
+    return 1;
+  }
+
+  function matchOurOfficialPluginThemeEntry(entry) {
+    if (!entry) return false;
+    if (typeof entry === 'string') {
+      const s = entry.trim().toLowerCase();
+      return (
+        s === 'parchment-light' ||
+        s === 'parchment-dark' ||
+        s === 'anthropic parchment' ||
+        s === 'anthropic slate'
+      );
+    }
+    if (typeof entry !== 'object') return false;
+    const pluginId = String(entry.pluginId || entry.plugin || '').trim().toLowerCase();
+    if (pluginId === 'antigravity-parchment-theme') return true;
+    const candidates = [entry.id, entry.themeId, entry.presetId, entry.name, entry.label];
+    for (let i = 0; i < candidates.length; i++) {
+      const val = String(candidates[i] || '').trim().toLowerCase();
+      if (
+        val === 'parchment-light' ||
+        val === 'parchment-dark' ||
+        val === 'anthropic parchment' ||
+        val === 'anthropic slate' ||
+        val.includes('antigravity-parchment-theme')
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function inspectOfficialPluginThemeCache(isDark) {
+    if (IS_SWARM_PLUGIN_FRAME) return { cachePresent: false, activeForMode: false };
+    try {
+      const cacheRaw = readHostStorageItem('jetski.pluginThemePresetCache.v1');
+      if (!cacheRaw) return { cachePresent: false, activeForMode: false };
+      const parsed = JSON.parse(cacheRaw);
+      if (!parsed || typeof parsed !== 'object') return { cachePresent: false, activeForMode: false };
+      const hasSlot = (slot) =>
+        Boolean(slot && (typeof slot === 'string' ? slot.trim() : typeof slot === 'object' && Object.keys(slot).length > 0));
+      const cachePresent = hasSlot(parsed.light) || hasSlot(parsed.dark);
+      const slot = parsed[isDark ? 'dark' : 'light'];
+      return {
+        cachePresent,
+        activeForMode: Boolean(slot && matchOurOfficialPluginThemeEntry(slot))
+      };
+    } catch (e) {
+      return { cachePresent: false, activeForMode: false };
+    }
+  }
+
+  function syncOfficialPluginThemeYield(isDark) {
+    const htmlEl = document.documentElement;
+    if (!IS_SWARM_PLUGIN_FRAME && htmlEl) {
+      const contrast = readHostContrastLevel();
+      if (contrast === 2) {
+        if (htmlEl.getAttribute('data-ag-contrast') !== 'strong') {
+          htmlEl.setAttribute('data-ag-contrast', 'strong');
+        }
+      } else if (htmlEl.hasAttribute('data-ag-contrast')) {
+        htmlEl.removeAttribute('data-ag-contrast');
+      }
+    }
+    const { cachePresent, activeForMode } = inspectOfficialPluginThemeCache(isDark);
+    const shouldYieldColors = Boolean(THEME_COLORS_ENABLED && activeForMode);
+    const prevYielded = window.__ag_theme_colors_yielded === true;
+    window.__ag_host_plugin_theme_cache_present = cachePresent;
+    window.__ag_official_plugin_theme_active = activeForMode;
+    window.__ag_theme_colors_yielded = shouldYieldColors;
+    if (shouldYieldColors) {
+      if (EDITORIAL_CSS_ENABLED && THEME_EDITORIAL_ONLY_CSS) {
+        mountOrUpdateStyleTag('ag-custom-fonts', THEME_EDITORIAL_ONLY_CSS, false);
+      } else {
+        mountOrUpdateStyleTag('ag-custom-fonts', '', false);
+      }
+      setStyleSheetDisabledState(document.getElementById('ag-custom-fonts-dark'), true);
+      setStyleSheetDisabledState(document.getElementById('ag-user-theme-vars'), true);
+    } else if (prevYielded) {
+      mountOrUpdateStyleTag('ag-custom-fonts', ANY_THEME_CSS_ENABLED ? THEME_ONLY_CSS : '', false);
+      setStyleSheetDisabledState(document.getElementById('ag-user-theme-vars'), false);
+    }
+    return shouldYieldColors;
+  }
+
   function syncChuanbanPreset() {
     try {
       const storedLight = Storage.prototype.getItem.call(localStorage, 'theme-preset-light');
@@ -1910,7 +2090,7 @@
         );
         let storedThemeMode = null;
         try {
-          storedThemeMode = Storage.prototype.getItem.call(localStorage, 'theme-mode');
+          storedThemeMode = readHostStorageItem('theme-mode');
         } catch (e) {}
         const hasColorSchemeDark = !!(htmlEl && htmlEl.style.colorScheme === 'dark');
         const hasColorSchemeLight = !!(htmlEl && htmlEl.style.colorScheme === 'light');
@@ -1944,6 +2124,7 @@
       if (prevMode !== targetMode || prevPreset !== targetPreset) {
         document.documentElement.setAttribute('data-ag-theme-mode', targetMode);
       }
+      const colorsYielded = syncOfficialPluginThemeYield(isDark);
       if (typeof syncDarkStyleSheetEnabled === 'function') {
         syncDarkStyleSheetEnabled(isDark);
       }
@@ -1958,7 +2139,7 @@
           document.documentElement.style.setProperty('--ag-swarm-theme-rev', String(nextRev));
         }
       }
-      if (themeActive) {
+      if (themeActive && !colorsYielded) {
         const bodyStateFlag = bodyEl ? (bodyEl.hasAttribute('data-agy-theme') ? 2 : 1) : 0;
         const surfaceSyncKey = `${targetMode}|${targetPreset}|${bodyStateFlag}|${window.__ag_style_rev || 0}`;
         if (window.__ag_last_surface_sync_key !== surfaceSyncKey) {
@@ -1972,6 +2153,83 @@
   }
 
   window.__ag_sync_preset_fn = syncChuanbanPreset;
+  // 2.41.3+ / 2.42.0 宿主将 jetski.contrast / pluginThemePresetCache 等 6 键迁入 Electron IPC window.nativeStorage
+  if (!IS_SWARM_PLUGIN_FRAME) {
+    try {
+      const ns = window.nativeStorage;
+      if (ns && typeof ns.getItems === 'function') {
+        let storageMirrorDisposed = false;
+        let storageSyncTimer = null;
+        const mirror = getNativeStorageMirror();
+
+        const scheduleStoragePresetSync = () => {
+          if (storageMirrorDisposed || storageSyncTimer) return;
+          storageSyncTimer = setTimeout(() => {
+            storageSyncTimer = null;
+            if (storageMirrorDisposed) return;
+            try {
+              syncChuanbanPreset();
+            } catch (e) {}
+          }, 0);
+        };
+
+        const applyNativeStorageBatch = (entries) => {
+          if (!entries || typeof entries !== 'object') return false;
+          let changed = false;
+          for (const key of NATIVE_STORAGE_MIRROR_KEYS) {
+            if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+            const raw = entries[key];
+            if (raw === null || raw === undefined) {
+              if (Object.prototype.hasOwnProperty.call(mirror, key)) {
+                delete mirror[key];
+                changed = true;
+              }
+            } else {
+              const nextStr = typeof raw === 'string' ? raw : String(raw);
+              if (mirror[key] !== nextStr) {
+                mirror[key] = nextStr;
+                changed = true;
+              }
+            }
+          }
+          return changed;
+        };
+
+        Promise.resolve(ns.getItems())
+          .then((items) => {
+            if (storageMirrorDisposed) return;
+            if (applyNativeStorageBatch(items)) {
+              scheduleStoragePresetSync();
+            }
+          })
+          .catch(() => {});
+
+        let unsubNativeStorage = null;
+        if (typeof ns.onChanged === 'function') {
+          unsubNativeStorage = ns.onChanged((changes) => {
+            if (storageMirrorDisposed) return;
+            if (applyNativeStorageBatch(changes)) {
+              scheduleStoragePresetSync();
+            }
+          });
+        }
+
+        window.__ag_cleanup_fns.push(() => {
+          storageMirrorDisposed = true;
+          if (storageSyncTimer) {
+            clearTimeout(storageSyncTimer);
+            storageSyncTimer = null;
+          }
+          if (typeof unsubNativeStorage === 'function') {
+            try {
+              unsubNativeStorage();
+            } catch (e) {}
+            unsubNativeStorage = null;
+          }
+        });
+      }
+    } catch (e) {}
+  }
   window.__ag_set_host_theme_mode = (mode) => {
     if (!IS_SWARM_PLUGIN_FRAME || (mode !== null && mode !== 'dark' && mode !== 'light')) return;
     window.__ag_host_theme_mode = mode;
@@ -3972,10 +4230,103 @@
       'CANVAS'
     ]);
 
+    const BUILTIN_SETTINGS_NAV_TESTIDS = new Set([
+      'settings-nav-item-Account',
+      'settings-nav-item-Permissions',
+      'settings-nav-item-DoNotUseOneMoment',
+      'settings-nav-item-General',
+      'settings-nav-item-Appearance',
+      'settings-nav-item-Browser',
+      'settings-nav-item-Notifications',
+      'settings-nav-item-Provide Feedback',
+      'settings-nav-item-Customizations',
+      'settings-nav-item-Models',
+      'settings-nav-item-models',
+      'settings-nav-item-App',
+      'settings-nav-item-Project General',
+      'settings-nav-item-Project Folders',
+      'settings-nav-item-Project Agent',
+      'settings-nav-item-Workspace General',
+      'settings-nav-item-Workspace Folders',
+      'settings-nav-item-Workspace Agent',
+      'settings-nav-item-Shortcuts',
+      'settings-nav-item-Jetski Chat',
+      'settings-nav-item-Developer',
+      'settings-nav-item-Projects',
+      'settings-nav-item-Agents',
+      'settings-nav-item-Environments',
+      'settings-nav-item-Running',
+      'settings-nav-item-Credentials',
+      'settings-nav-item-AgentAccess',
+      'settings-nav-item-Voice',
+      'settings-nav-item-Import',
+      'settings-nav-item-Conversations',
+      'settings-nav-item-CLI Project'
+    ]);
+    const USER_WORKSPACE_SECTION_HEADINGS = new Set([
+      'Workspaces',
+      '工作区',
+      'Projects',
+      '项目管理'
+    ]);
+    const BUILTIN_SETTINGS_SECTION_HEADINGS = new Set([
+      'Preferences',
+      '偏好设置',
+      'Agent',
+      '智能体',
+      'System',
+      '系统',
+      'Not in Project',
+      '未关联项目',
+      'Settings',
+      '系统设置',
+      '设置'
+    ]);
+
+    function isUserSettingsWorkspaceNav(el) {
+      if (!el || typeof el.closest !== 'function') return false;
+      const navBtn = el.closest('[data-testid^="settings-nav-item-"]');
+      if (!navBtn) return false;
+      // 1. 优先按 2.42.0 真实 DOM 分组头判定（宽侧栏 h2 与窄抽屉同级分组头），保护同名用户项目并放行未来新增内置设置页
+      const itemWrap = navBtn.parentElement;
+      const groupList =
+        itemWrap && itemWrap !== navBtn && !itemWrap.hasAttribute('data-testid') ? itemWrap.parentElement : itemWrap;
+      if (groupList && groupList.previousElementSibling) {
+        const h2 =
+          groupList.previousElementSibling.tagName === 'H2'
+            ? groupList.previousElementSibling
+            : typeof groupList.previousElementSibling.querySelector === 'function'
+              ? groupList.previousElementSibling.querySelector('h2')
+              : null;
+        if (h2) {
+          const secText = String(h2.textContent || '').trim();
+          if (USER_WORKSPACE_SECTION_HEADINGS.has(secText)) return true;
+          if (BUILTIN_SETTINGS_SECTION_HEADINGS.has(secText)) return false;
+        }
+      }
+      let prev = navBtn.previousElementSibling;
+      let hop = 0;
+      while (prev && hop < 24) {
+        hop++;
+        const prevTid = prev.getAttribute && prev.getAttribute('data-testid');
+        if (!prevTid || !prevTid.startsWith('settings-nav-item-')) {
+          const hdrText = String(prev.textContent || '').trim();
+          if (USER_WORKSPACE_SECTION_HEADINGS.has(hdrText)) return true;
+          if (BUILTIN_SETTINGS_SECTION_HEADINGS.has(hdrText)) return false;
+          break;
+        }
+        prev = prev.previousElementSibling;
+      }
+      // 2. 无分组头时回退内置 testid 白名单集合
+      const tid = navBtn.getAttribute('data-testid');
+      return Boolean(tid && !BUILTIN_SETTINGS_NAV_TESTIDS.has(tid));
+    }
+
     function isExcludedElement(el, batchSafeSet) {
       if (!el || el.nodeType !== 1) return true;
       if (FAST_EXCL_TAGS.has(el.tagName)) return true;
       if (isPdfSubtree(el)) return true;
+      if (isUserSettingsWorkspaceNav(el)) return true;
       if (immutableTextExclCache.get(el) === true) return true;
       if (batchSafeSet && batchSafeSet.has(el)) return false;
       const excludedAncestor = el.closest(EXCLUDE_SELECTOR);
@@ -4010,6 +4361,7 @@
     function canTranslateElementAttrs(el, batchSafeSet) {
       if (!el || el.nodeType !== 1) return false;
       if (isPdfSubtree(el)) return false;
+      if (isUserSettingsWorkspaceNav(el)) return false;
       if (isMarkdownChromeAttrTarget(el)) return true;
       if (isFormAttrTarget(el)) {
         if (immutableContainerExclCache.get(el) === true) return false;
@@ -4177,6 +4529,22 @@
       const userOverrideHit = typeof lookupUserOverride === 'function' ? lookupUserOverride(trimmed) : null;
       if (typeof userOverrideHit === 'string') {
         return raw === trimmed ? userOverrideHit : raw.replace(trimmed, () => userOverrideHit);
+      }
+
+      // 2.42.0 设置侧栏分组标题与顶层 Voice 导航/主标题消歧
+      if (contextEl && typeof contextEl.closest === 'function') {
+        if (contextEl.tagName === 'H2' && contextEl.closest('[data-testid="settings-sidebar"]')) {
+          if (trimmed === 'System') return raw.replace(trimmed, '系统');
+          if (trimmed === 'Preferences') return raw.replace(trimmed, '偏好设置');
+          if (trimmed === 'Agent') return raw;
+        }
+        if (
+          trimmed === 'Voice' &&
+          (contextEl.closest('[data-testid="settings-nav-item-Voice"], [data-testid="settings-search-results"]') ||
+            (contextEl.tagName === 'H1' && contextEl.closest('[role="dialog"], .settings-modal-container')))
+        ) {
+          return raw.replace(trimmed, '语音设置');
+        }
       }
 
       // 0. 2.36.0 浮动输入框评论/附件徽章量词前缀 & 2.37.0 语音错误提示拆分子节点（严格容器作用域）
@@ -6019,6 +6387,14 @@
       acceptNode(node) {
         if (node.nodeType === 1) {
           if (isPdfSubtree(node)) return NodeFilter.FILTER_REJECT;
+          if (
+            node.tagName === 'BUTTON' &&
+            node.hasAttribute &&
+            node.hasAttribute('data-testid') &&
+            isUserSettingsWorkspaceNav(node)
+          ) {
+            return NodeFilter.FILTER_REJECT;
+          }
           if (node.matches && node.matches(EXCLUDE_SELECTOR)) {
             if (node.isConnected && node.matches(TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
               immutableTextExclCache.set(node, true);
@@ -6944,6 +7320,8 @@
   // ============================================================================
   // 5. 开放用户自定义前端脚本钩子 (user/custom.js，沙箱异常隔离，同时提供 ctx 与 boot)
   // ============================================================================
+  const injectedPluginStyleCleanupIds = new Set();
+
   window.__AG_PATCH_CTX__ = {
     version: PATCH_VERSION,
     preset: DEFAULT_PRESET,
@@ -6958,6 +7336,42 @@
     },
     syncPreset: syncChuanbanPreset,
     ensureMetricsPill,
+    injectStyle(id, cssText, options = {}) {
+      const rawKey = String(id || 'default').trim() || 'default';
+      const safeId = 'ag-plugin-style-' + rawKey.replace(/[^a-zA-Z0-9_-]/g, '-');
+      const persistInNative = options == null || options.persistInNative !== false;
+      const autoCleanup = options == null || options.autoCleanup !== false;
+      const nextText = String(cssText ?? '');
+      let el = document.getElementById(safeId);
+      if (!el || el.tagName !== 'STYLE') {
+        if (el) {
+          try {
+            el.remove();
+          } catch (e) {}
+        }
+        el = document.createElement('style');
+        el.id = safeId;
+      }
+      el.setAttribute('data-ag-plugin-style', rawKey);
+      el.setAttribute('data-ag-persist-native', persistInNative ? '1' : '0');
+      if (el.textContent !== nextText) {
+        el.textContent = nextText;
+      }
+      const head = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
+      if (head && el.parentNode !== head) {
+        head.appendChild(el);
+      }
+      setStyleSheetDisabledState(el, persistInNative ? false : !ANY_THEME_CSS_ENABLED);
+      if (autoCleanup && !injectedPluginStyleCleanupIds.has(safeId)) {
+        injectedPluginStyleCleanupIds.add(safeId);
+        window.__ag_cleanup_fns.push(() => {
+          try {
+            document.getElementById(safeId)?.remove();
+          } catch (e) {}
+        });
+      }
+      return el;
+    },
     onCleanup(fn) {
       if (typeof fn === 'function') {
         window.__ag_cleanup_fns.push(fn);

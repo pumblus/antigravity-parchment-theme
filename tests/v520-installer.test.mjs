@@ -127,7 +127,7 @@ test('v520 default global install registers AGY Sidecar and rejects removed --le
 test('v520 keeps macOS-only fork packaging and version', () => {
   assert.doesNotMatch(source, /win32|powershell|schtasks|WScript\.Shell|systemd|fc-cache/i);
   assert.doesNotMatch(source, /hasFlag\(['"]--sync-user/);
-  assert.match(source, /const PATCH_VERSION = '6\.3\.17-eric\.1';/);
+  assert.match(source, /const PATCH_VERSION = '6\.3\.19-eric\.1';/);
   assert.match(source, /https:\/\/github.com\/pumblus\/antigravity-parchment-theme/);
   assert.match(source, /https:\/\/github\.com\/Anarcadia\/chuanban-antigravity-theme-patch/);
   const pack = source.slice(source.indexOf('function buildDistZip'), source.indexOf('function verifyCoreIntegrity'));

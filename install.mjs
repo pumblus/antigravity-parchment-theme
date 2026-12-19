@@ -40,7 +40,7 @@ const UPSTREAM_REPO_URL = 'https://github.com/Anarcadia/chuanban-antigravity-the
 const GITHUB_REPO_URL = 'https://github.com/pumblus/antigravity-parchment-theme';
 const OFFICIAL_LATEST_JSON_URL = `${GITHUB_REPO_URL}/releases/latest/download/latest.json`;
 const MANIFEST_NAME = 'antigravity-parchment-theme';
-const PATCH_VERSION = '6.3.17-eric.1';
+const PATCH_VERSION = '6.3.19-eric.1';
 const MIN_ANTIGRAVITY_VERSION = '2.34.0';
 const ALLOWED_MANIFEST_NAMES = new Set([MANIFEST_NAME, 'chuanban-antigravity-theme-patch']);
 const DETERMINISTIC_ZIP_MTIME = new Date('2026-01-01T00:00:00Z');
@@ -506,7 +506,8 @@ async function detectEnvironment(channel = 'auto') {
   const chosen = selected.map(ch => channels[ch]);
   const chInfo = chosen.find(info => info.livePort) || chosen.find(info => info.portFileExists) || chosen[0];
   let appVersion = null;
-  const envLsVer = String(process.env.ANTIGRAVITY_LS_VERSION || '').match(/(\d+\.\d+\.\d+)/);
+  const rawEnvLsVer = String(process.env.ANTIGRAVITY_LS_VERSION || '').trim();
+  const envLsVer = /^cli-/i.test(rawEnvLsVer) ? null : rawEnvLsVer.match(/(\d+\.\d+\.\d+)/);
   if (envLsVer) {
     appVersion = envLsVer[1];
   } else if (process.platform === 'darwin') {
@@ -672,7 +673,11 @@ async function inspectLiveWindow(portFileOrEnv, fallbackPort = 9222) {
                   i18nObserverActive: Boolean(window.__ag_i18n_observer),
                   protoSafe: window.__ag_i18n_dict ? Object.getPrototypeOf(window.__ag_i18n_dict) === null : false,
                   ctxPopoverExtReady: window.__ag_ctx_popover_ext_ready === true,
-                  nativePerfMounted: nativePerfSections.length > 0
+                  nativePerfMounted: nativePerfSections.length > 0,
+                  hostPluginThemeCachePresent: window.__ag_host_plugin_theme_cache_present === true,
+                  officialPluginThemeActive: window.__ag_official_plugin_theme_active === true,
+                  themeColorsYielded: window.__ag_theme_colors_yielded === true,
+                  contrast: document.documentElement ? document.documentElement.getAttribute('data-ag-contrast') : null
                 };
               })()`,
               returnByValue: true
@@ -970,7 +975,7 @@ async function runDoctor() {
       cdpStatus: env.cdpStatus,
       cdpGuidance: env.cdpGuidance
     },
-    hosting: inspectHostingState(targetDir),
+    hosting: inspectHostingState(targetDir, os.homedir(), live, themeExpected),
     i18n: buildDoctorI18nSection(targetDir, integrity, live, isCustomSandboxTarget),
     coreIntegrity: {
       targetDir,
@@ -1413,7 +1418,63 @@ function unregisterSidecarPlugin(home = os.homedir()) {
   return { removed, pluginDir: paths.pluginDir };
 }
 
-function inspectHostingState(targetDir, home = os.homedir()) {
+function buildThemeDeliveryDiagnostic(themesState, live = null, themeExpected = true) {
+  if (!themesState || !themesState.ready) {
+    return {
+      status: 'not_installed',
+      hostFeatureGateOpen: null,
+      activeChannel: null,
+      note: '官方主题插件资产尚未部署到宿主插件目录，请运行 node install.mjs install。'
+    };
+  }
+  if (!live || !live.reachable || !live.state) {
+    return {
+      status: 'staged_window_offline',
+      hostFeatureGateOpen: null,
+      activeChannel: null,
+      note: '官方主题资产（parchment-light / parchment-dark）已就绪；当前未连接活动窗口，暂未检测宿主 enable-plugin-themes 灰度状态。'
+    };
+  }
+  if (live.state.officialPluginThemeActive === true || live.state.hostPluginThemeCachePresent === true) {
+    return {
+      status: 'official_plugin_active',
+      hostFeatureGateOpen: true,
+      activeChannel: live.state.officialPluginThemeActive === true ? 'official-plugin-yield' : 'official-plugin-gate-open',
+      note:
+        live.state.officialPluginThemeActive === true
+          ? '宿主 enable-plugin-themes 灰度开关已开放且官方暖纸主题生效中，CDP 配色层已自动礼让（保留排版与字体）。'
+          : '宿主 enable-plugin-themes 灰度开关已开放；当前窗口使用其他官方主题或预设。'
+    };
+  }
+  return {
+    status: 'staged_gated_by_host_using_cdp',
+    hostFeatureGateOpen: false,
+    activeChannel: themeExpected ? 'cdp-parchment' : 'native-passthrough',
+    note: themeExpected
+      ? '官方主题资产（parchment-light / parchment-dark）已就绪；当前宿主 enable-plugin-themes 灰度开关尚未开放，主题由 CDP 暖纸通道接管生效。'
+      : '官方主题资产已就绪；当前宿主 enable-plugin-themes 尚未开放且主题注入模块已关闭，保持原生配色透传。'
+  };
+}
+
+function syncInstalledGlobalSkillMd(sourceDir = __dirname, home = os.homedir()) {
+  const srcSkillFile = path.join(sourceDir, 'SKILL.md');
+  if (!fs.existsSync(srcSkillFile)) return [];
+  const synced = [];
+  for (const globalSkillPath of [
+    path.join(home, '.gemini', 'config', 'skills', 'antigravity-parchment-theme', 'SKILL.md'),
+    path.join(home, '.agents', 'skills', 'antigravity-parchment-theme', 'SKILL.md')
+  ]) {
+    try {
+      if (fs.existsSync(globalSkillPath) && !isSameTargetPath(path.dirname(globalSkillPath), sourceDir)) {
+        fs.copyFileSync(srcSkillFile, globalSkillPath);
+        synced.push(globalSkillPath);
+      }
+    } catch {}
+  }
+  return synced;
+}
+
+function inspectHostingState(targetDir, home = os.homedir(), live = null, themeExpected = true) {
   const paths = resolveSidecarPluginPaths(home);
   const sidecarInstalled =
     fs.existsSync(paths.pluginJsonPath) && fs.existsSync(paths.sidecarJsonPath) && fs.existsSync(paths.bridgeScriptPath);
@@ -1431,6 +1492,7 @@ function inspectHostingState(targetDir, home = os.homedir()) {
       }
     }
   } catch {}
+  const themesState = inspectStagedNativeThemes(paths.themesDir);
   return {
     mode: sidecarInstalled ? 'sidecar-plugin' : legacyLaunchAgents.length > 0 ? 'launchd-legacy' : 'none',
     sidecarPlugin: {
@@ -1439,7 +1501,8 @@ function inspectHostingState(targetDir, home = os.homedir()) {
       sidecarJsonPath: paths.sidecarJsonPath,
       bridgeScriptPath: paths.bridgeScriptPath,
       logPath: path.join(paths.sidecarDataDir, 'logs', 'sidecar.log'),
-      themes: inspectStagedNativeThemes(paths.themesDir),
+      themes: themesState,
+      themeDelivery: buildThemeDeliveryDiagnostic(themesState, live, themeExpected),
       mcpApp: inspectStagedMcpApp(paths.mcpConfigPath, paths.mcpTokenAnalyticsDir)
     },
     legacyLaunchAgents,
@@ -2050,6 +2113,13 @@ async function runUpgrade() {
     const daemonChanged = prevDaemonSha !== nextDaemonSha;
 
     // Stage C: 验收通过后落盘结果并平滑交接（Sidecar 托管仅优雅停止早于本次升级的旧进程由 AGY 自动重拉）
+    if (!isCustomSandboxTarget) {
+      const skillSrcDir =
+        stagedCoreDir && fs.existsSync(path.join(path.dirname(stagedCoreDir), 'SKILL.md'))
+          ? path.dirname(stagedCoreDir)
+          : targetDir;
+      syncInstalledGlobalSkillMd(skillSrcDir);
+    }
     lock.setPhase('stage-c-handoff');
     const resultPayload = {
       ok: true,
@@ -2427,6 +2497,7 @@ async function runInstall() {
     argvStatus = { skipped: true, reason: 'explicit-launch-opt-in-required', guidance: env.cdpGuidance };
 
     // 保留兼容包装脚本 ~/.gemini/antigravity/scripts/antigravity-font-daemon.mjs
+    syncInstalledGlobalSkillMd(__dirname);
     const scriptsDir = path.join(os.homedir(), '.gemini', 'antigravity', 'scripts');
     fs.mkdirSync(scriptsDir, { recursive: true });
     const wrapperDaemon = path.join(scriptsDir, 'antigravity-font-daemon.mjs');

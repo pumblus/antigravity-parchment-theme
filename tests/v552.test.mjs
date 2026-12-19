@@ -325,6 +325,7 @@ test('v552 runtime syncChuanbanPreset short-circuits redundant surface sync unti
   const docEl = {
     style: { colorScheme: '' },
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    hasAttribute: (k) => attrs.has(k),
     setAttribute: (k, v) => attrs.set(k, v),
     removeAttribute: (k) => attrs.delete(k)
   };
@@ -343,6 +344,11 @@ test('v552 runtime syncChuanbanPreset short-circuits redundant surface sync unti
     localStorage: {},
     boot: {},
     MODULES: { theme: true },
+    THEME_COLORS_ENABLED: true,
+    EDITORIAL_CSS_ENABLED: true,
+    ANY_THEME_CSS_ENABLED: true,
+    THEME_ONLY_CSS: '',
+    THEME_EDITORIAL_ONLY_CSS: '',
     IS_SWARM_PLUGIN_FRAME: false,
     computeColorLuminance: () => null,
     syncCurtainSurfaceColor: () => { curtainCalls += 1; }
